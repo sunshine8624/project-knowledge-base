@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from 'react'
 import { CloudArrowUpIcon, DocumentIcon } from '@heroicons/react/24/outline'
-import { uploadDocument } from '../api/ragApi'
+import { uploadDocument, getErrorMessage } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
 
 export default function FileUploader() {
@@ -21,6 +21,7 @@ export default function FileUploader() {
         chunk_size: store.chunkSize,
         overlap: store.overlap,
         model_provider: store.modelProvider,
+        chat_model: store.uploadModels[store.modelProvider],
       })
       if (data.error) {
         setResult(`上传失败: ${data.error}`)
@@ -30,7 +31,7 @@ export default function FileUploader() {
       setFile(null)
       if (inputRef.current) inputRef.current.value = ''
     } catch (e: any) {
-      setResult(`上传失败: ${e.message}`)
+      setResult(`上传失败: ${getErrorMessage(e)}`)
     } finally {
       setUploading(false)
     }

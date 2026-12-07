@@ -4,6 +4,14 @@ const api = axios.create({
   baseURL: '/api',
 })
 
+export function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail
+    if (typeof detail === 'string') return detail
+  }
+  return error instanceof Error ? error.message : '请求失败，请稍后重试'
+}
+
 export interface DocumentInfo {
   doc_id: string
   filename: string
@@ -36,6 +44,7 @@ export async function uploadDocument(
     chunk_size: number
     overlap: number
     model_provider: string
+    chat_model?: string
   }
 ) {
   const formData = new FormData()
@@ -44,6 +53,7 @@ export async function uploadDocument(
   formData.append('chunk_size', String(options.chunk_size))
   formData.append('overlap', String(options.overlap))
   formData.append('model_provider', options.model_provider)
+  if (options.chat_model) formData.append('chat_model', options.chat_model)
 
   const res = await api.post('/document/upload', formData)
   return res.data
@@ -72,6 +82,7 @@ export interface ChunkResults {
     chunk_size: number
     overlap: number
     model_provider: string
+    chat_model?: string | null
   }
   total_chunks: number
   chunks: ChunkDetail[]
@@ -97,7 +108,9 @@ export async function deleteDocument(docId: string, modelProvider: string = 'ope
 export interface AppSettings {
   openai_api_key: string
   openai_base_url: string
+  openai_chat_model: string
   bailian_api_key: string
+  bailian_chat_model: string
 }
 
 export async function getSettings(): Promise<AppSettings> {
@@ -110,10 +123,16 @@ export async function saveSettings(settings: Partial<AppSettings>): Promise<{ me
   return res.data
 }
 
+export async function getAvailableModels(modelProvider: string): Promise<{ models: string[]; chat_model: string }> {
+  const res = await api.get('/settings/models', { params: { model_provider: modelProvider } })
+  return res.data
+}
+
 export async function queryKnowledge(
   question: string,
   options: {
     model_provider: string
+    chat_model?: string
     top_k: number
     use_rerank: boolean
   }
@@ -141,6 +160,7 @@ export async function queryKnowledgeStream(
   question: string,
   options: {
     model_provider: string
+    chat_model?: string
     top_k: number
     use_rerank: boolean
   },
@@ -156,12 +176,14 @@ export async function queryKnowledgeStream(
     })
 
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}: ${res.statusText}`)
+      const data = await res.json().catch(() => null)
+      throw new Error(typeof data?.detail === 'string' ? data.detail : `HTTP ${res.status}: ${res.statusText}`)
     }
 
     const reader = res.body!.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    let currentEvent = ''
 
     while (true) {
       const { done, value } = await reader.read()
@@ -171,7 +193,6 @@ export async function queryKnowledgeStream(
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
 
-      let currentEvent = ''
       for (const line of lines) {
         if (line.startsWith('event: ')) {
           currentEvent = line.slice(7)
@@ -183,6 +204,9 @@ export async function queryKnowledgeStream(
             callbacks.onDelta(data.content)
           } else if (currentEvent === 'done') {
             callbacks.onDone()
+            return
+          } else if (currentEvent === 'error') {
+            throw new Error(data.detail || '模型接口请求失败')
           }
           currentEvent = ''
         }
@@ -191,7 +215,6 @@ export async function queryKnowledgeStream(
 
     if (buffer.trim()) {
       const lines = buffer.split('\n')
-      let currentEvent = ''
       for (const line of lines) {
         if (line.startsWith('event: ')) {
           currentEvent = line.slice(7)
@@ -199,6 +222,9 @@ export async function queryKnowledgeStream(
           const data = JSON.parse(line.slice(6))
           if (currentEvent === 'done') {
             callbacks.onDone()
+            return
+          } else if (currentEvent === 'error') {
+            throw new Error(data.detail || '模型接口请求失败')
           } else if (currentEvent === 'delta') {
             callbacks.onDelta(data.content)
           }
@@ -206,6 +232,7 @@ export async function queryKnowledgeStream(
         }
       }
     }
+    throw new Error('回答连接提前结束，请重试')
   } catch (err) {
     if ((err as Error).name !== 'AbortError') {
       callbacks.onError(err as Error)

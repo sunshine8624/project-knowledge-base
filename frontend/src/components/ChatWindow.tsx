@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { queryKnowledgeStream } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
+import ModelSelector from './ModelSelector'
 
 export default function ChatWindow() {
   const [input, setInput] = useState('')
@@ -30,6 +31,7 @@ export default function ChatWindow() {
       question,
       {
         model_provider: store.modelProvider,
+        chat_model: store.chatModels[store.modelProvider],
         top_k: store.topK,
         use_rerank: store.useRerank,
       },
@@ -58,6 +60,7 @@ export default function ChatWindow() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-10rem)] bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+      <div className="p-4 border-b border-gray-200"><ModelSelector usage="chat" disabled={loading} /></div>
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-gray-400">

@@ -13,6 +13,8 @@ export interface ChatMessage {
 
 interface AppState {
   modelProvider: string
+  uploadModels: Record<string, string>
+  chatModels: Record<string, string>
   chunkMode: string
   chunkSize: number
   overlap: number
@@ -20,6 +22,8 @@ interface AppState {
   useRerank: boolean
   chatMessages: ChatMessage[]
   setModelProvider: (v: string) => void
+  setUploadModel: (provider: string, model: string) => void
+  setChatModel: (provider: string, model: string) => void
   setChunkMode: (v: string) => void
   setChunkSize: (v: number) => void
   setOverlap: (v: number) => void
@@ -35,6 +39,8 @@ export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
       modelProvider: 'openai',
+      uploadModels: {},
+      chatModels: {},
       chunkMode: 'sliding',
       chunkSize: 500,
       overlap: 100,
@@ -42,6 +48,8 @@ export const useAppStore = create<AppState>()(
       useRerank: true,
       chatMessages: [],
       setModelProvider: (v) => set({ modelProvider: v }),
+      setUploadModel: (provider, model) => set(state => ({ uploadModels: { ...state.uploadModels, [provider]: model } })),
+      setChatModel: (provider, model) => set(state => ({ chatModels: { ...state.chatModels, [provider]: model } })),
       setChunkMode: (v) => set({ chunkMode: v }),
       setChunkSize: (v) => set({ chunkSize: v }),
       setOverlap: (v) => set({ overlap: v }),

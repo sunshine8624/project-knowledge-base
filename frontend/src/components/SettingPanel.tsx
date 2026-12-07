@@ -1,6 +1,5 @@
 import { useAppStore } from '../store/appStore'
 
-const selectClass = 'bg-white text-gray-900 border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 transition-colors ease-out appearance-none cursor-pointer'
 const inputClass = 'bg-white text-gray-900 border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 transition-colors ease-out'
 
 const chunkModes = [
@@ -38,19 +37,6 @@ export default function SettingPanel() {
 
       {/* Settings grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="setting-model" className="text-sm text-gray-600">模型</label>
-          <select
-            id="setting-model"
-            value={store.modelProvider}
-            onChange={e => store.setModelProvider(e.target.value)}
-            className={selectClass}
-          >
-            <option value="openai" className="bg-white text-gray-900">OpenAI</option>
-            <option value="bailian" className="bg-white text-gray-900">百炼</option>
-          </select>
-        </div>
-
         {!hideSizeOverlap && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="setting-chunk-size" className="text-sm text-gray-600">Chunk Size</label>
