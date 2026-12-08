@@ -3,7 +3,7 @@
 #  RAG 知识库 — 一键安装脚本
 #
 #  用法:
-#    curl -fsSL https://raw.githubusercontent.com/DAgogo04/Basic-Rag/main/deploy/install.sh | bash
+#    curl -fsSL https://raw.githubusercontent.com/sunshine8624/project-knowledge-base/main/deploy/install.sh | bash
 #
 #  或者下载后执行:
 #    chmod +x install.sh && ./install.sh
@@ -11,7 +11,7 @@
 
 set -e
 
-REPO_URL="https://raw.githubusercontent.com/DAgogo04/Basic-Rag/main/deploy"
+REPO_ARCHIVE="https://github.com/sunshine8624/project-knowledge-base/archive/refs/heads/main.tar.gz"
 INSTALL_DIR="rag-knowledgebase"
 
 echo ""
@@ -33,17 +33,21 @@ fi
 
 echo "✅ Docker 环境检测通过"
 
-# 创建目录
+# 下载当前仓库代码，以便应用与 PostgreSQL 配置保持一致。
+if [ -e "$INSTALL_DIR" ]; then
+    echo "❌ $INSTALL_DIR 已存在。请进入已有仓库后运行 docker compose up -d --build"
+    exit 1
+fi
 mkdir -p "$INSTALL_DIR"
 cd "$INSTALL_DIR"
 
-# 下载 docker-compose.yml
-echo "⬇️  下载配置文件..."
-curl -fsSL "$REPO_URL/docker-compose.yml" -o docker-compose.yml
+echo "⬇️  下载项目源码..."
+curl -fsSL "$REPO_ARCHIVE" -o source.tar.gz
+tar -xzf source.tar.gz --strip-components=1
 
 # 启动
 echo "🚀 启动服务（首次拉取镜像可能需要几分钟）..."
-docker compose up -d
+docker compose up -d --build
 
 echo ""
 echo "✅ 安装完成！"

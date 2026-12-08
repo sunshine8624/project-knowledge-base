@@ -1,18 +1,16 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { ArrowPathIcon, TrashIcon, DocumentTextIcon, EyeIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import { getDocumentList, deleteDocument, getChunkResults, getMilvusData, DocumentInfo, ChunkResults } from '../api/ragApi'
-import { useAppStore } from '../store/appStore'
+import { getDocumentList, deleteDocument, getChunkResults, getVectorData, DocumentInfo, ChunkResults } from '../api/ragApi'
 
-type TabKey = 'chunks' | 'milvus'
+type TabKey = 'chunks' | 'vectors'
 
 export default function DocumentListPage() {
   const [docs, setDocs] = useState<DocumentInfo[]>([])
   const [loading, setLoading] = useState(false)
-  const modelProvider = useAppStore(s => s.modelProvider)
 
   const [chunkData, setChunkData] = useState<ChunkResults | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [milvusData, setMilvusData] = useState<any>(null)
+  const [vectorData, setVectorData] = useState<any>(null)
   const [modalLoading, setModalLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<TabKey>('chunks')
 
@@ -33,7 +31,7 @@ export default function DocumentListPage() {
   const handleDelete = async (docId: string) => {
     if (!confirm('确定删除该文档？')) return
     try {
-      await deleteDocument(docId, modelProvider)
+      await deleteDocument(docId)
       fetchDocs()
     } catch {
       // ignore
@@ -43,15 +41,15 @@ export default function DocumentListPage() {
   const handleViewChunks = async (docId: string) => {
     setModalLoading(true)
     setChunkData(null)
-    setMilvusData(null)
+    setVectorData(null)
     setActiveTab('chunks')
     try {
-      const [chunks, milvus] = await Promise.all([
+      const [chunks, vectors] = await Promise.all([
         getChunkResults(docId),
-        getMilvusData(docId),
+        getVectorData(docId),
       ])
       setChunkData(chunks)
-      setMilvusData(milvus)
+      setVectorData(vectors)
     } catch {
       // ignore
     } finally {
@@ -61,10 +59,10 @@ export default function DocumentListPage() {
 
   const closeModal = useCallback(() => {
     setChunkData(null)
-    setMilvusData(null)
+    setVectorData(null)
   }, [])
 
-  const modalOpen = modalLoading || chunkData !== null || milvusData !== null
+  const modalOpen = modalLoading || chunkData !== null || vectorData !== null
 
   useEffect(() => {
     if (!modalOpen) return
@@ -190,9 +188,9 @@ export default function DocumentListPage() {
                       分块内容
                     </button>
                     <button
-                      onClick={() => setActiveTab('milvus')}
+                      onClick={() => setActiveTab('vectors')}
                       className={`px-4 py-1.5 text-sm font-medium transition-colors border-l border-gray-200 cursor-pointer ${
-                        activeTab === 'milvus'
+                        activeTab === 'vectors'
                           ? 'bg-blue-50 text-blue-600'
                           : 'text-gray-500 hover:bg-gray-50'
                       }`}
@@ -217,8 +215,8 @@ export default function DocumentListPage() {
               </div>
             ) : activeTab === 'chunks' && chunkData ? (
               <ChunksTab data={chunkData} />
-            ) : activeTab === 'milvus' && milvusData ? (
-              <MilvusTab data={milvusData} />
+            ) : activeTab === 'vectors' && vectorData ? (
+              <VectorTab data={vectorData} />
             ) : null}
           </div>
         </div>
@@ -267,25 +265,26 @@ function ChunksTab({ data }: { data: ChunkResults }) {
   )
 }
 
-/* ───── Milvus Tab ───── */
+/* ───── Vector Tab ───── */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function MilvusTab({ data }: { data: any }) {
+function VectorTab({ data }: { data: any }) {
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Schema summary */}
       <div className="px-6 py-4 bg-gray-50 border-b border-gray-200">
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <span className="text-gray-500">Collection: <span className="text-gray-700 font-mono">{data.collection}</span></span>
+          <span className="text-gray-500">PostgreSQL + pgvector</span>
+          <span className="text-gray-500">数据表: <span className="text-gray-700 font-mono">{data.table}</span></span>
           <span className="text-gray-500">记录数: <span className="text-gray-700">{data.total_records}</span></span>
           <span className="text-gray-500">索引: <span className="text-gray-700">{data.schema.index.type} / {data.schema.index.metric}</span></span>
         </div>
       </div>
 
       <div className="px-6 py-4 space-y-4">
-        {/* Collection schema */}
+        {/* Table schema */}
         <div className="border border-gray-200 rounded-xl overflow-hidden">
           <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-200">
-            <span className="text-sm font-medium text-gray-900">Collection Schema</span>
+            <span className="text-sm font-medium text-gray-900">Table Schema</span>
           </div>
           <div className="p-4">
             <JsonBlock data={data.schema} />

@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Ensure local services (Milvus gRPC) bypass proxy
+# Ensure local model API endpoints bypass proxy
 _no_proxy = os.environ.get("no_proxy", "")
 if "localhost" not in _no_proxy:
     os.environ["no_proxy"] = f"{_no_proxy},localhost,127.0.0.1" if _no_proxy else "localhost,127.0.0.1"
@@ -58,10 +58,15 @@ def reload_from_settings():
     BAILIAN_API_KEY = _settings.get("bailian_api_key") or os.getenv("BAILIAN_API_KEY", "")
     BAILIAN_CHAT_MODEL = _settings.get("bailian_chat_model") or os.getenv("BAILIAN_CHAT_MODEL", "qwen-plus")
 
-# --- Milvus ---
-MILVUS_HOST = os.getenv("MILVUS_HOST", "localhost")
-MILVUS_PORT = int(os.getenv("MILVUS_PORT", "19530"))
-MILVUS_COLLECTION = os.getenv("MILVUS_COLLECTION", "rag_documents")
+# --- PostgreSQL + pgvector ---
+# DATABASE_URL 优先；不配置时使用下列独立参数，与 Docker Compose 默认值一致。
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
+POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
+POSTGRES_DB = os.getenv("POSTGRES_DB", "rag_knowledge_base")
+POSTGRES_USER = os.getenv("POSTGRES_USER", "rag")
+POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "rag_local_dev")
+POSTGRES_POOL_SIZE = int(os.getenv("POSTGRES_POOL_SIZE", "8"))
 
 # --- Embedding dimensions ---
 EMBEDDING_DIM = {
@@ -69,7 +74,7 @@ EMBEDDING_DIM = {
     "bailian": 768,
 }
 
-# --- Milvus Index ---
+# --- pgvector HNSW Index ---
 HNSW_M = 16
 HNSW_EF_CONSTRUCTION = 200
 HNSW_EF = 64

@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from openai import APIError
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from starlette.concurrency import run_in_threadpool
 from models.schema import DocumentInfo
 import config
 from services.extract_service import extract_text
@@ -14,16 +15,17 @@ from services.clean_service import clean_text
 from services.chunk_service import chunk_text, count_tokens
 from services.embedding_service import generate_embeddings, validate_embedding_provider
 from services.api_error_service import api_error_status, describe_api_error
-from services.milvus_service import insert_chunks, delete_doc_chunks, get_doc_chunks
+from services.pgvector_service import (
+    insert_chunks, get_doc_chunks, get_document, chunk_table,
+    list_documents as list_stored_documents,
+    delete_document as delete_stored_document,
+)
 
 router = APIRouter(prefix="/api/document", tags=["document"])
 logger = logging.getLogger("uvicorn.error")
 
 CHUNK_RESULTS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "chunk_results")
 os.makedirs(CHUNK_RESULTS_DIR, exist_ok=True)
-
-_documents: dict[str, DocumentInfo] = {}
-
 
 @asynccontextmanager
 async def _processing_stage(doc_id: str, stage: str):
@@ -98,8 +100,18 @@ async def upload_document(
 
     async with _processing_stage(doc_id, "生成向量"):
         vectors = await generate_embeddings(chunks, model_provider=model_provider)
+    doc_info = DocumentInfo(
+        doc_id=doc_id,
+        filename=filename,
+        chunk_count=len(chunks),
+        status="completed",
+        model_provider=model_provider,
+        chunk_mode=chunk_mode,
+        chunk_size=chunk_size,
+        overlap=overlap,
+    )
     async with _processing_stage(doc_id, "写入知识库"):
-        insert_chunks(doc_id, chunks, vectors, model_provider=model_provider)
+        await run_in_threadpool(insert_chunks, doc_id, chunks, vectors, model_provider=model_provider, document=doc_info)
 
     _save_chunk_results(
         doc_id=doc_id,
@@ -113,18 +125,6 @@ async def upload_document(
         chat_model=(chat_model or (config.BAILIAN_CHAT_MODEL if model_provider == "bailian" else config.OPENAI_CHAT_MODEL)) if chunk_mode != "sliding" else None,
     )
 
-    doc_info = DocumentInfo(
-        doc_id=doc_id,
-        filename=filename,
-        chunk_count=len(chunks),
-        status="completed",
-        model_provider=model_provider,
-        chunk_mode=chunk_mode,
-        chunk_size=chunk_size,
-        overlap=overlap,
-    )
-    _documents[doc_id] = doc_info
-
     return {
         "doc_id": doc_id,
         "filename": filename,
@@ -135,12 +135,14 @@ async def upload_document(
 
 
 @router.get("/list")
-async def list_documents():
-    return list(_documents.values())
+def list_documents():
+    return list_stored_documents()
 
 
 @router.get("/{doc_id}/chunks")
-async def get_chunk_results(doc_id: str):
+def get_chunk_results(doc_id: str):
+    if get_document(doc_id) is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
     json_path = os.path.join(CHUNK_RESULTS_DIR, f"{doc_id}.json")
     if not os.path.exists(json_path):
         raise HTTPException(status_code=404, detail="分块结果不存在")
@@ -148,14 +150,14 @@ async def get_chunk_results(doc_id: str):
         return json.load(f)
 
 
-@router.get("/{doc_id}/milvus")
-async def get_milvus_data(doc_id: str):
-    if doc_id not in _documents:
+@router.get("/{doc_id}/vectors")
+def get_vector_data(doc_id: str):
+    document = get_document(doc_id)
+    if document is None:
         raise HTTPException(status_code=404, detail="文档不存在")
-    provider = _documents[doc_id].model_provider
+    provider = document.model_provider
     rows = get_doc_chunks(doc_id, model_provider=provider)
-    collection_name = f"{config.MILVUS_COLLECTION}_{provider}"
-    dim = config.EMBEDDING_DIM.get(provider, 1536)
+    dim = config.EMBEDDING_DIM[provider]
     records = []
     for row in rows:
         vec = row.get("vector", [])
@@ -163,6 +165,7 @@ async def get_milvus_data(doc_id: str):
         records.append({
             "id": int(row.get("id", 0)),
             "doc_id": row.get("doc_id"),
+            "chunk_index": row.get("chunk_index"),
             "content": row.get("content"),
             "vector": {
                 "dim": len(vec_list),
@@ -171,19 +174,22 @@ async def get_milvus_data(doc_id: str):
             },
         })
     return {
-        "collection": collection_name,
+        "database": "PostgreSQL + pgvector",
+        "table": chunk_table(provider),
         "schema": {
             "fields": [
-                {"name": "id", "type": "INT64", "primary_key": True, "auto_id": True},
-                {"name": "doc_id", "type": "VARCHAR", "max_length": 256},
-                {"name": "content", "type": "VARCHAR", "max_length": 65535},
-                {"name": "vector", "type": "FLOAT_VECTOR", "dim": dim},
+                {"name": "id", "type": "BIGINT", "primary_key": True, "identity": True},
+                {"name": "doc_id", "type": "TEXT", "references": "rag_documents.doc_id", "on_delete": "CASCADE"},
+                {"name": "chunk_index", "type": "INTEGER"},
+                {"name": "content", "type": "TEXT"},
+                {"name": "vector", "type": f"vector({dim})", "dim": dim},
             ],
             "index": {
                 "field": "vector",
                 "type": "HNSW",
                 "metric": "COSINE",
-                "params": {"M": config.HNSW_M, "efConstruction": config.HNSW_EF_CONSTRUCTION},
+                "operator_class": "vector_cosine_ops",
+                "params": {"m": config.HNSW_M, "ef_construction": config.HNSW_EF_CONSTRUCTION, "ef_search": config.HNSW_EF},
             },
         },
         "total_records": len(records),
@@ -192,15 +198,16 @@ async def get_milvus_data(doc_id: str):
 
 
 @router.delete("/{doc_id}")
-async def delete_document(doc_id: str, model_provider: str = "openai"):
-    if doc_id in _documents:
-        provider = _documents[doc_id].model_provider
-        delete_doc_chunks(doc_id, model_provider=provider)
+def delete_document(doc_id: str):
+    if delete_stored_document(doc_id):
         for ext in ("json", "md"):
             path = os.path.join(CHUNK_RESULTS_DIR, f"{doc_id}.{ext}")
             if os.path.exists(path):
                 os.remove(path)
-        del _documents[doc_id]
+        for ext in ("pdf", "docx", "txt", "md"):
+            path = os.path.join(config.UPLOAD_DIR, f"{doc_id}.{ext}")
+            if os.path.exists(path):
+                os.remove(path)
         return {"message": "删除成功"}
     raise HTTPException(status_code=404, detail="文档不存在")
 

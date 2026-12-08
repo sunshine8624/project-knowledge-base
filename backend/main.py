@@ -1,16 +1,33 @@
 import os
 import traceback
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from openai import APIError
+from starlette.concurrency import run_in_threadpool
+from services.pgvector_service import initialize_database, close_database, VectorStoreUnavailable
 from services.api_error_service import api_error_status, describe_api_error
 from api.document import router as document_router
 from api.query import router as query_router
 from api.settings import router as settings_router
 
-app = FastAPI(title="项目知识库", version="1.0.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await run_in_threadpool(initialize_database)
+    try:
+        yield
+    finally:
+        await run_in_threadpool(close_database)
+
+
+app = FastAPI(title="项目知识库", version="1.0.0", lifespan=lifespan)
+
+
+@app.exception_handler(VectorStoreUnavailable)
+async def vector_store_exception_handler(request: Request, exc: VectorStoreUnavailable):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 @app.exception_handler(APIError)

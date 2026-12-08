@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Literal, Optional
 
 
 class UploadRequest(BaseModel):
@@ -11,9 +11,9 @@ class UploadRequest(BaseModel):
 
 class QueryRequest(BaseModel):
     question: str
-    model_provider: str = "openai"
+    model_provider: Literal["openai", "bailian"] = "openai"
     chat_model: Optional[str] = Field(default=None, min_length=1, max_length=200)
-    top_k: int = 5
+    top_k: int = Field(default=5, ge=1, le=100)
     use_rerank: bool = True
 
 

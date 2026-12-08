@@ -11,7 +11,7 @@
 | 前端        | React 18 + TypeScript + Vite + Tailwind CSS              |
 | 状态管理      | Zustand                                                  |
 | 后端        | Python FastAPI                                           |
-| 向量数据库     | Milvus (HNSW 索引)                                         |
+| 向量数据库     | PostgreSQL 16 + pgvector (HNSW 索引)                                         |
 | Embedding | OpenAI `text-embedding-3-small` / 百炼 `text-embedding-v1` |
 | LLM       | OpenAI `gpt-4o` / 百炼 `qwen-plus`                         |
 | 文档解析      | pdfplumber / python-docx                                 |
@@ -32,7 +32,7 @@ Frontend (React SPA)
  Pipeline   Pipeline
     |         |
     v         v
-  Milvus (向量存储与检索)
+  PostgreSQL + pgvector (文档与向量存储、检索)
 ```
 
 ### 文档处理流程
@@ -43,7 +43,7 @@ Frontend (React SPA)
     → 文本清洗 (去页码、噪音字符、多余换行)
     → 智能分块 (滑动窗口 / LLM 语义分块 / 混合模式)
     → 生成 Embedding
-    → 写入 Milvus
+    → 在 PostgreSQL 事务中写入文档信息及向量
 ```
 
 ### 查询问答流程
@@ -51,7 +51,7 @@ Frontend (React SPA)
 ```
 用户提问
     → 生成 Query Embedding
-    → Milvus 向量检索 (HNSW, COSINE, top_k)
+    → pgvector 向量检索 (HNSW, COSINE, top_k)
     → Rerank 重排序 (可选, LLM 打分 0-10)
     → 拼接上下文 + Prompt
     → LLM 流式生成回答 (SSE)
@@ -68,13 +68,13 @@ Frontend (React SPA)
 git clone https://github.com/sunshine8624/project-knowledge-base.git
 cd project-knowledge-base
 
-# 在项目根目录构建当前代码并启动全部服务（Milvus + 应用）
+# 在项目根目录构建当前代码并启动全部服务（PostgreSQL + pgvector + 应用）
 docker compose up -d --build
 ```
 
-Compose 会自动下载 Milvus、etcd 和 MinIO 镜像。MinIO 使用 [Milvus 官方部署配置](https://github.com/milvus-io/milvus/blob/master/deployments/docker/standalone/docker-compose.yml) 中的 `milvusdb/minio:RELEASE.2024-12-18T13-15-44Z`，替代无法拉取的旧 `minio/minio` 镜像。
+Compose 使用 `pgvector/pgvector:0.8.0-pg16`，只启动 PostgreSQL 和应用两个服务。向量和文档信息保存在 `postgres_data` 数据卷；文件、分块导出和 API 配置分别保存在原有应用数据卷中。
 
-`deploy/` 保留上游的镜像分发配置与安装脚本，默认下载 Basic-Rag 的部署配置并使用 `meroc/rag-knowledgebase:latest` 镜像。部署当前仓库代码请使用上述根目录构建命令。
+`deploy/docker-compose.yml` 同样从当前仓库构建应用；安装脚本下载本仓库源码后构建，确保数据库配置与应用版本匹配。已有 Milvus 数据请先按下方“旧 Milvus 数据迁移”操作。
 
 启动完成后：
 
@@ -96,16 +96,16 @@ docker compose up -d         # 重新启动
 - Python >= 3.10
 - Node.js >= 18
 - pnpm（当前仓库保留 `frontend/pnpm-lock.yaml`）
-- Milvus >= 2.4（需提前启动）
+- PostgreSQL 16 + pgvector >= 0.8.0（可用下方 Docker 命令启动）
 
-#### 启动 Milvus
+#### 启动 PostgreSQL + pgvector
 
 ```bash
 # 在项目根目录只启动向量数据库及其依赖
-docker compose up -d etcd minio milvus
+docker compose up -d postgres
 ```
 
-Milvus 的 `19530`（gRPC）和 `9091`（健康检查）端口映射到本机，供本地后端连接。
+PostgreSQL 默认只映射本机 `127.0.0.1:5432`。后端首次启动自动启用 `vector` 扩展、创建文档表及两张向量表，并建立 HNSW 索引。
 
 #### 启动后端
 
@@ -149,6 +149,8 @@ BAILIAN_CHAT_MODEL=qwen-plus
 4. **查看文档** — 在「文档列表」页面查看已上传的文档及其分块信息，支持删除
 5. **问答检索** — 进入「知识问答」页面，输入问题，系统自动检索相关文档并以流式方式生成回答。展开「检索过程」可查看每条结果的相似度分数和 Rerank 分数
 
+文档列表从 PostgreSQL 读取，后端重启后仍可查看和删除。删除文档时，数据库通过外键级联删除向量分块，并清理对应的上传文件和分块导出。
+
 ## 项目结构
 
 ```
@@ -166,7 +168,7 @@ project-knowledge-base/
 │   │   ├── clean_service.py          # 文本清洗
 │   │   ├── chunk_service.py          # 分块策略 (滑动窗口/语义/混合)
 │   │   ├── embedding_service.py      # Embedding 生成 (OpenAI/百炼)
-│   │   ├── milvus_service.py         # Milvus 连接/写入/检索/删除
+│   │   ├── pgvector_service.py       # PostgreSQL 文档/向量事务、HNSW 检索
 │   │   └── llm_service.py            # LLM 调用 (普通 + 流式)
 │   ├── models/
 │   │   └── schema.py                 # Pydantic 数据模型
@@ -187,7 +189,7 @@ project-knowledge-base/
 │   │       └── SettingPanel.tsx      # 参数设置面板
 │   └── package.json
 ├── deploy/
-│   ├── docker-compose.yml            # 分发用 (引用 Docker Hub 镜像)
+│   ├── docker-compose.yml            # 从当前仓库构建部署
 │   └── install.sh                    # 一键安装脚本
 ├── docs/
 │   └── tutorial.md                   # 教学文档
@@ -212,6 +214,62 @@ project-knowledge-base/
 
 上传会先用固定短文本检查向量接口的权限和维度，通过后再分块，避免语义分析结束后才发现无法入库。向量按每批 32 个分块提交。单次聊天请求总等待上限为 120 秒，单次向量请求为 30 秒，禁用 SDK 自动重试；超时返回 504，并显示失败阶段。Docker Compose 可通过根目录 `.env` 中的 `LLM_TIMEOUT_SECONDS`、`EMBEDDING_TIMEOUT_SECONDS` 和 `EMBEDDING_BATCH_SIZE` 调整这些限制。应用日志记录各处理阶段的耗时，不记录文档内容和 API Key。
 
+### PostgreSQL 连接与数据结构
+
+本地开发可将根目录 `.env.example` 复制为 `.env`，或在 `backend/.env` 设置：
+
+```dotenv
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_DB=rag_knowledge_base
+POSTGRES_USER=rag
+POSTGRES_PASSWORD=rag_local_dev
+POSTGRES_POOL_SIZE=8
+```
+
+也支持 `DATABASE_URL=postgresql://user:password@host:5432/database`，其优先级高于独立连接参数。连接已有 PostgreSQL 时，需要先安装 pgvector 扩展文件，并由管理员执行 `CREATE EXTENSION IF NOT EXISTS vector;`，或授予应用账号启用扩展的权限。Compose 已包含扩展文件。外部部署请设置自己的数据库密码；已有数据卷的账号密码需在 PostgreSQL 中修改，单改环境变量不会修改已初始化账号。
+
+- `rag_documents`：文档名称、服务商、分块参数、分块数、创建时间。
+- `rag_chunks_openai`：文本、文档外键、分块顺序及 `vector(1536)`。
+- `rag_chunks_bailian`：同上，使用 `vector(768)`。
+
+文档信息与分块在同一事务中写入；分块错误会整体回滚。不同服务商分表，检索时按服务商选择表。余弦距离通过 `<=>` 计算，接口返回 `score = 1 - distance`，分数越大越相似，理论范围为 `[-1, 1]`。
+
+如果 Docker Hub 的 pgvector 镜像不可达，可从官方 PostgreSQL 镜像和 pgvector 官方源码自行构建：
+
+```bash
+docker build -f deploy/Dockerfile.pgvector -t project-knowledge-base-pgvector:0.8.0-pg16 .
+# 在根目录 .env 增加以下配置，再按正常 Compose 命令启动
+# POSTGRES_IMAGE=project-knowledge-base-pgvector:0.8.0-pg16
+```
+
+### 旧 Milvus 数据迁移
+
+首次切换前保留旧容器和数据卷，暂停上传、删除，避免迁移期间源数据变化。迁移脚本直接复制已有向量，无需再次调用模型。
+
+```bash
+# 同时保留旧库并启动新库（从仓库根目录运行）
+docker compose -f docker-compose.yml -f deploy/docker-compose.milvus.yml up -d postgres milvus
+
+# Docker 部署的分块元数据先复制到本地，保留文档名和分块参数
+docker compose cp app:/app/chunk_results/. backend/chunk_results/
+
+# 安装仅迁移所需的旧 SDK
+backend/venv/bin/python -m pip install -r backend/requirements-migration.txt
+backend/venv/bin/python backend/scripts/migrate_milvus.py --dry-run
+backend/venv/bin/python backend/scripts/migrate_milvus.py
+
+# 将详情导出同步回应用卷，再构建切换
+# （使用本地后端时无需此复制命令）
+docker compose cp backend/chunk_results/. app:/app/chunk_results/
+docker compose up -d --build app
+
+# 确认文档列表、检索正常后停止旧服务，保留旧卷用于回退
+docker compose -f docker-compose.yml -f deploy/docker-compose.milvus.yml stop milvus etcd minio
+```
+
+如果旧后端从本地运行，直接使用本地 `backend/chunk_results/` 即可。也可通过 `--chunk-results` 指定元数据目录，通过 `--milvus-host`、`--milvus-port`、`--collection-prefix` 指定旧库。缺失元数据时会使用文档 ID 作为名称并重建分块详情。脚本按文档事务写入，重复执行会核对已有数据后跳过；发现冲突会停止，不覆盖目标数据。迁移工具会按服务商读取全部源分块，大型知识库需要预留相应内存。确认完成前请保留旧数据卷。
+
 ### 分块策略
 
 | 模式         | 说明                                                     |
@@ -220,14 +278,14 @@ project-knowledge-base/
 | `semantic` | LLM 语义分块，调用 LLM 按语义段落切分                                |
 | `hybrid`   | 混合模式，先语义分块再对超长块滑动裁剪                                    |
 
-### Milvus 索引参数
+### pgvector 索引参数
 
 | 参数             | 默认值    | 说明         |
 | -------------- | ------ | ---------- |
 | 索引类型           | HNSW   | 近似最近邻索引    |
 | M              | 16     | 每层最大连接数    |
-| efConstruction | 200    | 构建索引时的搜索宽度 |
-| ef             | 64     | 查询时的搜索宽度   |
+| ef_construction | 200    | 构建索引时的搜索宽度 |
+| ef_search      | 64     | 查询时的搜索宽度   |
 | metric         | COSINE | 相似度度量方式    |
 
 ## API 接口
@@ -239,7 +297,7 @@ project-knowledge-base/
 | `POST`   | `/api/document/upload`          | 上传文档（multipart/form-data） |
 | `GET`    | `/api/document/list`            | 获取文档列表                    |
 | `GET`    | `/api/document/{doc_id}/chunks` | 查看文档分块详情                  |
-| `GET`    | `/api/document/{doc_id}/milvus` | 查看文档在向量库中的存储数据            |
+| `GET`    | `/api/document/{doc_id}/vectors` | 查看文档在向量库中的存储数据            |
 | `DELETE` | `/api/document/{doc_id}`        | 删除文档及其向量数据                |
 
 ### 检索问答
@@ -280,6 +338,21 @@ make push
 
 # 本地 Docker 开发启动
 make dev
+```
+
+## 测试
+
+```bash
+backend/venv/bin/python -m unittest discover -s backend/tests -v
+pnpm --dir frontend build
+```
+
+真实数据库测试需要专用测试库。设置 `TEST_DATABASE_URL` 后运行同一测试命令，可验证两种维度、余弦分数、HNSW 索引、事务回滚、级联删除，以及上传后重启仍可读取文档。模型接口使用模拟响应，不消耗 API 额度。
+
+```bash
+docker compose exec postgres createdb -U rag rag_knowledge_base_test
+TEST_DATABASE_URL=postgresql://rag:rag_local_dev@localhost:5432/rag_knowledge_base_test \
+  backend/venv/bin/python -m unittest discover -s backend/tests -v
 ```
 
 ## 教学文档

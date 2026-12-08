@@ -93,15 +93,13 @@ export async function getChunkResults(docId: string): Promise<ChunkResults> {
   return res.data
 }
 
-export async function getMilvusData(docId: string): Promise<any> {
-  const res = await api.get(`/document/${docId}/milvus`)
+export async function getVectorData(docId: string): Promise<any> {
+  const res = await api.get(`/document/${docId}/vectors`)
   return res.data
 }
 
-export async function deleteDocument(docId: string, modelProvider: string = 'openai') {
-  const res = await api.delete(`/document/${docId}`, {
-    params: { model_provider: modelProvider },
-  })
+export async function deleteDocument(docId: string) {
+  const res = await api.delete(`/document/${docId}`)
   return res.data
 }
 

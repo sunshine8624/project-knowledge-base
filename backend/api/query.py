@@ -1,11 +1,12 @@
 import json
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from openai import APIError
 from services.api_error_service import describe_api_error
 from models.schema import QueryRequest, QueryResponse, RetrievalHit
 from services.embedding_service import generate_embedding
-from services.milvus_service import search_chunks
+from services.pgvector_service import search_chunks, VectorStoreUnavailable
 from services.llm_service import generate_answer, stream_answer
 
 router = APIRouter(prefix="/api", tags=["query"])
@@ -48,7 +49,7 @@ async def rerank_chunks(question: str, chunks: list[dict], model_provider: str =
 @router.post("/query", response_model=QueryResponse)
 async def query(req: QueryRequest):
     query_vector = await generate_embedding(req.question, model_provider=req.model_provider)
-    hits = search_chunks(query_vector, model_provider=req.model_provider, top_k=req.top_k)
+    hits = await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k)
 
     if not hits:
         return QueryResponse(answer="未找到相关文档内容，请先上传文档。", contexts=[])
@@ -80,7 +81,7 @@ async def query(req: QueryRequest):
 async def query_stream(req: QueryRequest):
     async def event_generator():
         query_vector = await generate_embedding(req.question, model_provider=req.model_provider)
-        hits = search_chunks(query_vector, model_provider=req.model_provider, top_k=req.top_k)
+        hits = await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k)
 
         if not hits:
             yield f"event: metadata\ndata: {json.dumps({'retrieval': [], 'contexts': [], 'use_rerank': False, 'prompt': ''})}\n\n"
@@ -121,6 +122,8 @@ async def query_stream(req: QueryRequest):
                 yield event
         except APIError as exc:
             yield f"event: error\ndata: {json.dumps({'detail': describe_api_error(exc)}, ensure_ascii=False)}\n\n"
+        except VectorStoreUnavailable as exc:
+            yield f"event: error\ndata: {json.dumps({'detail': str(exc)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         guarded_events(),

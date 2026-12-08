@@ -2,7 +2,7 @@
 
 * 前端：React + TypeScript + Vite
 * 后端：Python（FastAPI）
-* 向量数据库：Milvus
+* 向量数据库：PostgreSQL + pgvector
 * 模型支持：OpenAI + 百炼（兼容 OpenAI API 格式）
 
 不写营销内容，不写多余扩展，只给完整可落地架构。
@@ -43,13 +43,13 @@
 * 文档抽取与清洗
 * 文档分块
 * 生成 embedding
-* 存入 Milvus
+* 存入 PostgreSQL + pgvector
 
 ### 检索问答
 
 * 用户输入问题
 * 生成 query embedding
-* Milvus 检索
+* PostgreSQL + pgvector 检索
 * 可选 rerank
 * 拼接上下文
 * 调用 LLM 生成答案
@@ -79,11 +79,11 @@ Document Pipeline
    ├── 清洗
    ├── 分块
    ├── Embedding
-   └── 写入 Milvus
+   └── 写入 PostgreSQL + pgvector
         ↓
 Query Pipeline
    ├── Query Embedding
-   ├── Milvus Search
+   ├── PostgreSQL + pgvector Search
    ├── Rerank
    └── LLM 生成
 ```
@@ -158,7 +158,7 @@ POST /api/query
 技术栈：
 
 * FastAPI
-* pymilvus
+* psycopg + pgvector
 * openai
 * pdfplumber
 * python-docx
@@ -180,7 +180,7 @@ backend/
  │    ├── clean_service.py
  │    ├── chunk_service.py
  │    ├── embedding_service.py
- │    ├── milvus_service.py
+ │    ├── pgvector_service.py
  │    └── llm_service.py
  └── models/
       └── schema.py
@@ -294,18 +294,21 @@ MODEL_PROVIDER = "openai" | "bailian"
 
 ---
 
-# 八、Milvus 设计
+# 八、PostgreSQL + pgvector 设计
 
 ---
 
-## Collection 设计
+## 数据表设计
+
+文档元数据保存在 `rag_documents`，向量按服务商保存在 `rag_chunks_openai` 和 `rag_chunks_bailian`。文档与分块事务写入，重启后文档列表仍保留。
 
 字段：
 
-* id (int64)
-* doc_id (varchar)
-* content (varchar)
-* vector (float_vector)
+* id (bigint identity)
+* doc_id (text, references rag_documents on delete cascade)
+* chunk_index (integer)
+* content (text)
+* vector (vector(1536) / vector(768))
 
 维度：
 
@@ -322,7 +325,7 @@ HNSW
 
 ```
 M = 16
-efConstruction = 200
+ef_construction = 200
 metric = COSINE
 ```
 
@@ -333,7 +336,7 @@ metric = COSINE
 ```
 for chunk in chunks:
     embedding = generate_embedding(chunk)
-    insert to milvus
+    insert document and chunks in one PostgreSQL transaction
 ```
 
 ---
@@ -350,12 +353,12 @@ vector = generate_embedding(query)
 
 ---
 
-## 2️⃣ Milvus 搜索
+## 2️⃣ PostgreSQL + pgvector 搜索
 
 参数：
 
 ```
-ef = 64
+ef_search = 64
 limit = 5
 ```
 
@@ -407,7 +410,7 @@ xxx
 | --------- | ----------------- |
 | 前端        | React + TS + Vite |
 | 后端        | FastAPI           |
-| 向量数据库     | Milvus            |
+| 向量数据库     | PostgreSQL + pgvector            |
 | 索引        | HNSW              |
 | Embedding | OpenAI / 百炼       |
 | 分块        | 滑动窗口 + LLM        |
@@ -436,10 +439,10 @@ xxx
 chunk_size: 500
 overlap: 100
 
-Milvus:
+PostgreSQL + pgvector:
 M=16
-efConstruction=200
-ef=64
+ef_construction=200
+ef_search=64
 
 top_k=5
 + rerank
@@ -462,13 +465,13 @@ top_k=5
     ↓
 Embedding
     ↓
-Milvus HNSW 存储
+PostgreSQL + pgvector HNSW 存储
     ↓
 用户提问
     ↓
 Query Embedding
     ↓
-Milvus 检索
+PostgreSQL + pgvector 检索
     ↓
 Rerank
     ↓

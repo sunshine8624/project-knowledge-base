@@ -1,6 +1,6 @@
 # RAG 知识库系统 — 开发提示词
 
-> 将此提示词完整提供给 AI Agent（如 Claude Code、Cursor 等），即可从零开发出一个完整的 RAG 知识库问答系统。
+> 历史开发提示词：本文保留最初的 Milvus 实现规格。当前项目已切换为 PostgreSQL + pgvector，部署和代码以 [README.md](README.md)、[教学文档](docs/tutorial.md) 及 `backend/services/pgvector_service.py` 为准。
 
 ---
 

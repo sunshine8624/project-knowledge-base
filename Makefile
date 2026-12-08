@@ -1,5 +1,5 @@
-IMAGE := meroc/rag-knowledgebase
-TAG   := latest
+IMAGE ?= project-knowledge-base
+TAG   ?= latest
 
 .PHONY: build push dev
 

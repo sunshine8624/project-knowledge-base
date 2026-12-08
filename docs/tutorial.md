@@ -54,7 +54,7 @@ RAG 的解决思路：
 project-knowledge-base/
 ├── backend/                     # Python FastAPI 后端
 │   ├── main.py                  # 应用入口
-│   ├── config.py                # 全局配置（API Key、Milvus 连接、模型参数）
+│   ├── config.py                # 全局配置（API Key、PostgreSQL 连接、模型参数）
 │   ├── settings.json            # 持久化 API Key 配置（运行时生成）
 │   ├── api/
 │   │   ├── document.py          # 文档上传/删除/查看接口
@@ -66,7 +66,7 @@ project-knowledge-base/
 │   │   ├── chunk_service.py     # 文本分块（滑动窗口/语义/混合）
 │   │   ├── embedding_service.py # Embedding 向量生成
 │   │   ├── llm_service.py       # LLM 对话 & 流式回答
-│   │   └── milvus_service.py    # Milvus 向量数据库操作
+│   │   └── pgvector_service.py    # PostgreSQL 文档与向量操作
 │   └── models/
 │       └── schema.py            # Pydantic 数据模型
 │
@@ -82,7 +82,7 @@ project-knowledge-base/
 
 | 层级 | 技术 | 用途 |
 |------|------|------|
-| 向量数据库 | **Milvus** | 存储文档 Embedding、执行 ANN 近似最近邻检索 |
+| 向量数据库 | **PostgreSQL + pgvector** | 存储文档 Embedding、执行 ANN 近似最近邻检索 |
 | Embedding | OpenAI `text-embedding-3-small` / 通义 `text-embedding-v1` | 将文本转换为高维向量 |
 | LLM | OpenAI `gpt-4o` / 通义 `qwen-plus` | 生成最终回答 |
 | 后端框架 | FastAPI + Uvicorn | 异步 API 服务 |
@@ -93,35 +93,18 @@ project-knowledge-base/
 
 ## 3. 环境准备与安装
 
-### 3.1 安装 Milvus 向量数据库
+### 3.1 安装 PostgreSQL + pgvector
 
-Milvus 是一款开源的高性能向量数据库，专为 Embedding 相似度搜索设计。
-
-**方式一：Docker 安装（推荐）**
+PostgreSQL 通过 pgvector 扩展支持向量类型、距离运算和 ANN 索引。本项目采用 PostgreSQL 16 + pgvector 0.8.0。
 
 ```bash
-# 在项目根目录启动 Milvus 及其依赖
-docker compose up -d etcd minio milvus
-```
-
-启动后，Milvus 在以下端口提供服务：
-- **19530** — gRPC 端口（pymilvus 连接用）
-- **9091** — HTTP 健康检查端口
-
-验证是否启动成功：
-
-```bash
+docker compose up -d postgres
 docker compose ps
-# 应看到 etcd、minio、milvus 服务正在运行
 ```
 
-**方式二：Milvus Lite（纯 Python，适合开发测试）**
+数据库映射到 `127.0.0.1:5432`。默认库名 `rag_knowledge_base`、用户 `rag`、密码 `rag_local_dev`，可通过根目录 `.env` 修改。后端启动自动执行扩展、建表和建索引。连接已有 PostgreSQL 时，需确保已安装 pgvector，并具备启用扩展或使用现有扩展的权限。
 
-```bash
-pip install milvus-lite
-```
-
-此模式无需 Docker，直接在 Python 进程内运行，适合快速体验。
+已有 Milvus 数据的复制步骤见 [README 的迁移说明](../README.md#旧-milvus-数据迁移)。
 
 ### 3.2 安装后端依赖
 
@@ -137,7 +120,9 @@ pip install -r requirements.txt
 ```
 fastapi==0.115.0      # Web 框架
 uvicorn==0.30.6       # ASGI 服务器
-pymilvus==2.4.7       # Milvus Python SDK
+psycopg[binary]==3.2.3 # PostgreSQL 驱动
+psycopg-pool==3.2.4   # 连接池
+pgvector==0.3.6       # Python 向量类型适配器
 openai==1.51.0        # OpenAI SDK（同时兼容通义千问）
 pdfplumber==0.11.4    # PDF 文本抽取
 python-docx==1.1.2    # DOCX 文本抽取
@@ -223,111 +208,40 @@ vectors = [item.embedding for item in response.data]
 
 > 通义千问百炼平台也兼容 OpenAI SDK 的接口格式，只需替换 `base_url` 和 `api_key` 即可。
 
-### 4.2 向量数据库 Milvus
+### 4.2 PostgreSQL + pgvector 向量检索
 
-#### 为什么需要向量数据库？
+业务字段和向量可以一起存进 PostgreSQL。普通 B-tree 索引用于文档 ID 等字段，HNSW 索引用于近似向量检索。
 
-传统数据库（MySQL、PostgreSQL）做的是精确匹配：`WHERE name = 'xxx'`。
+本项目使用三张表：
 
-向量数据库做的是**近似最近邻搜索 (ANN)**：给定一个查询向量，快速找出数据库中与它最相似的 Top K 个向量。
+| 表 | 内容 |
+|---|---|
+| `rag_documents` | 文档名称、服务商、分块参数和创建时间 |
+| `rag_chunks_openai` | 文本分块、顺序、文档外键、`vector(1536)` |
+| `rag_chunks_bailian` | 文本分块、顺序、文档外键、`vector(768)` |
 
-对比：
+分块外键设置 `ON DELETE CASCADE`，删除文档即可删除相应向量。文档和全部分块在同一事务写入，失败时一起回滚；文档列表从数据库读取，重启后仍保留。
 
-| | 传统数据库 | 向量数据库 |
-|---|---|---|
-| 查询方式 | `WHERE column = value` | 余弦相似度 / 欧氏距离 |
-| 数据类型 | 字符串、数字、日期 | 高维浮点向量 |
-| 索引类型 | B-Tree、Hash | HNSW、IVF_FLAT |
-| 典型场景 | 业务数据 CRUD | 语义搜索、推荐、RAG |
+HNSW 建索引的 SQL：
 
-#### Collection（集合）
-
-Milvus 中的 Collection 类似关系数据库中的 Table。本项目的 Schema：
-
-```python
-fields = [
-    FieldSchema(name="id",      dtype=DataType.INT64,        is_primary=True, auto_id=True),
-    FieldSchema(name="doc_id",  dtype=DataType.VARCHAR,      max_length=256),
-    FieldSchema(name="content", dtype=DataType.VARCHAR,      max_length=65535),
-    FieldSchema(name="vector",  dtype=DataType.FLOAT_VECTOR, dim=1536),
-]
+```sql
+CREATE INDEX rag_chunks_openai_vector_hnsw
+ON rag_chunks_openai USING hnsw (vector vector_cosine_ops)
+WITH (m = 16, ef_construction = 200);
 ```
 
-| 字段 | 含义 |
-|------|------|
-| `id` | 自增主键 |
-| `doc_id` | 文档 ID（UUID），用于按文档维度管理 |
-| `content` | 文本块原文 |
-| `vector` | 文本块的 Embedding 向量 |
+检索时，`vector <=> query_vector` 表示余弦距离，越小越相似。接口将其换算成 `1 - distance`，理论范围为 `[-1, 1]`，越大越相似。
 
-集合名按 `rag_documents_{provider}` 区分（因为不同模型的向量维度不同）。
-
-#### HNSW 索引
-
-本项目使用 HNSW 索引，它的核心思想是构建一个多层的跳表图结构：
-
-```python
-index_params = {
-    "index_type": "HNSW",
-    "metric_type": "COSINE",        # 使用余弦相似度
-    "params": {
-        "M": 16,                    # 每个节点的最大连接数
-        "efConstruction": 200,      # 建图时的搜索范围（越大索引质量越高）
-    },
-}
-collection.create_index(field_name="vector", index_params=index_params)
+```sql
+-- 在当前事务设置检索候选宽度
+SET LOCAL hnsw.ef_search = 64;
+SELECT doc_id, content, 1 - (vector <=> %s) AS score
+FROM rag_chunks_openai
+ORDER BY vector <=> %s
+LIMIT %s;
 ```
 
-搜索时的参数：
-
-```python
-search_params = {
-    "metric_type": "COSINE",
-    "params": {"ef": 64},            # 搜索时的候选集大小（越大精度越高、速度越慢）
-}
-```
-
-> **COSINE 相似度**：值域 [0, 1]，越接近 1 表示越相似。本项目在前端展示为百分比。
-
-#### 基本操作
-
-```python
-from pymilvus import connections, Collection, utility
-
-# 1. 连接
-connections.connect(host="localhost", port=19530)
-
-# 2. 创建集合（见上方 Schema）
-collection = Collection(name="rag_documents_openai", schema=schema)
-collection.create_index(field_name="vector", index_params=index_params)
-collection.load()  # 加载到内存，才能搜索
-
-# 3. 写入数据
-collection.insert([
-    ["doc-uuid-1"] * 3,                          # doc_id 列
-    ["文本块1", "文本块2", "文本块3"],              # content 列
-    [[0.1, 0.2, ...], [0.3, 0.4, ...], [...]],   # vector 列
-])
-collection.flush()  # 持久化
-
-# 4. 向量搜索
-results = collection.search(
-    data=[query_vector],          # 查询向量
-    anns_field="vector",          # 在哪个字段上搜索
-    param=search_params,
-    limit=5,                      # 返回 Top 5
-    output_fields=["doc_id", "content"],  # 同时返回这些字段
-)
-
-for hit in results[0]:
-    print(f"相似度: {hit.score:.4f}, 内容: {hit.entity.get('content')}")
-
-# 5. 按条件删除
-collection.delete(expr='doc_id == "doc-uuid-1"')
-
-# 6. 删除整个集合
-utility.drop_collection("rag_documents_openai")
-```
+`%s` 为 psycopg 参数占位符，两处向量参数使用同一个 `Vector(query_vector)`。`ORDER BY` 直接使用距离运算符，使规划器可以使用 HNSW 索引；小数据量时 PostgreSQL 也可能选择顺序扫描。
 
 ### 4.3 文本分块 (Chunking)
 
@@ -415,249 +329,53 @@ Rerank 后的效果：
 
 ### 旅程一：上传文档入库
 
-```
-用户上传 report.docx
-        │
-        ▼
-┌─ Step 1: 文本抽取 ─────────────────────────────────────────────────┐
-│  extract_service.py                                                 │
-│  使用 python-docx 逐段提取文本                                       │
-│  doc = Document("report.docx")                                      │
-│  texts = [para.text for para in doc.paragraphs]                     │
-│  输出: "本公司2024年营收达到50亿元...产品线包括..."                     │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 2: 文本清洗 ─────────────────────────────────────────────────┐
-│  clean_service.py                                                   │
-│  - 删除页码（"第1页"、"Page 1"、"- 1 -"）                            │
-│  - 删除不可见控制字符                                                 │
-│  - 合并多余换行和空格                                                 │
-│  - 去除每行首尾空格                                                   │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 3: 文本分块 ─────────────────────────────────────────────────┐
-│  chunk_service.py                                                   │
-│  以"滑动窗口"为例（chunk_size=500 tokens, overlap=100 tokens）：      │
-│                                                                     │
-│  输入: 一篇 2000 token 的文档                                        │
-│  输出: 5 个文本块                                                    │
-│    chunk[0]: token 0-499    "本公司2024年营收达到50亿元..."            │
-│    chunk[1]: token 400-899  "...达到50亿元。其中消费电子业务..."        │
-│    chunk[2]: token 800-1299 "...消费电子业务同比增长20%..."             │
-│    chunk[3]: token 1200-1699                                        │
-│    chunk[4]: token 1600-1999                                        │
-│                                                                     │
-│  每相邻两块有 100 token 重叠，保证上下文不被截断丢失。                   │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 4: Embedding 向量化 ─────────────────────────────────────────┐
-│  embedding_service.py                                               │
-│                                                                     │
-│  将 5 个文本块一次性发给 OpenAI Embedding API：                       │
-│  response = await client.embeddings.create(                         │
-│      input=["chunk0 文本", "chunk1 文本", ...],                      │
-│      model="text-embedding-3-small"                                 │
-│  )                                                                  │
-│                                                                     │
-│  输出: 5 个 1536 维向量                                              │
-│    chunk[0] → [0.023, -0.156, 0.892, ..., 0.034]                   │
-│    chunk[1] → [0.019, -0.141, 0.878, ..., 0.029]                   │
-│    ...                                                              │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 5: 写入 Milvus ─────────────────────────────────────────────┐
-│  milvus_service.py                                                  │
-│                                                                     │
-│  collection.insert([                                                │
-│      ["doc-uuid"] * 5,       # doc_id                               │
-│      [chunk0, chunk1, ...],  # content                              │
-│      [vec0, vec1, ...],      # vector                               │
-│  ])                                                                 │
-│  collection.flush()          # 持久化到磁盘                          │
-│                                                                     │
-│  入库完成！5 条记录写入 rag_documents_openai 集合。                   │
-└─────────────────────────────────────────────────────────────────────┘
-```
+1. `api/document.py` 保存上传文件，调用解析和清洗服务。
+2. 用短文本检查所选 Embedding 接口权限及返回维度。
+3. 按滑动窗口、语义或混合模式分块，再批量生成 Embedding。
+4. `pgvector_service.insert_chunks()` 在一个事务中写入 `rag_documents` 和对应服务商的分块表。
+5. 导出 JSON、Markdown 分块详情，返回文档 ID 和分块数。
 
-**对应代码入口**：`api/document.py` → `upload_document()` 函数，完整串联了以上 5 步。
-
----
+例如上传一篇文档得到 5 个 OpenAI 分块，就会新增 1 条文档记录和 5 条 `vector(1536)` 记录。任一分块写入失败，整个数据库事务回滚。
 
 ### 旅程二：用户提问 → 检索 → 回答
 
-```
-用户提问: "公司2024年营收是多少？"
-        │
-        ▼
-┌─ Step 1: 问题 Embedding ──────────────────────────────────────────┐
-│  embedding_service.py                                               │
-│                                                                     │
-│  query_vector = await generate_embedding(                           │
-│      "公司2024年营收是多少？",                                        │
-│      model_provider="openai"                                        │
-│  )                                                                  │
-│  → [0.045, -0.132, 0.756, ..., 0.088]  (1536维)                    │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 2: Milvus 向量检索 ─────────────────────────────────────────┐
-│  milvus_service.py → search_chunks()                                │
-│                                                                     │
-│  collection.search(                                                 │
-│      data=[query_vector],                                           │
-│      anns_field="vector",      # 在 vector 字段上搜索                │
-│      param={                                                        │
-│          "metric_type": "COSINE",                                   │
-│          "params": {"ef": 64}  # HNSW 搜索参数                      │
-│      },                                                             │
-│      limit=5,                  # 返回 Top 5                         │
-│      output_fields=["doc_id", "content"],                           │
-│  )                                                                  │
-│                                                                     │
-│  返回结果（按余弦相似度排序）：                                        │
-│    #1  score=0.912  "本公司2024年营收达到50亿元，同比增长15%..."       │
-│    #2  score=0.856  "...2024财年利润率达到12.3%..."                   │
-│    #3  score=0.831  "...消费电子业务同比增长20%..."                    │
-│    #4  score=0.798  "...2023年营收为43.5亿元..."                      │
-│    #5  score=0.745  "...未来三年战略规划..."                           │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 3: Rerank 重排序（可选）────────────────────────────────────┐
-│  query.py → rerank_chunks()                                         │
-│                                                                     │
-│  将 5 条结果和原始问题一起发给 LLM：                                  │
-│  "请对以下文本段落与问题的相关性进行打分（0-10分）"                     │
-│                                                                     │
-│  LLM 返回: {"scores": [9, 5, 4, 7, 2]}                             │
-│                                                                     │
-│  重排后：                                                            │
-│    #1  rerank=9  "本公司2024年营收达到50亿元..."    （原 #1）         │
-│    #2  rerank=7  "...2023年营收为43.5亿元..."       （原 #4 ↑）       │
-│    #3  rerank=5  "...2024财年利润率达到12.3%..."    （原 #2 ↓）       │
-│    #4  rerank=4  "...消费电子业务同比增长20%..."    （原 #3 ↓）       │
-│    #5  rerank=2  "...未来三年战略规划..."           （原 #5）         │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 4: 拼装 Prompt ─────────────────────────────────────────────┐
-│  llm_service.py → generate_answer() / stream_answer()               │
-│                                                                     │
-│  messages = [                                                       │
-│    {                                                                │
-│      "role": "system",                                              │
-│      "content": "你是一个知识库问答助手。请根据提供的参考资料回答      │
-│                  用户问题。如果参考资料中没有相关信息，请如实告知。     │
-│                  不要编造信息。"                                      │
-│    },                                                               │
-│    {                                                                │
-│      "role": "user",                                                │
-│      "content": "参考资料：                                          │
-│        1. 本公司2024年营收达到50亿元，同比增长15%...                   │
-│        2. ...2023年营收为43.5亿元...                                  │
-│        3. ...2024财年利润率达到12.3%...                               │
-│        4. ...消费电子业务同比增长20%...                                │
-│        5. ...未来三年战略规划...                                      │
-│                                                                     │
-│        问题：                                                        │
-│        公司2024年营收是多少？"                                        │
-│    }                                                                │
-│  ]                                                                  │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─ Step 5: LLM 生成回答 ────────────────────────────────────────────┐
-│  llm_service.py                                                     │
-│                                                                     │
-│  调用 OpenAI Chat API（支持流式输出）：                               │
-│  response = await client.chat.completions.create(                   │
-│      model="gpt-4o",                                                │
-│      messages=messages,                                             │
-│      stream=True,              # 流式输出，逐字返回                   │
-│  )                                                                  │
-│                                                                     │
-│  LLM 回答:                                                          │
-│  "根据参考资料，公司2024年营收达到50亿元，同比增长15%。"               │
-│                                                                     │
-│  通过 SSE (Server-Sent Events) 逐字推送给前端，实现打字机效果。       │
-└─────────────────────────────────────────────────────────────────────┘
-        │
-        ▼
-  前端展示回答 + 检索过程面板（可展开查看每条检索结果的相似度和 Rerank 分数）
-```
+1. `embedding_service.generate_embedding()` 将问题转换成所选服务商的向量。
+2. `pgvector_service.search_chunks()` 按服务商选择向量表，使用余弦距离找出 Top K。
+3. 开启 Rerank 时，聊天模型按问题相关性给候选片段评分、排序。
+4. `llm_service` 将问题和参考片段组成 Prompt，生成回答。
+5. SSE 先输出 `metadata`，再输出 `delta`，最后输出 `done`；模型或数据库故障通过 `error` 事件返回。
 
-**对应代码入口**：`api/query.py` → `query_stream()` 函数。
+数据库操作通过线程池运行，避免同步驱动阻塞 FastAPI 的异步事件循环。分块分析模型与回答模型可分别选择，检索始终使用所选 Embedding 服务商对应的向量表。
 
 ---
 
+
 ## 6. 关键代码解读
 
-### 6.1 Milvus 连接与集合管理
+### 6.1 连接池、事务与文档持久化
+
+`services/pgvector_service.py` 使用 psycopg 连接池。FastAPI 启动时启用扩展、创建表及索引，关闭时释放连接。初始化通过 PostgreSQL 事务级 advisory lock 串行执行，支持多个 worker 启动。
+
+连接优先读取 `DATABASE_URL`；未配置时使用 `POSTGRES_HOST`、`POSTGRES_PORT`、`POSTGRES_DB`、`POSTGRES_USER`、`POSTGRES_PASSWORD`。启动时注册 pgvector 类型适配器，使驱动能读写向量。
+
+写入入口：
 
 ```python
-# milvus_service.py
-
-def connect_milvus():
-    """单例连接，避免重复创建"""
-    global _connected
-    if _connected:
-        return
-    connections.connect(host=config.MILVUS_HOST, port=config.MILVUS_PORT)
-    _connected = True
-
-def get_or_create_collection(model_provider: str = "openai") -> Collection:
-    """如果集合已存在则直接返回，否则创建新集合并建索引"""
-    connect_milvus()
-    dim = config.EMBEDDING_DIM.get(model_provider, 1536)
-    collection_name = f"{config.MILVUS_COLLECTION}_{model_provider}"
-
-    if utility.has_collection(collection_name):
-        collection = Collection(collection_name)
-        collection.load()       # 加载到内存才能搜索
-        return collection
-
-    # 创建 Schema → 建集合 → 建 HNSW 索引 → 加载
-    fields = [
-        FieldSchema(name="id",      dtype=DataType.INT64, is_primary=True, auto_id=True),
-        FieldSchema(name="doc_id",  dtype=DataType.VARCHAR, max_length=256),
-        FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=65535),
-        FieldSchema(name="vector",  dtype=DataType.FLOAT_VECTOR, dim=dim),
-    ]
-    schema = CollectionSchema(fields=fields)
-    collection = Collection(name=collection_name, schema=schema)
-    collection.create_index(field_name="vector", index_params={...})
-    collection.load()
-    return collection
+insert_chunks(doc_id, chunks, vectors, model_provider, document=doc_info)
 ```
+
+该函数先校验维度、向量数量与元数据，再在同一事务写入文档和分块。SQL 值通过参数传入，表名通过受限服务商列表和 `sql.Identifier` 构造。
 
 ### 6.2 向量检索
 
 ```python
-# milvus_service.py
+from services.pgvector_service import search_chunks
 
-def search_chunks(query_vector, model_provider="openai", top_k=5):
-    collection = get_or_create_collection(model_provider)
-    results = collection.search(
-        data=[query_vector],                  # 查询向量（二维数组，支持批量）
-        anns_field="vector",                  # 搜索哪个向量字段
-        param={"metric_type": "COSINE", "params": {"ef": 64}},
-        limit=top_k,
-        output_fields=["doc_id", "content"],  # 搜索同时取回这些标量字段
-    )
-    # results[0] 对应第一条查询的结果列表
-    hits = []
-    for result in results[0]:
-        hits.append({
-            "doc_id":  result.entity.get("doc_id"),
-            "content": result.entity.get("content"),
-            "score":   result.score,          # 余弦相似度 0~1
-        })
-    return hits
+hits = search_chunks(query_vector, model_provider="openai", top_k=5)
+# [{"doc_id": "...", "content": "...", "score": 0.91}, ...]
 ```
+
+服务端会在事务中设置 `hnsw.ef_search = max(64, top_k)`，按 `<=>` 距离升序取结果。`top_k` 的 API 范围为 1–100。OpenAI 与百炼分别使用 1536 和 768 维，禁止混用。
 
 ### 6.3 流式问答 (SSE)
 
@@ -711,7 +429,7 @@ while (true) {
 | POST | `/api/document/upload` | 上传文档（支持 PDF/DOCX/TXT/MD） |
 | GET | `/api/document/list` | 获取文档列表 |
 | GET | `/api/document/{doc_id}/chunks` | 查看文档分块详情 |
-| GET | `/api/document/{doc_id}/milvus` | 查看文档在向量库中的存储数据 |
+| GET | `/api/document/{doc_id}/vectors` | 查看文档在向量库中的存储数据 |
 | DELETE | `/api/document/{doc_id}` | 删除文档及其向量数据 |
 
 ### 知识问答
