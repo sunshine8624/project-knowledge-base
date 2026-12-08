@@ -1,0 +1,23 @@
+/* Local diagram surfaces; preserve the supplied prototype's neutral page palette. */
+.guide-app {
+  --guide-reading-chart: var(--app-surface-2);
+  --guide-reading-detail: var(--app-surface);
+  --guide-reading-header: var(--app-surface-3);
+}
+:root[data-theme="dark"] .guide-app {
+  --guide-reading-chart: #20262A;
+  --guide-reading-detail: #282724;
+  --guide-reading-header: #242623;
+}
+.guide-app .visual-atlas-chart-area { background: var(--guide-reading-chart); box-shadow: none; }
+.guide-app .visual-atlas-detail { background: var(--guide-reading-detail); box-shadow: none; }
+.guide-app .visual-atlas-node-picker { background: color-mix(in srgb,var(--guide-reading-chart) 70%,var(--app-surface)); }
+.guide-app .visual-atlas-stage-chart, .guide-app .visual-atlas-stage-legend { background: var(--guide-reading-chart); }
+.guide-app .guide-flow-canvas { background: var(--guide-reading-chart); }
+.guide-app .guide-flow-details { background: var(--app-surface-2); }
+.guide-app .guide-toc-card { background: var(--guide-reading-header); }
+.guide-app .progress-banner-shell { background: var(--guide-reading-header); }
+.guide-app .progress-banner-route { background: color-mix(in srgb,var(--guide-reading-chart) 80%,var(--app-surface)); }
+.guide-app .guide-progress-map { background: var(--guide-reading-chart); }
+.guide-app .guide-progress-metrics { background: var(--app-surface-2); }
+.guide-app .guide-milestone.is-selected { background: var(--app-teal-soft); border-color: var(--app-teal); box-shadow: 0 0 0 2px color-mix(in srgb,var(--app-teal) 10%,transparent); }

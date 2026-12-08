@@ -1,102 +1,41 @@
+import { useId } from 'react'
+import { Link } from 'react-router-dom'
+import { AdjustmentsHorizontalIcon, CheckIcon, InformationCircleIcon, Squares2X2Icon, SparklesIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import { useAppStore } from '../store/appStore'
-
-const inputClass = 'bg-white text-gray-900 border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 transition-colors ease-out'
+import '../styles/configuration.css'
 
 const chunkModes = [
-  { value: 'sliding', label: '滑动窗口', desc: '按固定 token 窗口滑动切分，通过 Overlap 保留上下文衔接' },
-  { value: 'semantic', label: '语义分块', desc: '由大模型按语义自动划分段落，无需指定长度和重叠' },
-  { value: 'hybrid', label: '混合模式', desc: '先由大模型语义分块，再对超长块用滑动窗口裁剪' },
+  { value: 'sliding', label: '滑动窗口', desc: '固定 token 切分，用重叠片段保留衔接。', icon: ViewColumnsIcon },
+  { value: 'semantic', label: '语义分块', desc: '让模型依据内容语义划分文本段落。', icon: SparklesIcon },
+  { value: 'hybrid', label: '混合模式', desc: '当前沿用语义切分，超长裁剪待完善。', icon: Squares2X2Icon },
 ]
 
-export default function SettingPanel() {
+export default function SettingPanel({ usage = 'all' }: { usage?: 'upload' | 'chat' | 'all' }) {
   const store = useAppStore()
+  const prefix = useId()
+  const showUpload = usage !== 'chat'
+  const showQuery = usage !== 'upload'
   const hideSizeOverlap = store.chunkMode === 'semantic'
 
-  return (
-    <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
-      {/* Chunk mode descriptions */}
-      <div className="grid grid-cols-3 gap-3">
-        {chunkModes.map(m => (
-          <button
-            key={m.value}
-            type="button"
-            onClick={() => store.setChunkMode(m.value)}
-            className={`text-left px-3.5 py-3 rounded-lg border transition-all duration-150 cursor-pointer ${
-              store.chunkMode === m.value
-                ? 'border-blue-300 bg-blue-50 ring-1 ring-blue-200'
-                : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-            }`}
-          >
-            <p className={`text-sm font-medium ${store.chunkMode === m.value ? 'text-blue-600' : 'text-gray-900'}`}>
-              {m.label}
-            </p>
-            <p className="text-xs text-gray-500 mt-1 leading-relaxed">{m.desc}</p>
-          </button>
-        ))}
+  return <div className={`configuration-panel configuration-panel-${usage}`}>
+    {showUpload && <div className="configuration-group">
+      <div className="configuration-group-heading"><span>分块策略</span><span>CHUNKING</span></div>
+      <div className="configuration-modes" role="group" aria-label="选择文档分块策略">{chunkModes.map(mode => {
+        const Icon = mode.icon
+        return <button key={mode.value} type="button" aria-pressed={store.chunkMode === mode.value} onClick={() => store.setChunkMode(mode.value)} className={store.chunkMode === mode.value ? 'is-selected' : ''}><span className="configuration-mode-heading"><Icon /><strong>{mode.label}</strong>{store.chunkMode === mode.value && <CheckIcon className="configuration-mode-check" />}</span><span className="configuration-mode-description">{mode.desc}</span></button>
+      })}</div>
+      {store.chunkMode !== 'sliding' && <div className="configuration-inline-note"><InformationCircleIcon /><p>当前语义处理仅覆盖前 8000 个字符。{store.chunkMode === 'hybrid' && '混合模式尚未执行第二次裁剪。'}<Link to="/guide/ingestion#当前分块边界">查看边界</Link></p></div>}
+      {!hideSizeOverlap && <div className="configuration-number-grid">
+        <div className="configuration-field"><label htmlFor={`${prefix}-chunk-size`}>分块长度 <span>tokens</span></label><input id={`${prefix}-chunk-size`} type="number" min={1} value={store.chunkSize} onChange={event => store.setChunkSize(Number(event.target.value))} /><p>每个文本片段的目标长度</p></div>
+        <div className="configuration-field"><label htmlFor={`${prefix}-overlap`}>重叠长度 <span>tokens</span></label><input id={`${prefix}-overlap`} type="number" min={0} max={Math.max(0, store.chunkSize - 1)} value={store.overlap} onChange={event => store.setOverlap(Number(event.target.value))} /><p>需小于分块长度，保留相邻上下文</p></div>
+      </div>}
+    </div>}
+    {showQuery && <div className="configuration-group configuration-query-group">
+      <div className="configuration-group-heading"><span><AdjustmentsHorizontalIcon />检索设置</span><span>RETRIEVAL</span></div>
+      <div className="configuration-query-fields">
+        <div className="configuration-field"><label htmlFor={`${prefix}-topk`}>召回数量 <span>Top K</span></label><input id={`${prefix}-topk`} type="number" min={1} value={store.topK} onChange={event => store.setTopK(Number(event.target.value))} /><p>每次提问检索的候选片段数</p></div>
+        <div className="configuration-rerank"><div><strong id={`${prefix}-rerank-label`}>结果重排</strong><span>使用聊天模型尝试精排候选片段</span></div><button type="button" role="switch" aria-checked={store.useRerank} aria-labelledby={`${prefix}-rerank-label`} onClick={() => store.setUseRerank(!store.useRerank)} className={`configuration-switch ${store.useRerank ? 'is-on' : ''}`}><span /></button><small>{store.useRerank ? '已开启' : '已关闭'}</small></div>
       </div>
-
-      {/* Settings grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        {!hideSizeOverlap && (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="setting-chunk-size" className="text-sm text-gray-600">Chunk Size</label>
-            <input
-              id="setting-chunk-size"
-              type="number"
-              value={store.chunkSize}
-              onChange={e => store.setChunkSize(Number(e.target.value))}
-              className={inputClass}
-            />
-          </div>
-        )}
-
-        {!hideSizeOverlap && (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="setting-overlap" className="text-sm text-gray-600">Overlap</label>
-            <input
-              id="setting-overlap"
-              type="number"
-              value={store.overlap}
-              onChange={e => store.setOverlap(Number(e.target.value))}
-              className={inputClass}
-            />
-          </div>
-        )}
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="setting-topk" className="text-sm text-gray-600">Top K</label>
-          <input
-            id="setting-topk"
-            type="number"
-            value={store.topK}
-            onChange={e => store.setTopK(Number(e.target.value))}
-            className={inputClass}
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm text-gray-600" id="setting-rerank-label">Rerank</span>
-          <div className="flex items-center gap-2 py-2">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={store.useRerank}
-              aria-labelledby="setting-rerank-label"
-              onClick={() => store.setUseRerank(!store.useRerank)}
-              className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors duration-200 ease-out focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 outline-none ${
-                store.useRerank ? 'bg-blue-600' : 'bg-gray-300'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 ease-out ${
-                  store.useRerank ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-            <span className="text-sm text-gray-600">{store.useRerank ? '已启用' : '已关闭'}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+    </div>}
+  </div>
 }

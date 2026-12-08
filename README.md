@@ -143,6 +143,14 @@ BAILIAN_CHAT_MODEL=qwen-plus
 
 ## 使用指南
 
+点击应用左上角「RAG 知识库」可进入独立的**项目文档中心**，也可直接访问 `/guide`。文档包含当前实现、RAG 图解、交互式入库与检索流程、数据库结构、排错流程及 LangGraph 演进规划；规划章节明确标注尚未实现。
+
+正文保存在 `frontend/src/content/guide/*.md`，目录和更新日期在同目录的 `index.ts` 中维护。开发模式下修改正文会热更新，Docker 部署需要重新构建应用。参考教程原图存放在 `frontend/public/guide/reference/`，来源和许可随图片一同保留。
+
+应用菜单的「项目进展」指向 `/guide/progress`，提供可点击里程碑、路线导览、全栈交付和验收说明。唯一进度数据源为 `frontend/src/content/guide/progress.ts`；已完成基线、下一步优先和后续规划分别显示，动画不代表后台执行。长期章节覆盖企业蓝图、知识工程、元数据问数、核心开发框架、深度研搜、模型调试与微调，以及项目面试复盘。
+
+「可视化图谱」指向 `/guide/visual-atlas`，使用 ECharts 展示系统关系、能力树和建设阶段；文档管理页则依据实际文档列表展示分块数量与配置分布。图表按需加载，容器变化时自动缩放；关系图与规划状态不代表运行监控数据。
+
 1. **API 配置** — 填写 API Key、URL 和默认聊天模型 ID
 2. **上传文档** — 选择文件（PDF/DOCX/TXT/MD）、分块模式、模型服务商和分块分析模型。模型列表从已配置的接口读取；语义和混合分块使用所选模型，滑动窗口不调用聊天模型
 3. **知识问答模型** — 在问答页顶部选择回答模型，回答与 Rerank 均使用该模型。上传分析模型与问答模型分别选择；未传模型时后端使用配置页的默认值
@@ -276,7 +284,7 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.milvus.yml stop mi
 | ---------- | ------------------------------------------------------ |
 | `sliding`  | 滑动窗口 + overlap，按 token 数切分，默认 500 tokens / 100 overlap |
 | `semantic` | LLM 语义分块，调用 LLM 按语义段落切分                                |
-| `hybrid`   | 混合模式，先语义分块再对超长块滑动裁剪                                    |
+| `hybrid`   | 当前复用语义分块；语义分块后裁剪超长块的完整混合流程尚待实现             |
 
 ### pgvector 索引参数
 
@@ -363,3 +371,5 @@ TEST_DATABASE_URL=postgresql://rag:rag_local_dev@localhost:5432/rag_knowledge_ba
 - Embedding、分块、Rerank 原理
 - 用户旅程：从上传文档到检索问答的完整链路
 - 关键代码逐行解读
+
+工作台总览可访问 `/dashboard`，应用品牌与导航均可进入。界面按 `ui-prototype/index.html` 的交互结构实现，统计取自现有文档接口；效果和耗时尚未采集时显示待接入。用户区域当前固定为「开发者 / 演示用户」，不代表已实现登录与服务端权限。

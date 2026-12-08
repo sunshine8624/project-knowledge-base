@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
+import { ArrowPathIcon, InformationCircleIcon } from '@heroicons/react/24/outline'
 import { getAvailableModels, getSettings, getErrorMessage } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
-
-const selectClass = 'w-full bg-white text-gray-900 border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-400'
+import '../styles/configuration.css'
 
 export default function ModelSelector({ usage, disabled = false }: { usage: 'upload' | 'chat'; disabled?: boolean }) {
   const store = useAppStore()
@@ -43,30 +43,30 @@ export default function ModelSelector({ usage, disabled = false }: { usage: 'upl
   const isSliding = usage === 'upload' && store.chunkMode === 'sliding'
 
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor={`${usage}-provider`} className="block text-sm text-gray-600 mb-1.5">模型服务商</label>
-          <select id={`${usage}-provider`} value={provider} onChange={e => store.setModelProvider(e.target.value)} disabled={disabled} className={selectClass}>
+    <div className="model-selector">
+      <div className="model-selector-fields">
+        <div className="configuration-field">
+          <label htmlFor={`${usage}-provider`}>模型服务商</label>
+          <select id={`${usage}-provider`} value={provider} onChange={e => store.setModelProvider(e.target.value)} disabled={disabled}>
             <option value="openai">OpenAI / 兼容接口</option>
             <option value="bailian">百炼</option>
           </select>
         </div>
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor={`${usage}-model`} className="text-sm text-gray-600">{usage === 'upload' ? '分块分析模型' : '回答模型'}</label>
-            <button type="button" onClick={() => setRefresh(v => v + 1)} disabled={disabled || loading} className="text-xs text-blue-600 disabled:text-gray-400">{loading ? '加载中…' : '刷新列表'}</button>
+        <div className="configuration-field">
+          <div className="model-selector-label">
+            <label htmlFor={`${usage}-model`}>{usage === 'upload' ? '分块分析模型' : '回答模型'}</label>
+            <button type="button" onClick={() => setRefresh(v => v + 1)} disabled={disabled || loading}><ArrowPathIcon className={loading ? 'configuration-spinning' : ''} />{loading ? '加载中' : '刷新'}</button>
           </div>
-          <select id={`${usage}-model`} value={selected} onChange={e => setModel(provider, e.target.value)} disabled={disabled || loading || isSliding} className={selectClass}>
+          <select id={`${usage}-model`} value={selected} onChange={e => setModel(provider, e.target.value)} disabled={disabled || loading || isSliding}>
             {!selected && <option value="">{loading ? '正在获取可用模型…' : '请先配置默认模型'}</option>}
             {options.map(model => <option key={model} value={model}>{model}</option>)}
           </select>
         </div>
       </div>
-      <p className="text-xs text-gray-500">{usage === 'chat'
+      <div className="model-selector-hint"><InformationCircleIcon /><p>{usage === 'chat'
         ? '本次提问的回答与 Rerank 使用所选模型；向量检索使用独立的 Embedding 模型。'
-        : isSliding ? '滑动窗口按 token 切分，不调用聊天模型；入库仍需 Embedding 模型。' : '语义分块和混合分块使用所选模型分析文档；入库仍需 Embedding 模型。'}</p>
-      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+        : isSliding ? '滑动窗口无需聊天模型；入库仍使用独立的 Embedding 模型。' : '所选模型用于分析文档，向量入库使用独立的 Embedding 模型。'}</p></div>
+      {error && <p role="alert" className="model-selector-error">{error}</p>}
     </div>
   )
 }

@@ -1,344 +1,155 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { ArrowPathIcon, TrashIcon, DocumentTextIcon, EyeIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import { getDocumentList, deleteDocument, getChunkResults, getVectorData, DocumentInfo, ChunkResults } from '../api/ragApi'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowPathIcon, ArrowUpRightIcon, ArrowUpTrayIcon, CircleStackIcon, DocumentDuplicateIcon, DocumentTextIcon, EyeIcon, MagnifyingGlassIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { getDocumentList, deleteDocument, getChunkResults, getVectorData, getErrorMessage, type DocumentInfo, type ChunkResults } from '../api/ragApi'
+import DocumentInsights from '../components/visualization/DocumentInsights'
+import '../styles/knowledge-workspace.css'
 
 type TabKey = 'chunks' | 'vectors'
+interface VectorData { table: string; total_records: number; schema: { index?: { type?: string; metric?: string }; [key: string]: unknown }; records: { id?: string; [key: string]: unknown }[] }
+const modeLabels: Record<string, string> = { sliding: '滑动窗口', semantic: '语义分块', hybrid: '混合模式' }
+const providerName = (provider: string) => provider === 'bailian' ? '百炼' : provider === 'openai' ? 'OpenAI' : provider
 
 export default function DocumentListPage() {
   const [docs, setDocs] = useState<DocumentInfo[]>([])
-  const [loading, setLoading] = useState(false)
-
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [listFailed, setListFailed] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [search, setSearch] = useState('')
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const [selectedDoc, setSelectedDoc] = useState<DocumentInfo | null>(null)
   const [chunkData, setChunkData] = useState<ChunkResults | null>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [vectorData, setVectorData] = useState<any>(null)
+  const [vectorData, setVectorData] = useState<VectorData | null>(null)
   const [modalLoading, setModalLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
   const [activeTab, setActiveTab] = useState<TabKey>('chunks')
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const listRequest = useRef(0)
+  const detailRequest = useRef(0)
 
-  const fetchDocs = async () => {
+  const fetchDocs = useCallback(async () => {
+    const request = ++listRequest.current
     setLoading(true)
+    setError('')
+    setListFailed(false)
     try {
       const list = await getDocumentList()
-      setDocs(list)
-    } catch {
-      // ignore
+      if (request === listRequest.current) setDocs(list)
+    } catch (reason) {
+      if (request === listRequest.current) {
+        setError(`文档列表加载失败：${getErrorMessage(reason)}`)
+        setListFailed(true)
+      }
     } finally {
-      setLoading(false)
+      if (request === listRequest.current) setLoading(false)
     }
-  }
+  }, [])
 
-  useEffect(() => { fetchDocs() }, [])
+  useEffect(() => { fetchDocs(); return () => { listRequest.current++; detailRequest.current++ } }, [fetchDocs])
 
-  const handleDelete = async (docId: string) => {
-    if (!confirm('确定删除该文档？')) return
+  const handleDelete = async (doc: DocumentInfo) => {
+    if (!window.confirm(`确定删除「${doc.filename}」？文档及对应向量分块将被删除。`)) return
+    setDeleting(doc.doc_id)
+    setError('')
+    setNotice('')
     try {
-      await deleteDocument(docId)
-      fetchDocs()
-    } catch {
-      // ignore
+      await deleteDocument(doc.doc_id)
+      setDocs(previous => previous.filter(item => item.doc_id !== doc.doc_id))
+      setNotice(`已删除「${doc.filename}」及其分块。`)
+    } catch (reason) {
+      setError(`删除失败：${getErrorMessage(reason)}`)
+    } finally {
+      setDeleting(null)
     }
   }
 
-  const handleViewChunks = async (docId: string) => {
+  const handleViewChunks = async (doc: DocumentInfo) => {
+    const request = ++detailRequest.current
+    setSelectedDoc(doc)
     setModalLoading(true)
+    setDetailError('')
     setChunkData(null)
     setVectorData(null)
     setActiveTab('chunks')
-    try {
-      const [chunks, vectors] = await Promise.all([
-        getChunkResults(docId),
-        getVectorData(docId),
-      ])
-      setChunkData(chunks)
-      setVectorData(vectors)
-    } catch {
-      // ignore
-    } finally {
-      setModalLoading(false)
-    }
+    const [chunks, vectors] = await Promise.allSettled([getChunkResults(doc.doc_id), getVectorData(doc.doc_id)])
+    if (request !== detailRequest.current) return
+    const failures: string[] = []
+    if (chunks.status === 'fulfilled') setChunkData(chunks.value)
+    else failures.push(`分块：${getErrorMessage(chunks.reason)}`)
+    if (vectors.status === 'fulfilled') setVectorData(vectors.value)
+    else failures.push(`向量：${getErrorMessage(vectors.reason)}`)
+    setDetailError(failures.join('；'))
+    setModalLoading(false)
   }
 
   const closeModal = useCallback(() => {
-    setChunkData(null)
-    setVectorData(null)
+    detailRequest.current++
+    dialogRef.current?.close()
+    setSelectedDoc(null)
+    setModalLoading(false)
   }, [])
 
-  const modalOpen = modalLoading || chunkData !== null || vectorData !== null
-
   useEffect(() => {
-    if (!modalOpen) return
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') closeModal() }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [modalOpen, closeModal])
+    if (selectedDoc && dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal()
+  }, [selectedDoc])
 
-  return (
-    <div className="flex flex-col gap-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold text-gray-900 font-[Poppins]">文档列表</h2>
-        <button
-          onClick={fetchDocs}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-all duration-200 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-        >
-          <ArrowPathIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </button>
-      </div>
+  const filteredDocs = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    return docs.filter(doc => `${doc.filename} ${doc.doc_id} ${providerName(doc.model_provider)} ${modeLabels[doc.chunk_mode] || doc.chunk_mode}`.toLowerCase().includes(needle))
+  }, [docs, search])
+  const chunkCount = docs.reduce((count, doc) => count + doc.chunk_count, 0)
+  const completedCount = docs.filter(doc => doc.status === 'completed').length
 
-      {/* Content */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="w-8 h-8 border-2 border-gray-200 border-t-blue-500 rounded-full animate-spin" />
-        </div>
-      ) : docs.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-          <DocumentTextIcon className="w-16 h-16 mb-3 text-gray-300" />
-          <p className="text-sm">暂无文档，请先上传</p>
-        </div>
-      ) : (
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-gray-200">
-                <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">文档ID</th>
-                <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">文件名</th>
-                <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">模型</th>
-                <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">分块模式</th>
-                <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">分块数</th>
-                <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
-                <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {docs.map(doc => (
-                <tr key={doc.doc_id} className="hover:bg-gray-50 transition-colors duration-150">
-                  <td className="px-5 py-3 text-sm text-gray-700 font-mono">{doc.doc_id.slice(0, 8)}...</td>
-                  <td className="px-5 py-3 text-sm text-gray-700">{doc.filename}</td>
-                  <td className="px-5 py-3 text-sm text-gray-700">{doc.model_provider === 'bailian' ? '百炼' : 'OpenAI'}</td>
-                  <td className="px-5 py-3 text-sm text-gray-700">{doc.chunk_mode}</td>
-                  <td className="px-5 py-3 text-sm text-gray-700">{doc.chunk_count}</td>
-                  <td className="px-5 py-3">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        doc.status === 'completed'
-                          ? 'bg-green-50 text-green-700 border border-green-200'
-                          : 'bg-orange-50 text-orange-700 border border-orange-200'
-                      }`}
-                    >
-                      {doc.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleViewChunks(doc.doc_id)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs text-blue-600 border border-blue-200 hover:bg-blue-50 transition-all duration-200 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                      >
-                        <EyeIcon className="w-3.5 h-3.5" />
-                        详情
-                      </button>
-                      <button
-                        onClick={() => handleDelete(doc.doc_id)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs text-red-600 border border-red-200 hover:bg-red-50 transition-all duration-200 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-                      >
-                        <TrashIcon className="w-3.5 h-3.5" />
-                        删除
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Detail Modal */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={closeModal}
-        >
-          <div
-            className="bg-white rounded-2xl shadow-xl w-[90vw] max-w-5xl h-[85vh] flex flex-col"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 flex-shrink-0">
-              <div className="flex items-center gap-6">
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900">分块详情</h3>
-                  {chunkData && (
-                    <p className="text-sm text-gray-500 mt-0.5">
-                      {chunkData.filename} — {chunkData.total_chunks} 个分块
-                    </p>
-                  )}
-                </div>
-                {/* Tabs */}
-                {!modalLoading && (
-                  <div className="flex border border-gray-200 rounded-lg overflow-hidden ml-4">
-                    <button
-                      onClick={() => setActiveTab('chunks')}
-                      className={`px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
-                        activeTab === 'chunks'
-                          ? 'bg-blue-50 text-blue-600'
-                          : 'text-gray-500 hover:bg-gray-50'
-                      }`}
-                    >
-                      分块内容
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('vectors')}
-                      className={`px-4 py-1.5 text-sm font-medium transition-colors border-l border-gray-200 cursor-pointer ${
-                        activeTab === 'vectors'
-                          ? 'bg-blue-50 text-blue-600'
-                          : 'text-gray-500 hover:bg-gray-50'
-                      }`}
-                    >
-                      向量数据库
-                    </button>
-                  </div>
-                )}
-              </div>
-              <button
-                onClick={closeModal}
-                className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            {modalLoading ? (
-              <div className="flex-1 flex items-center justify-center">
-                <div className="w-8 h-8 border-2 border-gray-200 border-t-blue-500 rounded-full animate-spin" />
-              </div>
-            ) : activeTab === 'chunks' && chunkData ? (
-              <ChunksTab data={chunkData} />
-            ) : activeTab === 'vectors' && vectorData ? (
-              <VectorTab data={vectorData} />
-            ) : null}
-          </div>
-        </div>
-      )}
+  return <div className="workspace-page knowledge-documents">
+    <div className="workspace-page-header">
+      <div><span className="workspace-eyebrow">KNOWLEDGE LIBRARY</span><h1>让知识，井然有序。</h1><p>管理已入库的文档，检查文本分块与向量，了解每一次检索的起点。</p></div>
+      <Link to="/" className="workspace-primary-button"><ArrowUpTrayIcon />上传文档</Link>
     </div>
-  )
-}
 
-/* ───── Chunks Tab ───── */
-function ChunksTab({ data }: { data: ChunkResults }) {
-  return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="px-6 py-4 bg-gray-50 border-b border-gray-200">
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <span className="text-gray-500">文档 ID: <span className="text-gray-700 font-mono">{data.doc_id.slice(0, 8)}...</span></span>
-          <span className="text-gray-500">处理时间: <span className="text-gray-700">{data.created_at}</span></span>
-          <span className="text-gray-500">分块模式: <span className="text-gray-700">{data.config.chunk_mode}</span></span>
-          <span className="text-gray-500">Chunk Size: <span className="text-gray-700">{data.config.chunk_size}</span></span>
-          <span className="text-gray-500">Overlap: <span className="text-gray-700">{data.config.overlap}</span></span>
-          <span className="text-gray-500">模型: <span className="text-gray-700">{data.config.model_provider}</span></span>
-        </div>
-      </div>
-      <div className="px-6 py-4 space-y-4">
-        {data.chunks.map(chunk => (
-          <div key={chunk.index} className="border border-gray-200 rounded-xl overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5 bg-gray-50 border-b border-gray-200">
-              <span className="text-sm font-medium text-gray-900">Chunk {chunk.index}</span>
-              <div className="flex items-center gap-3 text-xs text-gray-500">
-                <span>{chunk.token_count} tokens</span>
-                <span>{chunk.char_count} chars</span>
-                <span>Embedding {chunk.embedding_dim}d</span>
-              </div>
-            </div>
-            <div className="px-4 py-3">
-              <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{chunk.content}</p>
-            </div>
-            <div className="px-4 py-2 border-t border-gray-100 bg-gray-50/50">
-              <p className="text-xs text-gray-400 font-mono truncate">
-                embedding: [{chunk.embedding_preview.map(v => v.toFixed(4)).join(', ')} ...]
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
+    <div className="knowledge-library-stats" aria-label="当前文档统计">
+      {[{ label: '知识文档', value: docs.length, unit: '份', icon: DocumentDuplicateIcon, desc: '已存储的文档' }, { label: '文本分块', value: chunkCount, unit: '个', icon: CircleStackIcon, desc: '文档中的检索单元' }, { label: '入库完成', value: completedCount, unit: '份', icon: DocumentTextIcon, desc: '已完成入库' }].map(item => <div className="workspace-card knowledge-library-stat" key={item.label}><span className="knowledge-stat-icon"><item.icon /></span><div><span>{item.label}</span><strong>{loading && docs.length === 0 ? '—' : item.value.toLocaleString()}<small>{item.unit}</small></strong><p>{item.desc}</p></div></div>)}
     </div>
-  )
-}
 
-/* ───── Vector Tab ───── */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function VectorTab({ data }: { data: any }) {
-  return (
-    <div className="flex-1 overflow-y-auto">
-      {/* Schema summary */}
-      <div className="px-6 py-4 bg-gray-50 border-b border-gray-200">
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <span className="text-gray-500">PostgreSQL + pgvector</span>
-          <span className="text-gray-500">数据表: <span className="text-gray-700 font-mono">{data.table}</span></span>
-          <span className="text-gray-500">记录数: <span className="text-gray-700">{data.total_records}</span></span>
-          <span className="text-gray-500">索引: <span className="text-gray-700">{data.schema.index.type} / {data.schema.index.metric}</span></span>
-        </div>
-      </div>
+    <section className="workspace-card knowledge-library-panel" aria-labelledby="document-library-title">
+      <div className="knowledge-library-toolbar"><div><h2 id="document-library-title">全部文档 <span>{docs.length}</span></h2><p>所有已保存的文档与向量分块</p></div><div className="knowledge-library-tools"><label className="knowledge-search"><MagnifyingGlassIcon /><input aria-label="搜索文档" placeholder="搜索文件名、ID 或分块模式…" value={search} onChange={event => setSearch(event.target.value)} />{search && <button type="button" aria-label="清除文档搜索" onClick={() => setSearch('')}><XMarkIcon /></button>}</label><button type="button" className="knowledge-icon-button" aria-label="刷新文档列表" title="刷新文档列表" disabled={loading} onClick={fetchDocs}><ArrowPathIcon className={loading ? 'knowledge-spin' : ''} /></button></div></div>
+      {error && <div className="knowledge-notice is-error" role="alert"><span>{error}</span><button type="button" onClick={fetchDocs}>重试</button></div>}
+      {notice && <div className="knowledge-notice is-success" role="status">{notice}<button type="button" aria-label="关闭提示" onClick={() => setNotice('')}><XMarkIcon /></button></div>}
+      {loading && docs.length === 0 ? <div className="knowledge-empty" role="status"><span className="knowledge-loader" /><h3>正在读取知识库</h3><p>获取文档与分块信息…</p></div>
+        : docs.length === 0 ? <div className="knowledge-empty"><div className="knowledge-empty-art"><DocumentTextIcon /></div><span className="workspace-eyebrow">YOUR KNOWLEDGE STARTS HERE</span><h3>{error ? '暂时无法读取文档' : '每一份文档，都是知识的起点'}</h3><p>{error ? '检查服务是否可用，重试后查看已入库的资料。' : '上传产品手册、项目资料或团队规范，让分散的内容变成可检索的知识。'}</p>{!error && <Link to="/" className="workspace-primary-button">上传第一份文档 <ArrowUpRightIcon /></Link>}<div className="knowledge-format-tags"><span>PDF</span><span>DOCX</span><span>TXT</span><span>Markdown</span></div></div>
+        : filteredDocs.length === 0 ? <div className="knowledge-empty is-search"><MagnifyingGlassIcon /><h3>没有找到匹配的文档</h3><p>试试其他文件名、ID 或分块模式。</p><button type="button" className="workspace-secondary-button" onClick={() => setSearch('')}>清除搜索</button></div>
+          : <div className="knowledge-table-scroll"><table className="knowledge-document-table"><thead><tr><th>文档名称</th><th>模型服务商</th><th>分块方式</th><th>文本分块</th><th>状态</th><th><span className="sr-only">操作</span></th></tr></thead><tbody>{filteredDocs.map(doc => <tr key={doc.doc_id}><td><div className="knowledge-file-cell"><span className={`knowledge-file-icon is-${doc.filename.split('.').pop()?.toLowerCase()}`}><DocumentTextIcon /></span><div><button type="button" onClick={() => handleViewChunks(doc)}>{doc.filename}</button><small title={doc.doc_id}>ID · {doc.doc_id.slice(0, 12)}</small></div></div></td><td><span className="knowledge-provider-dot" />{providerName(doc.model_provider)}</td><td>{modeLabels[doc.chunk_mode] || doc.chunk_mode}</td><td><span className="knowledge-chunk-count">{doc.chunk_count.toLocaleString()}</span><small className="knowledge-count-unit"> 个分块</small></td><td><span className={`knowledge-status ${doc.status === 'completed' ? 'is-complete' : 'is-pending'}`}><span />{doc.status === 'completed' ? '已入库' : doc.status}</span></td><td><div className="knowledge-row-actions"><button type="button" onClick={() => handleViewChunks(doc)} className="knowledge-detail-button"><EyeIcon />详情</button><button type="button" onClick={() => handleDelete(doc)} disabled={deleting !== null} className="knowledge-icon-button is-danger" aria-label={`删除 ${doc.filename}`} title="删除文档">{deleting === doc.doc_id ? <ArrowPathIcon className="knowledge-spin" /> : <TrashIcon />}</button></div></td></tr>)}</tbody></table></div>}
+      {docs.length > 0 && <div className="knowledge-library-footer"><span>显示 {filteredDocs.length} / {docs.length} 份文档</span><Link to="/guide/storage">了解向量存储 <ArrowUpRightIcon /></Link></div>}
+    </section>
+    <DocumentInsights docs={docs} loading={loading} error={listFailed} onInspect={handleViewChunks} />
+    <div className="knowledge-library-note"><CircleStackIcon /><p>文档信息与向量保存在 PostgreSQL + pgvector 中。进入详情，可以核对每个分块的文本与向量数据。</p><Link to="/guide/ingestion">查看入库流程 <ArrowUpRightIcon /></Link></div>
 
-      <div className="px-6 py-4 space-y-4">
-        {/* Table schema */}
-        <div className="border border-gray-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-200">
-            <span className="text-sm font-medium text-gray-900">Table Schema</span>
-          </div>
-          <div className="p-4">
-            <JsonBlock data={data.schema} />
-          </div>
-        </div>
-
-        {/* Each record */}
-        {data.records.map((record: any, i: number) => (
-          <div key={i} className="border border-gray-200 rounded-xl overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5 bg-gray-50 border-b border-gray-200">
-              <span className="text-sm font-medium text-gray-900">Record {i}</span>
-              <span className="text-xs text-gray-500 font-mono">id: {record.id}</span>
-            </div>
-            <div className="p-4">
-              <JsonBlock data={record} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/* ───── JSON Pretty Print with Syntax Highlighting ───── */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function JsonBlock({ data }: { data: any }) {
-  const html = useMemo(() => syntaxHighlight(JSON.stringify(data, null, 2)), [data])
-  return (
-    <pre
-      className="text-sm leading-relaxed overflow-x-auto whitespace-pre font-mono"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  )
-}
-
-function syntaxHighlight(json: string): string {
-  return json.replace(
-    /("(\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
-    (match) => {
-      let cls = 'text-emerald-600' // number
-      if (match.startsWith('"')) {
-        if (match.endsWith(':')) {
-          cls = 'text-blue-600 font-medium' // key
-          // Remove the trailing colon from the span, add it back outside
-          return `<span class="${cls}">${match.slice(0, -1)}</span>:`
-        } else {
-          cls = 'text-amber-700' // string value
+    {selectedDoc && <dialog ref={dialogRef} className="knowledge-detail-dialog" aria-labelledby="document-detail-title" onCancel={event => { event.preventDefault(); closeModal() }} onClick={event => { if (event.target === event.currentTarget) closeModal() }}>
+      <div className="knowledge-dialog-heading"><div><span className="workspace-eyebrow">DOCUMENT INSPECTOR</span><h2 id="document-detail-title">{selectedDoc.filename}</h2><p>从原始文本到向量记录，检查文档的入库结果。</p></div><button type="button" className="knowledge-icon-button" onClick={closeModal} aria-label="关闭文档详情"><XMarkIcon /></button></div>
+      <div className="knowledge-dialog-tabs" role="tablist" aria-label="文档详情内容">{([['chunks', '文本分块', chunkData?.total_chunks], ['vectors', '向量数据', vectorData?.total_records]] as const).map(([key, label, count]) => <button type="button" key={key} id={`document-detail-tab-${key}`} role="tab" aria-selected={activeTab === key} tabIndex={activeTab === key ? 0 : -1} aria-controls="document-detail-panel" onClick={() => setActiveTab(key)} onKeyDown={event => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+          event.preventDefault()
+          const next = event.key === 'Home' ? 'chunks' : event.key === 'End' ? 'vectors' : activeTab === 'chunks' ? 'vectors' : 'chunks'
+          setActiveTab(next)
+          document.getElementById(`document-detail-tab-${next}`)?.focus()
         }
-      } else if (/true|false/.test(match)) {
-        cls = 'text-purple-600' // boolean
-      } else if (match === 'null') {
-        cls = 'text-gray-400' // null
-      }
-      return `<span class="${cls}">${match}</span>`
-    },
-  )
+      }}>{key === 'chunks' ? <DocumentTextIcon /> : <CircleStackIcon />}{label}{count != null && <span>{count}</span>}</button>)}</div>
+      {detailError && <div className="knowledge-notice is-error" role="alert"><span>部分详情加载失败：{detailError}</span><button type="button" onClick={() => handleViewChunks(selectedDoc)}>重试</button></div>}
+      <div className="knowledge-dialog-content" id="document-detail-panel" role="tabpanel" aria-labelledby={`document-detail-tab-${activeTab}`}>
+        {modalLoading ? <div className="knowledge-empty" role="status"><span className="knowledge-loader" /><p>正在读取文档详情…</p></div> : activeTab === 'chunks' && chunkData ? <ChunksTab data={chunkData} /> : activeTab === 'vectors' && vectorData ? <VectorTab data={vectorData} /> : <div className="knowledge-empty"><p>此项数据暂不可用，请重试。</p></div>}
+      </div>
+    </dialog>}
+  </div>
+}
+
+function ChunksTab({ data }: { data: ChunkResults }) {
+  return <><div className="knowledge-detail-metadata"><div><span>分块策略</span><strong>{modeLabels[data.config.chunk_mode] || data.config.chunk_mode}</strong></div><div><span>分块大小 / 重叠</span><strong>{data.config.chunk_size} / {data.config.overlap}</strong></div><div><span>模型服务商</span><strong>{providerName(data.config.model_provider)}</strong></div><div><span>处理时间</span><strong>{data.created_at}</strong></div></div><div className="knowledge-chunk-list">{data.chunks.map(chunk => <section className="knowledge-chunk-card" key={chunk.index}><header><span><small>CHUNK</small> {String(chunk.index).padStart(2, '0')}</span><div><span>{chunk.token_count} tokens</span><span>{chunk.char_count} 字符</span><span>{chunk.embedding_dim} 维</span></div></header><p>{chunk.content}</p><footer>向量预览 <code>[{chunk.embedding_preview.map(value => value.toFixed(4)).join(', ')} …]</code></footer></section>)}</div></>
+}
+
+function VectorTab({ data }: { data: VectorData }) {
+  return <><div className="knowledge-detail-metadata"><div><span>存储引擎</span><strong>PostgreSQL + pgvector</strong></div><div><span>数据表</span><strong>{data.table}</strong></div><div><span>记录数量</span><strong>{data.total_records}</strong></div><div><span>向量索引</span><strong>{data.schema.index?.type} / {data.schema.index?.metric}</strong></div></div><div className="knowledge-chunk-list"><section className="knowledge-chunk-card"><header><span>数据表结构</span><small>SCHEMA</small></header><JsonBlock data={data.schema} /></section>{data.records.map((record, index) => <section className="knowledge-chunk-card" key={String(record.id ?? index)}><header><span>向量记录 {index + 1}</span><small>ID · {record.id}</small></header><JsonBlock data={record} /></section>)}</div></>
+}
+
+function JsonBlock({ data }: { data: unknown }) {
+  return <pre className="knowledge-json"><code>{JSON.stringify(data, null, 2)}</code></pre>
 }

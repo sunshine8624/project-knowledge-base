@@ -1,141 +1,114 @@
 import { useState, useEffect } from 'react'
-import { getSettings, saveSettings, getErrorMessage } from '../api/ragApi'
+import { Link } from 'react-router-dom'
+import {
+  ArrowPathIcon, ArrowRightIcon, CheckIcon, CheckCircleIcon, CircleStackIcon,
+  EyeIcon, EyeSlashIcon, KeyIcon, LockClosedIcon, ServerStackIcon,
+} from '@heroicons/react/24/outline'
+import { getSettings, saveSettings, getErrorMessage, type AppSettings } from '../api/ragApi'
+import '../styles/configuration.css'
 
-const inputClass = 'w-full bg-white text-gray-900 border border-gray-300 rounded-lg px-3 py-2.5 text-sm outline-none focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 transition-colors ease-out font-mono'
-const labelClass = 'block text-sm font-medium text-gray-700 mb-1.5'
+const emptySettings: AppSettings = {
+  openai_api_key: '', openai_base_url: '', openai_chat_model: '',
+  bailian_api_key: '', bailian_chat_model: '',
+}
+
+function SecretField({ id, value, onChange, disabled }: {
+  id: string; value: string; onChange: (value: string) => void; disabled: boolean
+}) {
+  const [visible, setVisible] = useState(false)
+  return <div className="configuration-field">
+    <label htmlFor={id}>API Key <span>访问密钥</span></label>
+    <div className="configuration-secret">
+      <KeyIcon aria-hidden="true" />
+      <input id={id} type={visible ? 'text' : 'password'} autoComplete="new-password" spellCheck={false} value={value} onChange={event => onChange(event.target.value)} placeholder="输入服务商提供的 API Key" disabled={disabled} aria-describedby={`${id}-hint`} />
+      <button type="button" aria-label={visible ? '隐藏 API Key' : '显示 API Key'} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeSlashIcon /> : <EyeIcon />}</button>
+    </div>
+    <p id={`${id}-hint`}>已保存的密钥以脱敏形式展示，保持原值即可保留。</p>
+  </div>
+}
 
 export default function SettingsPage() {
-  const [openaiKey, setOpenaiKey] = useState('')
-  const [openaiBaseUrl, setOpenaiBaseUrl] = useState('')
-  const [openaiChatModel, setOpenaiChatModel] = useState('')
-  const [bailianKey, setBailianKey] = useState('')
-  const [bailianChatModel, setBailianChatModel] = useState('')
+  const [values, setValues] = useState<AppSettings>(emptySettings)
+  const [savedValues, setSavedValues] = useState<AppSettings>(emptySettings)
+  const [loading, setLoading] = useState(true)
+  const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  useEffect(() => {
-    getSettings().then(data => {
-      setOpenaiKey(data.openai_api_key)
-      setOpenaiBaseUrl(data.openai_base_url)
-      setOpenaiChatModel(data.openai_chat_model)
-      setBailianKey(data.bailian_api_key)
-      setBailianChatModel(data.bailian_chat_model)
-    }).catch(error => setMessage({ type: 'error', text: `加载配置失败: ${getErrorMessage(error)}` }))
-  }, [])
+  const load = async () => {
+    setLoading(true)
+    setMessage(null)
+    try {
+      const data = await getSettings()
+      setValues(data)
+      setSavedValues(data)
+      setLoaded(true)
+    } catch (error) {
+      setMessage({ type: 'error', text: `加载配置失败：${getErrorMessage(error)}` })
+    } finally { setLoading(false) }
+  }
 
-  const handleSave = async () => {
+  useEffect(() => { load() }, [])
+
+  const update = (key: keyof AppSettings, value: string) => {
+    setValues(current => ({ ...current, [key]: value }))
+    setMessage(null)
+  }
+  const dirty = JSON.stringify(values) !== JSON.stringify(savedValues)
+  const disabled = !loaded || loading || saving
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (disabled || !dirty) return
     setSaving(true)
     setMessage(null)
     try {
-      await saveSettings({
-        openai_api_key: openaiKey,
-        openai_base_url: openaiBaseUrl,
-        openai_chat_model: openaiChatModel,
-        bailian_api_key: bailianKey,
-        bailian_chat_model: bailianChatModel,
-      })
-      setMessage({ type: 'success', text: '配置已保存' })
-      // 重新加载脱敏后的值
+      await saveSettings(values)
+      // Reload only masked values so an entered secret does not remain in the form.
       const data = await getSettings()
-      setOpenaiKey(data.openai_api_key)
-      setOpenaiBaseUrl(data.openai_base_url)
-      setOpenaiChatModel(data.openai_chat_model)
-      setBailianKey(data.bailian_api_key)
-      setBailianChatModel(data.bailian_chat_model)
-    } catch (e: any) {
-      setMessage({ type: 'error', text: `保存失败: ${getErrorMessage(e)}` })
-    } finally {
-      setSaving(false)
-    }
+      setValues(data)
+      setSavedValues(data)
+      setMessage({ type: 'success', text: '配置已保存，新的请求将使用更新后的配置。' })
+    } catch (error) {
+      setMessage({ type: 'error', text: `保存或重新加载配置失败：${getErrorMessage(error)}` })
+    } finally { setSaving(false) }
   }
 
-  return (
-    <div className="max-w-2xl">
-      <h2 className="text-lg font-semibold text-gray-900 mb-6">API 与默认模型配置</h2>
-
-      <div className="space-y-6">
-        {/* OpenAI */}
-        <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
-          <h3 className="text-sm font-semibold text-gray-900">OpenAI</h3>
-
-          <div>
-            <label htmlFor="openai-key" className={labelClass}>API Key</label>
-            <input
-              id="openai-key"
-              type="text"
-              value={openaiKey}
-              onChange={e => setOpenaiKey(e.target.value)}
-              placeholder="sk-..."
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="openai-url" className={labelClass}>Base URL</label>
-            <input
-              id="openai-url"
-              type="text"
-              value={openaiBaseUrl}
-              onChange={e => setOpenaiBaseUrl(e.target.value)}
-              placeholder="https://api.openai.com/v1"
-              className={inputClass}
-            />
-            <p className="text-xs text-gray-400 mt-1">留空则使用默认地址，可填写兼容 OpenAI 接口的代理地址</p>
-          </div>
-
-          <div>
-            <label htmlFor="openai-chat-model" className={labelClass}>默认聊天模型 ID</label>
-            <input id="openai-chat-model" type="text" value={openaiChatModel} onChange={e => setOpenaiChatModel(e.target.value)} placeholder="例如 gpt-6.1-sol" className={inputClass} />
-            <p className="text-xs text-gray-500 mt-1">填写服务商支持的准确模型 ID。上传文档和知识问答页面均可单独选择模型。</p>
-          </div>
-          <p className="text-xs text-gray-500 leading-relaxed">文档入库和检索还需要向量模型 text-embedding-3-small（1536 维）。请确认此 API Key 和地址也支持该模型，聊天模型不能用于生成向量。</p>
-        </div>
-
-        {/* 百炼 / 通义千问 */}
-        <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
-          <h3 className="text-sm font-semibold text-gray-900">通义千问（百炼）</h3>
-
-          <div>
-            <label htmlFor="bailian-key" className={labelClass}>API Key</label>
-            <input
-              id="bailian-key"
-              type="text"
-              value={bailianKey}
-              onChange={e => setBailianKey(e.target.value)}
-              placeholder="sk-..."
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="bailian-chat-model" className={labelClass}>默认聊天模型 ID</label>
-            <input id="bailian-chat-model" type="text" value={bailianChatModel} onChange={e => setBailianChatModel(e.target.value)} placeholder="qwen-plus" className={inputClass} />
-          </div>
-        </div>
-
-        {/* Save */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className={`px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-              saving
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-blue-600 text-white hover:bg-blue-700 active:scale-95'
-            }`}
-          >
-            {saving ? '保存中...' : '保存配置'}
-          </button>
-          {message && (
-            <span className={`text-sm ${message.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>
-              {message.text}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <p className="text-xs text-gray-400 mt-6">
-        配置保存在 settings.json 中，优先级高于环境变量。Docker 部署使用配置数据卷持久保存。修改后立即生效，无需重启服务。
-      </p>
+  return <form className="workspace-page configuration-page" onSubmit={handleSave}>
+    <div className="workspace-page-header">
+      <div><span className="workspace-eyebrow">MODEL CONNECTIONS</span><h1>连接你的模型能力</h1><p>管理模型服务商与默认模型，为文档理解和知识问答提供支持。</p></div>
+      <button type="submit" className="workspace-primary-button configuration-save" disabled={disabled || !dirty}>{saving ? <ArrowPathIcon className="configuration-spinning" /> : <CheckIcon />}{saving ? '正在保存…' : '保存配置'}</button>
     </div>
-  )
+
+    {message && <div className={`configuration-notice is-${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.type === 'success' ? <CheckCircleIcon /> : <ServerStackIcon />}<span>{message.text}</span>{!loaded && !loading && <button type="button" onClick={load}><ArrowPathIcon />重新加载</button>}</div>}
+
+    <div className="configuration-status-line"><span><span className={`configuration-status-dot ${dirty ? 'is-pending' : ''}`} />{loading ? '正在读取配置…' : !loaded ? '配置尚未加载' : dirty ? '有更改尚未保存' : '当前配置已同步'}</span><span>选择服务商后，可在上传与问答页面分别切换模型</span></div>
+
+    <div className="configuration-provider-grid" aria-busy={loading}>
+      <section className="workspace-card configuration-provider">
+        <header><span className="configuration-provider-symbol">O<span /></span><div><h2>OpenAI / 兼容接口</h2><p>连接 OpenAI 或兼容其协议的服务</p></div><span className={`configuration-provider-state ${values.openai_api_key ? 'is-configured' : ''}`}>{loading ? '读取中' : values.openai_api_key ? '密钥已配置' : '待配置'}</span></header>
+        <div className="configuration-provider-body">
+          <SecretField id="openai-key" value={values.openai_api_key} onChange={value => update('openai_api_key', value)} disabled={disabled} />
+          <div className="configuration-field"><label htmlFor="openai-url">Base URL <span>接口地址</span></label><input id="openai-url" type="url" value={values.openai_base_url} onChange={event => update('openai_base_url', event.target.value)} placeholder="https://api.openai.com/v1" disabled={disabled} spellCheck={false} /><p>留空使用默认地址，也可填写兼容 OpenAI 的接口地址。</p></div>
+          <div className="configuration-field"><label htmlFor="openai-chat-model">默认聊天模型 <span>Model ID</span></label><input id="openai-chat-model" value={values.openai_chat_model} onChange={event => update('openai_chat_model', event.target.value)} placeholder="填写服务商支持的准确模型 ID" disabled={disabled} spellCheck={false} /><p>作为上传分析与问答的默认值，各页面可单独选择。</p></div>
+        </div>
+        <footer><CircleStackIcon /><p><strong>向量模型独立工作</strong>文档入库与检索使用 text-embedding-3-small（1536 维），请确认同一密钥与地址支持该模型。</p></footer>
+      </section>
+
+      <section className="workspace-card configuration-provider">
+        <header><span className="configuration-provider-symbol is-bailian">Q<span /></span><div><h2>通义千问 · 百炼</h2><p>连接阿里云百炼模型服务</p></div><span className={`configuration-provider-state ${values.bailian_api_key ? 'is-configured' : ''}`}>{loading ? '读取中' : values.bailian_api_key ? '密钥已配置' : '待配置'}</span></header>
+        <div className="configuration-provider-body">
+          <SecretField id="bailian-key" value={values.bailian_api_key} onChange={value => update('bailian_api_key', value)} disabled={disabled} />
+          <div className="configuration-field"><label htmlFor="bailian-chat-model">默认聊天模型 <span>Model ID</span></label><input id="bailian-chat-model" value={values.bailian_chat_model} onChange={event => update('bailian_chat_model', event.target.value)} placeholder="例如 qwen-plus" disabled={disabled} spellCheck={false} /><p>填写已在百炼开通且能够调用的模型 ID。</p></div>
+          <div className="configuration-provider-guide"><span>使用流程</span><ol><li><span>01</span>在服务商控制台获取密钥</li><li><span>02</span>填写默认模型并保存</li><li><span>03</span>前往上传或问答页面选择百炼</li></ol></div>
+        </div>
+        <footer><CircleStackIcon /><p><strong>保持向量空间一致</strong>百炼的文档与问题使用对应的 Embedding 模型，检索时请选择与入库相同的服务商。</p></footer>
+      </section>
+    </div>
+
+    <div className="configuration-bottom">
+      <div><LockClosedIcon /><p><strong>配置保存后立即生效</strong><span>模型选择和连接状态不同；保存密钥后，请在实际上传或问答中确认服务可用。</span></p></div>
+      <Link to="/guide/quick-start">阅读配置指南 <ArrowRightIcon /></Link>
+    </div>
+  </form>
 }

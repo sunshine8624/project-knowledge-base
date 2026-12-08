@@ -1,0 +1,232 @@
+.workspace-shell .knowledge-documents, .workspace-shell .knowledge-chat-page { color: var(--app-text-2); }
+.knowledge-library-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.knowledge-library-stat { padding: 24px 27px; display: flex; align-items: flex-start; gap: 19px; }
+.knowledge-stat-icon { width: 46px; height: 46px; display: grid; place-items: center; background: var(--app-accent-soft); border: 1px solid var(--app-accent-border); border-radius: 13px; color: var(--app-accent); flex-shrink: 0; }
+.knowledge-library-stat:nth-child(2) .knowledge-stat-icon { background: var(--app-teal-soft); border-color: color-mix(in srgb, var(--app-teal) 22%, var(--app-border)); color: var(--app-teal); }
+.knowledge-library-stat:nth-child(3) .knowledge-stat-icon { background: var(--app-green-soft); border-color: color-mix(in srgb, var(--app-green) 22%, var(--app-border)); color: var(--app-green); }
+.knowledge-stat-icon svg { width: 23px; height: 23px; }
+.knowledge-library-stat > div > span { display: block; font-size: 14px; color: var(--app-muted); margin-bottom: 9px; }
+.knowledge-library-stat strong { font-size: 28px; color: var(--app-text); font-weight: 650; line-height: 1.3; letter-spacing: -.8px; }
+.knowledge-library-stat strong small { font-size: 12px; color: var(--app-muted); margin-left: 9px; font-weight: 400; letter-spacing: 0; }
+.knowledge-library-stat p { font-size: 12px; color: var(--app-muted); margin-top: 7px; }
+.knowledge-library-panel { overflow: hidden; }
+.knowledge-library-toolbar { padding: 23px 25px; display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--app-border); }
+.knowledge-library-toolbar h2 { font-size: 16px; font-weight: 650; color: var(--app-text); display: flex; align-items: center; gap: 10px; }
+.knowledge-library-toolbar h2 > span { display: inline-grid; place-items: center; min-width: 23px; height: 22px; padding: 0 6px; font-size: 12px; color: var(--app-muted); background: var(--app-surface-3); border-radius: 6px; }
+.knowledge-library-toolbar p { font-size: 13px; color: var(--app-muted); margin-top: 5px; }
+.knowledge-library-tools { display: flex; gap: 12px; align-items: center; }
+.knowledge-search { display: flex; align-items: center; gap: 9px; min-width: 280px; height: 40px; padding: 0 11px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); color: var(--app-muted); }
+.knowledge-search:focus-within { border-color: var(--app-accent); box-shadow: 0 0 0 3px var(--app-accent-soft); }
+.knowledge-search > svg { width: 17px; height: 17px; flex-shrink: 0; }
+.knowledge-search input { font-size: 14px; color: var(--app-text-2); background: transparent; min-width: 0; width: 100%; outline: none; border: 0; }
+.knowledge-search input::placeholder { color: var(--app-muted); }
+.knowledge-search button { border: 0; background: none; color: var(--app-muted); }
+.knowledge-search button svg { width: 14px; height: 14px; }
+.knowledge-icon-button { width: 36px; height: 36px; border-radius: 8px; display: inline-grid; place-items: center; border: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-muted); cursor: pointer; flex-shrink: 0; transition: border-color .15s, color .15s, background .15s; }
+.knowledge-icon-button:hover { border-color: var(--app-accent-border); color: var(--app-accent); background: var(--app-accent-soft); }
+.knowledge-icon-button svg { width: 17px; height: 17px; }
+.knowledge-icon-button.is-danger { border-color: transparent; }
+.knowledge-icon-button.is-danger:hover { background: var(--app-red-soft); color: var(--app-red); border-color: color-mix(in srgb, var(--app-red) 26%, var(--app-border)); }
+.knowledge-icon-button:disabled { opacity: .5; cursor: not-allowed; }
+.knowledge-notice { padding: 13px 20px; margin: 18px 26px 0; font-size: 13px; line-height: 1.7; display: flex; align-items: center; justify-content: space-between; gap: 15px; border: 1px solid; border-radius: 8px; }
+.knowledge-notice.is-error { background: var(--app-red-soft); color: var(--app-red); border-color: color-mix(in srgb, var(--app-red) 26%, var(--app-border)); }
+.knowledge-notice.is-success { background: var(--app-green-soft); color: var(--app-green); border-color: color-mix(in srgb, var(--app-green) 26%, var(--app-border)); }
+.knowledge-notice button { font-size: 12px; text-decoration: underline; white-space: nowrap; background: none; border: 0; color: inherit; cursor: pointer; }
+.knowledge-notice button svg { width: 16px; height: 16px; }
+.knowledge-empty { padding: 72px 25px 65px; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; min-height: 340px; }
+.knowledge-empty h3 { font-size: 21px; color: var(--app-text); letter-spacing: -.5px; font-weight: 600; margin-top: 16px; }
+.knowledge-empty p { font-size: 15px; color: var(--app-muted); line-height: 1.9; margin-top: 12px; max-width: 460px; }
+.knowledge-empty .workspace-primary-button, .knowledge-empty .workspace-secondary-button { margin-top: 24px; }
+.knowledge-empty .workspace-eyebrow { margin-top: 22px; font-size: 12px; color: var(--app-muted); letter-spacing: 1.4px; }
+.knowledge-empty-art { position: relative; width: 90px; height: 84px; display: grid; place-items: center; background: var(--app-accent-soft); border: 1px solid var(--app-border); border-radius: 21px; margin-bottom: 9px; color: var(--app-accent); }
+.knowledge-empty-art > svg { width: 41px; height: 41px; }
+.knowledge-format-tags { display: flex; gap: 15px; margin-top: 26px; }
+.knowledge-format-tags > span { font-size: 12px; letter-spacing: .6px; color: var(--app-muted); padding: 4px 7px; border: 1px solid var(--app-border); border-radius: 4px; }
+.knowledge-empty.is-search > svg { width: 34px; height: 34px; color: var(--app-muted); }
+.knowledge-table-scroll { overflow-x: auto; }
+.knowledge-document-table { width: 100%; border-collapse: collapse; text-align: left; }
+.knowledge-document-table th { background: var(--app-surface-2); color: var(--app-muted); font-size: 14px; font-weight: 500; padding: 15px 20px; white-space: nowrap; border-bottom: 1px solid var(--app-border); }
+.knowledge-document-table td { padding: 19px 20px; font-size: 15px; color: var(--app-text-2); border-bottom: 1px solid var(--app-border); white-space: nowrap; }
+.knowledge-document-table th:first-child, .knowledge-document-table td:first-child { padding-left: 27px; }
+.knowledge-document-table th:last-child, .knowledge-document-table td:last-child { padding-right: 25px; }
+.knowledge-document-table tr:last-child td { border-bottom: none; }
+.knowledge-document-table tbody tr { transition: background .15s; }
+.knowledge-document-table tbody tr:hover { background: var(--app-surface-2); }
+.knowledge-file-cell { display: flex; align-items: center; gap: 13px; }
+.knowledge-file-icon { width: 39px; height: 44px; display: grid; place-items: center; background: var(--app-accent-soft); border: 1px solid var(--app-border); border-radius: 8px; color: var(--app-accent); flex-shrink: 0; }
+.knowledge-file-icon.is-pdf { background: var(--app-red-soft); color: var(--app-red); border-color: color-mix(in srgb, var(--app-red) 22%, var(--app-border)); }
+.knowledge-file-icon.is-docx { background: var(--app-accent-soft); color: var(--app-accent); border-color: var(--app-border); }
+.knowledge-file-icon svg { width: 22px; height: 22px; }
+.knowledge-file-cell button { display: block; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 550; color: var(--app-text); cursor: pointer; }
+.knowledge-file-cell button:hover { color: var(--app-accent); }
+.knowledge-file-cell small { display: block; font-family: ui-monospace, monospace; font-size: 12px; color: var(--app-muted); margin-top: 6px; }
+.knowledge-provider-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--app-accent); margin-right: 8px; vertical-align: 2px; }
+.knowledge-chunk-count { font-family: ui-monospace, monospace; color: var(--app-text-2); font-size: 14px; }
+.knowledge-count-unit { font-size: 12px; color: var(--app-muted); }
+.knowledge-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border-radius: 5px; border: 1px solid; padding: 4px 7px; }
+.knowledge-status > span { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.knowledge-status.is-complete { color: var(--app-green); background: var(--app-green-soft); border-color: color-mix(in srgb, var(--app-green) 26%, var(--app-border)); }
+.knowledge-status.is-pending { color: var(--app-amber); background: var(--app-amber-soft); border-color: color-mix(in srgb, var(--app-amber) 26%, var(--app-border)); }
+.knowledge-row-actions { display: flex; align-items: center; gap: 9px; justify-content: flex-end; }
+.knowledge-detail-button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; background: var(--app-surface); color: var(--app-accent); border: 1px solid var(--app-border); border-radius: 6px; font-size: 14px; cursor: pointer; }
+.knowledge-detail-button:hover { color: var(--app-accent); background: var(--app-accent-soft); }
+.knowledge-detail-button svg { width: 15px; height: 15px; }
+.knowledge-library-footer { display: flex; justify-content: space-between; align-items: center; gap: 15px; border-top: 1px solid var(--app-border); padding: 17px 27px; font-size: 12px; color: var(--app-muted); }
+.knowledge-library-footer a, .knowledge-library-note a { display: inline-flex; align-items: center; gap: 6px; color: var(--app-accent); font-size: 12px; }
+.knowledge-library-footer svg, .knowledge-library-note a svg { width: 13px; height: 13px; }
+.knowledge-library-note { display: flex; align-items: center; gap: 11px; padding: 0 5px; color: var(--app-muted); }
+.knowledge-library-note > svg { width: 18px; height: 18px; flex-shrink: 0; }
+.knowledge-library-note p { font-size: 12px; line-height: 1.9; }
+.knowledge-library-note a { margin-left: auto; white-space: nowrap; }
+.knowledge-loader { display: inline-block; width: 25px; height: 25px; border: 2px solid var(--app-border); border-top-color: var(--app-accent); border-radius: 50%; animation: knowledge-spin .8s linear infinite; }
+.knowledge-spin { animation: knowledge-spin .8s linear infinite; }
+@keyframes knowledge-spin { to { transform: rotate(360deg); } }
+.knowledge-detail-dialog { position: fixed; inset: 0; margin: auto; width: min(1100px, 94vw); height: 86vh; max-height: 90vh; max-width: 94vw; padding: 0; border: 1px solid var(--app-border); border-radius: 16px; background: var(--app-surface); box-shadow: var(--app-shadow-lg); color: var(--app-text-2); }
+.knowledge-detail-dialog::backdrop { background: rgba(8, 14, 28, .48); }
+.knowledge-detail-dialog[open] { display: flex; flex-direction: column; }
+.knowledge-dialog-heading { padding: 25px 28px 22px; display: flex; align-items: flex-start; gap: 25px; justify-content: space-between; border-bottom: 1px solid var(--app-border); }
+.knowledge-dialog-heading .workspace-eyebrow { font-size: 12px; letter-spacing: 1.6px; color: var(--app-muted); }
+.knowledge-dialog-heading h2 { color: var(--app-text); font-size: 21px; line-height: 1.5; font-weight: 600; margin-top: 9px; overflow-wrap: anywhere; }
+.knowledge-dialog-heading p { font-size: 12px; line-height: 1.8; color: var(--app-muted); margin-top: 5px; }
+.knowledge-dialog-tabs { display: flex; gap: 25px; padding: 0 30px; border-bottom: 1px solid var(--app-border); }
+.knowledge-dialog-tabs button { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--app-muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 17px 0; cursor: pointer; }
+.knowledge-dialog-tabs button[aria-selected=true] { color: var(--app-accent); border-bottom-color: var(--app-accent); }
+.knowledge-dialog-tabs svg { width: 16px; height: 16px; }
+.knowledge-dialog-tabs button > span { font-size: 12px; color: var(--app-muted); background: var(--app-accent-soft); padding: 2px 5px; border-radius: 4px; }
+.knowledge-dialog-content { flex: 1; min-height: 0; overflow: auto; background: var(--app-bg); }
+.knowledge-detail-metadata { padding: 22px 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; border-bottom: 1px solid var(--app-border); }
+.knowledge-detail-metadata > div > span { display: block; color: var(--app-muted); font-size: 12px; margin-bottom: 6px; }
+.knowledge-detail-metadata strong { display: block; color: var(--app-text-2); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.knowledge-chunk-list { padding: 25px 30px; display: flex; flex-direction: column; gap: 19px; }
+.knowledge-chunk-card { border: 1px solid var(--app-border); border-radius: 14px; overflow: hidden; background: var(--app-surface); }
+.knowledge-chunk-card header { padding: 13px 19px; display: flex; justify-content: space-between; align-items: center; gap: 15px; border-bottom: 1px solid var(--app-border); background: var(--app-surface); color: var(--app-muted); font-size: 14px; }
+.knowledge-chunk-card header > span { font-weight: 600; }
+.knowledge-chunk-card header small { font-size: 12px; font-family: ui-monospace, monospace; color: var(--app-muted); margin-right: 7px; letter-spacing: .5px; }
+.knowledge-chunk-card header > div { display: flex; gap: 14px; font-size: 12px; color: var(--app-muted); }
+.knowledge-chunk-card > p { padding: 21px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.95; color: var(--app-text-2); }
+.knowledge-chunk-card > footer { border-top: 1px solid var(--app-surface-3); padding: 11px 19px; font-size: 12px; color: var(--app-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--app-surface); }
+.knowledge-chunk-card > footer code { margin-left: 8px; font-family: ui-monospace, monospace; color: var(--app-muted); }
+.knowledge-json { padding: 20px; overflow: auto; color: var(--app-text-2); font-size: 12px; line-height: 1.9; white-space: pre; }
+.knowledge-json code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.knowledge-chat-page { gap: 24px; }
+.knowledge-chat-header-actions { display: flex; align-items: center; gap: 22px; padding-top: 6px; }
+.knowledge-text-link { font-size: 12px; display: inline-flex; gap: 6px; align-items: center; color: var(--app-accent); white-space: nowrap; }
+.knowledge-text-link svg { width: 13px; height: 13px; }
+.knowledge-chat-header-actions .workspace-secondary-button { white-space: nowrap; }
+.knowledge-chat-header-actions .workspace-secondary-button svg:last-child { width: 12px; height: 12px; transition: transform .2s; }
+.knowledge-chat-header-actions .is-rotated { transform: rotate(180deg); }
+.knowledge-chat-retrieval-settings { padding: 24px; }
+.knowledge-inline-heading h2 { font-size: 15px; font-weight: 600; color: var(--app-text); }
+.knowledge-inline-heading p { font-size: 12px; color: var(--app-muted); margin-top: 5px; margin-bottom: 20px; }
+.knowledge-chat-window { display: flex; flex-direction: column; min-height: 690px; height: max(690px, calc(100dvh - 242px)); overflow: hidden; }
+.knowledge-chat-session-bar { background: linear-gradient(90deg, var(--app-surface), var(--app-surface-2)); display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 25px; border-bottom: 1px solid var(--app-border); }
+.knowledge-chat-session-title { letter-spacing: .1px; display: flex; align-items: center; gap: 9px; font-size: 14px; color: var(--app-text); font-weight: 550; }
+.knowledge-chat-session-title > small { font-family: ui-monospace, monospace; font-size: 12px; color: var(--app-muted); border: 1px solid var(--app-border); padding: 2px 4px; border-radius: 4px; margin-left: 3px; font-weight: 400; }
+.knowledge-assistant-mark { display: inline-grid; place-items: center; width: 27px; height: 27px; background: linear-gradient(135deg, var(--app-accent), var(--app-purple)); color: var(--app-on-accent); border: 1px solid var(--app-accent-border); border-radius: 8px; flex-shrink: 0; }
+.knowledge-assistant-mark svg { width: 16px; height: 16px; }
+.knowledge-chat-session-bar > div { display: flex; align-items: center; gap: 14px; }
+.knowledge-chat-topk { font-size: 12px; color: var(--app-muted); font-family: ui-monospace, monospace; }
+.knowledge-chat-session-bar .knowledge-icon-button { width: 29px; height: 29px; border-color: transparent; }
+.knowledge-chat-session-bar .knowledge-icon-button svg { width: 15px; height: 15px; }
+.knowledge-chat-conversation { flex: 1; min-height: 0; overflow-y: auto; }
+.knowledge-chat-welcome { width: min(750px, 100%); min-height: 100%; margin: 0 auto; padding: 44px 34px 38px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.knowledge-chat-welcome-mark { box-shadow: var(--app-shadow); position: relative; display: grid; place-items: center; width: 65px; height: 65px; color: var(--app-on-accent); background: linear-gradient(135deg, var(--app-accent), var(--app-purple)); border: 1px solid var(--app-accent-border); border-radius: 19px; margin-bottom: 25px; }
+.knowledge-chat-welcome-mark > svg { width: 31px; height: 31px; }
+.knowledge-chat-welcome .workspace-eyebrow { color: var(--app-muted); font-size: 12px; letter-spacing: 1.7px; }
+.knowledge-chat-welcome h2 { font-size: 32px; color: var(--app-text); font-weight: 600; letter-spacing: -.7px; margin-top: 15px; line-height: 1.5; }
+.knowledge-chat-welcome h2 span { color: var(--app-accent); }
+.knowledge-chat-welcome > p { font-size: 15px; color: var(--app-muted); line-height: 1.9; margin-top: 14px; }
+.knowledge-chat-suggestions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 12px; margin-top: 32px; }
+.knowledge-chat-suggestions button { box-shadow: var(--app-shadow); text-align: left; padding: 20px 18px 19px; background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 14px; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.knowledge-chat-suggestions button:hover { border-color: var(--app-accent-border); background: var(--app-accent-soft); box-shadow: var(--app-shadow); }
+.knowledge-chat-suggestions button > span { display: flex; justify-content: space-between; align-items: center; color: var(--app-accent); }
+.knowledge-chat-suggestions button > span svg { width: 19px; height: 19px; }
+.knowledge-chat-suggestions button > span svg:last-child { width: 13px; height: 13px; color: var(--app-accent); }
+.knowledge-chat-suggestions strong { display: block; font-size: 14px; color: var(--app-text); font-weight: 550; margin-top: 17px; }
+.knowledge-chat-suggestions small { display: block; font-size: 12px; color: var(--app-muted); margin-top: 7px; line-height: 1.6; }
+.knowledge-chat-welcome-note { display: flex; align-items: center; gap: 5px; color: var(--app-muted); font-size: 12px; margin-top: 21px; }
+.knowledge-chat-welcome-note > svg { width: 12px; height: 12px; margin-right: 2px; }
+.knowledge-chat-welcome-note a { display: inline-flex; align-items: center; gap: 4px; color: var(--app-accent); margin-left: 4px; }
+.knowledge-chat-welcome-note a svg { width: 10px; height: 10px; }
+.knowledge-message-list { max-width: 940px; padding: 30px 35px 10px; margin: 0 auto; }
+.knowledge-message { margin-bottom: 32px; }
+.knowledge-message-identity { display: flex; align-items: center; gap: 10px; color: var(--app-muted); font-size: 14px; margin-bottom: 12px; }
+.knowledge-message-identity small { font-size: 12px; color: var(--app-muted); margin-left: 3px; }
+.knowledge-user-mark { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 8px; background: var(--app-surface-3); border: 1px solid var(--app-border); color: var(--app-muted); font-size: 12px; }
+.knowledge-message-body { margin-left: 37px; color: var(--app-text-2); font-size: 15px; line-height: 1.95; overflow-wrap: anywhere; }
+.knowledge-message.is-user { display: flex; flex-direction: column; align-items: flex-end; }
+.knowledge-message.is-user .knowledge-message-body { max-width: 82%; background: linear-gradient(135deg, var(--app-accent), var(--app-purple)); border: 1px solid transparent; border-radius: 14px 14px 3px 14px; padding: 12px 17px; color: var(--app-on-accent); display: block; }
+.knowledge-message.is-user .knowledge-message-body p { white-space: pre-wrap; }
+.knowledge-message-body.is-error { color: var(--app-red); background: var(--app-red-soft); border: 1px solid color-mix(in srgb, var(--app-red) 26%, var(--app-border)); padding: 13px 17px; border-radius: 8px; }
+.knowledge-answer-markdown p { margin: 9px 0; }
+.knowledge-answer-markdown h1, .knowledge-answer-markdown h2, .knowledge-answer-markdown h3, .knowledge-answer-markdown h4 { font-weight: 600; color: var(--app-text); margin: 22px 0 10px; font-size: 17px; }
+.knowledge-answer-markdown ul, .knowledge-answer-markdown ol { padding-left: 22px; margin: 12px 0; }
+.knowledge-answer-markdown ul { list-style: disc; }
+.knowledge-answer-markdown ol { list-style: decimal; }
+.knowledge-answer-markdown li { margin: 7px 0; }
+.knowledge-answer-markdown strong { color: var(--app-text); font-weight: 600; }
+.knowledge-answer-markdown a { color: var(--app-accent); text-decoration: underline; text-underline-offset: 3px; }
+.knowledge-answer-markdown pre { border: 1px solid var(--app-border); background: var(--app-surface-2); color: var(--app-text-2); padding: 17px 20px; border-radius: 9px; margin: 15px 0; font-size: 12px; line-height: 1.9; overflow: auto; white-space: pre; }
+.knowledge-answer-markdown :not(pre) > code { background: var(--app-accent-soft); color: var(--app-accent); border-radius: 4px; padding: 2px 5px; font-size: .9em; }
+.knowledge-answer-markdown blockquote { border-left: 3px solid var(--app-accent-border); padding: 5px 17px; color: var(--app-muted); margin: 18px 0; }
+.knowledge-answer-markdown table { border-collapse: collapse; width: 100%; font-size: 12px; display: block; overflow-x: auto; margin: 18px 0; }
+.knowledge-answer-markdown th, .knowledge-answer-markdown td { padding: 10px 15px; border: 1px solid var(--app-border); }
+.knowledge-answer-markdown th { background: var(--app-surface-2); font-weight: 500; color: var(--app-text-2); }
+.knowledge-retrieval-details { margin: 18px 0 0 37px; border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-surface); }
+.knowledge-retrieval-details > summary { display: flex; align-items: center; gap: 8px; padding: 12px 15px; font-size: 14px; color: var(--app-muted); cursor: pointer; list-style: none; }
+.knowledge-retrieval-details > summary > svg { width: 15px; height: 15px; }
+.knowledge-retrieval-details > summary > small { font-size: 12px; color: var(--app-muted); }
+.knowledge-retrieval-details > summary > svg:last-child { width: 12px; height: 12px; margin-left: auto; }
+.knowledge-retrieval-details[open] > summary > svg:last-child { transform: rotate(180deg); }
+.knowledge-retrieval-body { padding: 0 15px 15px; }
+.knowledge-retrieval-description { color: var(--app-muted); font-size: 12px; line-height: 1.9; margin: 1px 0 13px; }
+.knowledge-retrieval-hit { border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-surface); margin-top: 9px; }
+.knowledge-retrieval-hit summary { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; gap: 10px; cursor: pointer; font-size: 12px; color: var(--app-muted); list-style: none; }
+.knowledge-retrieval-hit summary > div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.knowledge-retrieval-hit summary small { font-size: 12px; color: var(--app-muted); }
+.knowledge-retrieval-hit summary svg { width: 10px; height: 10px; }
+.knowledge-retrieval-hit p { font-size: 15px; line-height: 1.9; white-space: pre-wrap; padding: 0 13px 13px; color: var(--app-text-2); max-height: 300px; overflow-y: auto; }
+.knowledge-prompt { margin-top: 14px; }
+.knowledge-prompt summary { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--app-muted); cursor: pointer; }
+.knowledge-prompt summary svg { width: 12px; height: 12px; }
+.knowledge-prompt summary svg:last-child { margin-left: auto; width: 10px; }
+.knowledge-prompt pre { margin-top: 10px; padding: 13px; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--app-border); border-radius: 7px; color: var(--app-muted); font-size: 12px; line-height: 1.85; background: var(--app-surface); }
+.knowledge-message-actions { margin: 10px 0 0 37px; }
+.knowledge-message-actions button { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--app-muted); background: transparent; border: 0; padding: 3px 0; cursor: pointer; }
+.knowledge-message-actions button:hover { color: var(--app-accent); }
+.knowledge-message-actions svg { width: 12px; height: 12px; }
+.knowledge-thinking { display: flex; align-items: center; gap: 5px; padding: 10px 0; }
+.knowledge-thinking > span { width: 5px; height: 5px; border-radius: 50%; background: var(--app-accent); animation: knowledge-typing 1.2s ease-in-out infinite; }
+.knowledge-thinking > span:nth-child(2) { animation-delay: .2s; }
+.knowledge-thinking > span:nth-child(3) { animation-delay: .4s; }
+.knowledge-thinking > small { font-size: 12px; color: var(--app-muted); margin-left: 8px; }
+@keyframes knowledge-typing { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+.knowledge-chat-compose-area { padding: 0 25px 16px; background: var(--app-surface); }
+.knowledge-chat-model-settings { max-width: 940px; margin: auto; border-top: 1px solid var(--app-border); }
+.knowledge-chat-model-settings > summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; font-size: 14px; color: var(--app-muted); cursor: pointer; padding: 15px 1px 13px; list-style: none; }
+.knowledge-chat-model-settings > summary > span { display: flex; align-items: center; gap: 7px; }
+.knowledge-chat-model-settings > summary > span:last-child { white-space: nowrap; }
+.knowledge-chat-model-settings > summary svg { width: 11px; height: 11px; }
+.knowledge-chat-model-settings[open] > summary > span:last-child > svg { transform: rotate(180deg); }
+.knowledge-chat-model-settings > div { border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-bg); padding: 17px; margin-bottom: 15px; }
+.knowledge-model-dot { width: 5px; height: 5px; background: var(--app-accent); border-radius: 50%; }
+.knowledge-model-name { color: var(--app-muted); padding-left: 10px; margin-left: 5px; border-left: 1px solid var(--app-border); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knowledge-chat-composer { border: 1px solid var(--app-border); border-radius: 14px; background: var(--app-surface-2); max-width: 940px; margin: auto; transition: border-color .15s, box-shadow .15s; }
+.knowledge-chat-composer:focus-within { border-color: var(--app-accent); box-shadow: 0 0 0 3px var(--app-accent-soft); }
+.knowledge-chat-composer textarea { border: 0; outline: none; resize: vertical; width: 100%; max-height: 180px; min-height: 70px; padding: 16px 18px 8px; font-family: inherit; font-size: 15px; color: var(--app-text-2); line-height: 1.8; background: transparent; display: block; }
+.knowledge-chat-composer textarea::placeholder { color: var(--app-muted); }
+.knowledge-composer-bottom { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px 10px 18px; }
+.knowledge-composer-bottom > span { display: inline-flex; align-items: center; gap: 6px; color: var(--app-muted); font-size: 12px; }
+.knowledge-composer-bottom > span svg { width: 12px; height: 12px; }
+.knowledge-send-button { box-shadow: var(--app-shadow); display: inline-flex; align-items: center; gap: 13px; border: 1px solid var(--app-accent); border-radius: 7px; color: var(--app-on-accent); background: linear-gradient(135deg, var(--app-accent), var(--app-purple)); font-size: 14px; padding: 8px 11px; cursor: pointer; }
+.knowledge-send-button:hover { background: linear-gradient(135deg, var(--app-accent), var(--app-purple)); filter: brightness(1.06); }
+.knowledge-send-button svg { width: 15px; height: 15px; }
+.knowledge-send-button:disabled { box-shadow: none; color: var(--app-muted); background: var(--app-surface-3); border-color: var(--app-border); cursor: not-allowed; }
+.knowledge-stop-button { display: flex; align-items: center; gap: 6px; border: 1px solid var(--app-border); border-radius: 7px; color: var(--app-accent); background: var(--app-surface-2); font-size: 14px; padding: 8px 10px; cursor: pointer; }
+.knowledge-stop-button svg { width: 12px; height: 12px; }
+.knowledge-chat-footnote { display: flex; align-items: center; justify-content: space-between; gap: 15px; font-size: 12px; color: var(--app-muted); line-height: 1.7; max-width: 940px; margin: 10px auto 0; }
+.knowledge-chat-shortcut { white-space: nowrap; }
+.knowledge-copy-error { color: var(--app-amber); font-size: 12px; margin-top: 7px; }
+@media (max-width: 1200px) { .knowledge-library-stat { padding: 22px; gap: 14px; } .knowledge-library-note a { display: none; } .knowledge-chat-header-actions .knowledge-text-link { display: none; } .knowledge-file-cell button { max-width: 240px; } .knowledge-chat-shortcut { display: none; } }
+@media (max-width: 960px) { .knowledge-library-stats { gap: 12px; } .knowledge-library-stat { padding: 18px; gap: 12px; } .knowledge-stat-icon { width: 36px; height: 36px; border-radius: 10px; } .knowledge-stat-icon svg { width: 19px; height: 19px; } .knowledge-library-stat strong { font-size: 28px; } .knowledge-library-stat p { font-size: 12px; } .knowledge-library-toolbar { padding: 20px; flex-wrap: wrap; } .knowledge-library-tools { flex: 1; justify-content: flex-end; } .knowledge-search { min-width: 210px; } .knowledge-chat-welcome { padding: 30px 24px; } .knowledge-chat-welcome h2 { font-size: 30px; } .knowledge-chat-suggestions { gap: 9px; } .knowledge-chat-suggestions button { padding: 14px 12px; } .knowledge-chat-suggestions small { font-size: 12px; } .knowledge-chat-window { min-height: 680px; height: max(680px, calc(100dvh - 245px)); } }
+@media (max-width: 600px) { .knowledge-library-stats { grid-template-columns: 1fr 1fr 1fr; gap: 7px; } .knowledge-library-stat { padding: 15px 12px; gap: 0; } .knowledge-stat-icon { display: none; } .knowledge-library-stat > div > span { font-size: 14px; } .knowledge-library-stat strong { font-size: 28px; } .knowledge-library-stat strong small { font-size: 12px; margin-left: 4px; } .knowledge-library-stat p { display: none; } .knowledge-library-toolbar { padding: 18px; } .knowledge-library-tools { width: 100%; flex-basis: 100%; justify-content: flex-start; } .knowledge-search { width: 100%; min-width: 0; } .knowledge-empty { padding: 50px 20px; min-height: 360px; } .knowledge-empty h3 { font-size: 18px; line-height: 1.7; } .knowledge-empty p { font-size: 15px; } .knowledge-library-note { align-items: flex-start; } .knowledge-library-note > svg { margin-top: 3px; } .knowledge-library-note p { font-size: 12px; } .knowledge-notice { margin-left: 15px; margin-right: 15px; } .knowledge-dialog-heading { padding: 20px; } .knowledge-dialog-heading h2 { color: var(--app-text); font-size: 18px; } .knowledge-dialog-tabs { padding: 0 20px; gap: 20px; } .knowledge-detail-metadata { grid-template-columns: 1fr 1fr; padding: 20px; } .knowledge-chunk-list { padding: 18px; gap: 15px; } .knowledge-chunk-card header { padding: 12px; align-items: flex-start; } .knowledge-chunk-card header > div { gap: 7px; flex-wrap: wrap; justify-content: flex-end; } .knowledge-chunk-card > p { padding: 15px; font-size: 15px; } .knowledge-dialog-heading p { font-size: 12px; } .knowledge-detail-dialog { height: 90dvh; max-height: 94dvh; border-radius: 12px; } .knowledge-chat-header-actions { padding-top: 0; } .knowledge-chat-header-actions .workspace-secondary-button { font-size: 12px; padding: 8px 11px; } .knowledge-chat-window { min-height: 740px; height: auto; } .knowledge-chat-conversation { max-height: 65dvh; min-height: 390px; } .knowledge-chat-welcome { padding: 34px 20px 25px; min-height: auto; } .knowledge-chat-welcome h2 { font-size: 28px; margin-top: 13px; } .knowledge-chat-welcome h2 span { display: block; } .knowledge-chat-welcome .workspace-eyebrow { font-size: 12px; letter-spacing: .5px; max-width: 250px; line-height: 1.7; } .knowledge-chat-welcome > p { font-size: 15px; } .knowledge-chat-welcome-mark { width: 53px; height: 53px; border-radius: 16px; margin-bottom: 20px; } .knowledge-chat-welcome-mark > svg { width: 26px; height: 26px; } .knowledge-chat-suggestions { display: flex; flex-direction: column; margin-top: 25px; gap: 8px; } .knowledge-chat-suggestions button { display: grid; grid-template-columns: 25px 1fr; column-gap: 10px; padding: 13px; } .knowledge-chat-suggestions button > span { grid-row: 1 / span 2; align-self: center; } .knowledge-chat-suggestions button > span svg:last-child { display: none; } .knowledge-chat-suggestions strong { margin: 0; font-size: 14px; } .knowledge-chat-suggestions small { margin-top: 4px; font-size: 12px; } .knowledge-chat-welcome-note { flex-wrap: wrap; line-height: 1.9; justify-content: center; font-size: 12px; } .knowledge-chat-compose-area { padding: 0 14px 14px; } .knowledge-chat-session-bar { padding: 14px 18px; } .knowledge-chat-model-settings > summary { gap: 9px; align-items: flex-start; font-size: 14px; } .knowledge-model-name { max-width: 130px; font-size: 12px; margin-left: 0; padding-left: 7px; } .knowledge-chat-model-settings > summary > span { gap: 5px; min-width: 0; flex-wrap: wrap; } .knowledge-chat-composer textarea { font-size: 15px; padding: 13px 13px 6px; } .knowledge-composer-bottom { padding-left: 13px; } .knowledge-composer-bottom > span { font-size: 12px; } .knowledge-chat-footnote { font-size: 12px; } .knowledge-message-list { padding: 22px 18px 8px; } .knowledge-message-body { margin-left: 0; font-size: 15px; } .knowledge-message-identity { font-size: 14px; } .knowledge-retrieval-details, .knowledge-message-actions { margin-left: 0; } .knowledge-retrieval-details > summary > small { font-size: 12px; } .knowledge-retrieval-hit summary { flex-wrap: wrap; font-size: 12px; } .knowledge-retrieval-hit summary small { font-size: 12px; } .knowledge-chat-retrieval-settings { padding: 18px; } }

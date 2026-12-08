@@ -295,7 +295,7 @@ chunks = json.loads(response)["chunks"]
 
 #### 策略三：混合模式 (`hybrid`)
 
-先用 LLM 做语义分块，再对超长的块用滑动窗口裁剪，兼顾语义完整性和长度控制。
+设计目标是先用 LLM 做语义分块，再对超长块滑动裁剪。当前代码的 `hybrid` 分支仍直接调用 `semantic_chunk()`，尚未实现后续裁剪。语义模式目前只把前 8000 个字符发送给模型，长文档优先使用滑动窗口。应用内 [项目文档中心](http://localhost:3050/guide/ingestion) 会明确标注这些已知边界。
 
 ### 4.4 Rerank（重排序）
 

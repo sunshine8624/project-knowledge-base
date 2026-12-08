@@ -1,25 +1,15 @@
 import { useState } from 'react'
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, ArrowUpRightIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
+import { Link } from 'react-router-dom'
 import SettingPanel from '../components/SettingPanel'
 import ChatWindow from '../components/ChatWindow'
+import '../styles/knowledge-workspace.css'
 
 export default function ChatPage() {
   const [settingsOpen, setSettingsOpen] = useState(false)
-
-  return (
-    <div className="flex flex-col gap-4 h-full">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold text-gray-900 font-[Poppins]">知识库问答</h2>
-        <button
-          onClick={() => setSettingsOpen(v => !v)}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-all duration-200 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-        >
-          {settingsOpen ? <ChevronUpIcon className="w-4 h-4" /> : <ChevronDownIcon className="w-4 h-4" />}
-          设置
-        </button>
-      </div>
-      {settingsOpen && <SettingPanel />}
-      <ChatWindow />
-    </div>
-  )
+  return <div className="workspace-page knowledge-chat-page">
+    <div className="workspace-page-header"><div><span className="workspace-eyebrow">KNOWLEDGE ASSISTANT</span><h1>从知识中，找到答案。</h1><p>基于已上传的资料提问，查看回答与召回片段，让结论有据可查。</p></div><div className="knowledge-chat-header-actions"><Link to="/guide/retrieval" className="knowledge-text-link">工作原理 <ArrowUpRightIcon /></Link><button type="button" className="workspace-secondary-button" aria-expanded={settingsOpen} aria-controls="chat-retrieval-settings" onClick={() => setSettingsOpen(value => !value)}><AdjustmentsHorizontalIcon />检索设置<ChevronDownIcon className={settingsOpen ? 'is-rotated' : ''} /></button></div></div>
+    {settingsOpen && <div id="chat-retrieval-settings" className="workspace-card knowledge-chat-retrieval-settings"><div className="knowledge-inline-heading"><h2>检索参数</h2><p>影响下一次提问的候选片段数量与排序方式。</p></div><SettingPanel usage="chat" /></div>}
+    <ChatWindow />
+  </div>
 }

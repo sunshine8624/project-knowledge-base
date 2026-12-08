@@ -1,0 +1,54 @@
+.progress-banner-shell { container-type: inline-size; min-height: 242px; padding: 22px 25px; border: 1px solid var(--app-border); border-bottom: 0; border-radius: 15px 15px 0 0; background: var(--app-surface); color: var(--app-text-2); }
+.progress-banner-shell .progress-banner-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.6fr); align-items: center; gap: 27px; }
+.progress-banner-shell .progress-banner-copy { min-width: 0; }
+.progress-banner-shell .progress-banner-eyebrow { display: block; color: var(--app-accent); font-size: 11px; font-weight: 600; line-height: 1.6; margin-bottom: 9px; }
+.progress-banner-shell .progress-banner-copy h2 { color: var(--app-text); font-size: clamp(23px, 2vw, 29px); font-weight: 650; letter-spacing: -.6px; line-height: 1.5; margin: 0; }
+.progress-banner-shell .progress-banner-copy p { color: var(--app-muted); font-size: 13px; line-height: 1.9; max-width: 340px; margin: 12px 0 0; }
+.progress-banner-shell .progress-banner-copy-hint { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--app-muted); margin-top: 14px; line-height: 1.8; }
+.progress-banner-shell .progress-banner-copy-hint > svg { width: 13px; height: 13px; color: var(--app-accent); }
+.progress-banner-shell .progress-banner-route { min-width: 0; width: 100%; padding: 12px 14px 10px; background: var(--app-surface-2); border: 1px solid var(--app-surface-2); border-radius: 11px; }
+.progress-banner-shell .progress-banner-route-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.progress-banner-shell .progress-banner-route-heading > span { color: var(--app-muted); font-size: 11px; line-height: 1.7; }
+.progress-banner-shell .progress-banner-route-heading > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: transparent; color: var(--app-muted); border: 0; padding: 0; font-size: 11px; white-space: nowrap; }
+.progress-banner-shell .progress-banner-route-heading > button > svg { width: 12px; height: 12px; }
+.progress-banner-shell .progress-banner-route-heading > button:hover:not(:disabled) { color: var(--app-accent); }
+.progress-banner-shell .progress-banner-route-heading > button:disabled { color: var(--app-muted); cursor: default; }
+.progress-banner-shell .progress-banner-mini-route { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: 100%; min-width: 0; }
+.progress-banner-shell .progress-banner-mini-node { position: relative; display: flex; align-items: flex-start; flex-direction: column; gap: 0; padding: 12px 11px 11px; min-width: 0; border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-surface); text-align: left; color: var(--app-text-2); box-shadow: 0 2px 5px color-mix(in srgb,var(--app-text) 0.8%,transparent); transition: border-color .15s, box-shadow .15s; }
+.progress-banner-shell .progress-banner-mini-node:hover { border-color: var(--app-accent-border); box-shadow: 0 4px 12px color-mix(in srgb,var(--app-accent) 3.1%,transparent); }
+.progress-banner-shell .progress-banner-mini-node[aria-pressed=true] { border-color: var(--app-accent-border); background: var(--app-surface); box-shadow: 0 0 0 2px color-mix(in srgb,var(--app-accent) 3.5%,transparent); }
+.progress-banner-shell .progress-banner-mini-node:not(:last-child)::after { content: ''; position: absolute; top: 50%; left: calc(100% + 1px); width: 15px; height: 2px; background: linear-gradient(90deg, var(--app-border) 0%, var(--app-border) 25%, var(--app-accent) 50%, var(--app-border) 75%, var(--app-border) 100%); background-size: 200% 100%; animation: progress-banner-data-flow 4s linear infinite; animation-delay: calc(var(--progress-banner-step, 0) * .65s); animation-play-state: var(--progress-banner-play-state, paused); }
+.progress-banner-shell .progress-banner-mini-top { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 8px; gap: 10px; }
+.progress-banner-shell .progress-banner-mini-icon { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--app-border); background: var(--app-surface-2); color: var(--app-accent); border-radius: 7px; animation: progress-banner-icon-highlight 4s ease-in-out infinite; animation-delay: calc(var(--progress-banner-step, 0) * .65s); animation-play-state: var(--progress-banner-play-state, paused); }
+.progress-banner-shell .progress-banner-mini-icon > svg { width: 17px; height: 17px; }
+.progress-banner-shell .progress-banner-mini-id { color: var(--app-muted); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.progress-banner-shell .progress-banner-mini-node > strong { color: var(--app-text-2); font-size: 14px; font-weight: 600; line-height: 1.65; overflow-wrap: anywhere; }
+.progress-banner-shell .progress-banner-mini-subtitle { color: var(--app-muted); font-size: 11px; line-height: 1.6; margin-top: 3px; overflow-wrap: anywhere; }
+.progress-banner-shell .progress-banner-mini-status { font-size: 11px; line-height: 1.6; padding: 3px 6px; border: 1px solid var(--app-accent-border); border-radius: 4px; color: var(--app-accent); background: var(--app-accent-soft); margin-top: 8px; white-space: nowrap; }
+.progress-banner-shell .progress-banner-mini-node.is-completed .progress-banner-mini-status { color: var(--app-teal); background: var(--app-teal-soft); border-color: var(--app-teal-soft); }
+.progress-banner-shell .progress-banner-mini-node.is-next .progress-banner-mini-status { color: var(--app-amber); background: var(--app-amber-soft); border-color: var(--app-amber-soft); }
+.progress-banner-shell .progress-banner-route-note { color: var(--app-muted); font-size: 10px; line-height: 1.8; margin: 8px 0 0; }
+.progress-banner-shell button:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
+@keyframes progress-banner-data-flow { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes progress-banner-icon-highlight { 0%, 65%, 100% { background: var(--app-surface-2); border-color: var(--app-border); color: var(--app-accent); } 28%, 43% { background: var(--app-accent-soft); border-color: var(--app-accent-border); color: var(--app-accent); } }
+@container (max-width: 800px) {
+  .progress-banner-shell .progress-banner-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .progress-banner-shell .progress-banner-copy h2 { font-size: 25px; }
+  .progress-banner-shell .progress-banner-copy h2 br { display: none; }
+  .progress-banner-shell .progress-banner-copy p { max-width: none; margin-top: 9px; }
+  .progress-banner-shell .progress-banner-copy-hint { margin-top: 9px; }
+  .progress-banner-shell .progress-banner-mini-route { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .progress-banner-shell .progress-banner-mini-node { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 11px; padding: 11px 12px; align-items: center; }
+  .progress-banner-shell .progress-banner-mini-top { display: contents; }
+  .progress-banner-shell .progress-banner-mini-icon { grid-column: 1; grid-row: 1 / span 2; }
+  .progress-banner-shell .progress-banner-mini-id { display: none; }
+  .progress-banner-shell .progress-banner-mini-node > strong { grid-column: 2; font-size: 14px; }
+  .progress-banner-shell .progress-banner-mini-subtitle { grid-column: 2; margin-top: 1px; }
+  .progress-banner-shell .progress-banner-mini-status { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+  .progress-banner-shell .progress-banner-mini-node:not(:last-child)::after { width: 2px; height: 12px; top: calc(100% + 1px); left: 25px; background: linear-gradient(180deg, var(--app-border), var(--app-accent), var(--app-border)); background-size: 100% 200%; animation-name: progress-banner-data-flow-vertical; }
+}
+@keyframes progress-banner-data-flow-vertical { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
+@media (max-width: 1100px) { .progress-banner-shell { padding: 23px; } .progress-banner-shell .progress-banner-layout { gap: 22px; } }
+@media (max-width: 800px) { .progress-banner-shell { min-height: 0; padding: 23px; } .progress-banner-shell .progress-banner-copy h2 { font-size: 25px; } .progress-banner-shell .progress-banner-copy h2 br { display: none; } .progress-banner-shell .progress-banner-copy p { max-width: none; margin-top: 9px; } .progress-banner-shell .progress-banner-copy-hint { margin-top: 9px; } }
+@media (max-width: 460px) { .progress-banner-shell { padding: 21px 17px; gap: 17px; } .progress-banner-shell .progress-banner-copy h2 { font-size: 24px; } .progress-banner-shell .progress-banner-route { padding: 13px 12px 11px; } .progress-banner-shell .progress-banner-mini-node { grid-template-columns: 26px minmax(0, 1fr); padding: 10px; column-gap: 9px; } .progress-banner-shell .progress-banner-mini-icon { width: 26px; height: 26px; } .progress-banner-shell .progress-banner-mini-node > strong { font-size: 14px; } .progress-banner-shell .progress-banner-mini-subtitle { display: none; } .progress-banner-shell .progress-banner-mini-status { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 5px; } .progress-banner-shell .progress-banner-mini-node:not(:last-child)::after { left: 23px; } }
+@media (prefers-reduced-motion: reduce) { .progress-banner-shell *, .progress-banner-shell *::before, .progress-banner-shell *::after { animation: none !important; transition: none !important; } }

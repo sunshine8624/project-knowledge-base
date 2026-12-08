@@ -1,209 +1,103 @@
 import { useState, useRef, useEffect } from 'react'
-import { PaperAirplaneIcon, ChevronDownIcon, TrashIcon } from '@heroicons/react/24/solid'
+import { ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CheckIcon, ChevronDownIcon, ClipboardDocumentIcon, CommandLineIcon, DocumentMagnifyingGlassIcon, LightBulbIcon, SparklesIcon, StopIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { queryKnowledgeStream } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
 import ModelSelector from './ModelSelector'
 
+const suggestions = [
+  { icon: BookOpenIcon, title: '快速理解资料', detail: '梳理核心内容与关键结论', question: '请根据已上传的资料，概括主要内容，并列出最重要的结论。' },
+  { icon: DocumentMagnifyingGlassIcon, title: '查找具体规则', detail: '从文档里寻找问题的依据', question: '请帮我查找资料中关于退款的规则，说明适用条件和处理流程。' },
+  { icon: LightBulbIcon, title: '拆解操作流程', detail: '把复杂说明整理成可执行步骤', question: '请根据资料整理一份操作步骤清单，并说明每个步骤需要注意的事项。' },
+]
+
 export default function ChatWindow() {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [copied, setCopied] = useState<number | null>(null)
+  const [copyError, setCopyError] = useState('')
   const store = useAppStore()
   const messages = store.chatMessages
+  const selectedModel = store.chatModels[store.modelProvider]
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const busyRef = useRef(false)
+  const mountedRef = useRef(true)
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    mountedRef.current = true
+    return () => { mountedRef.current = false; abortRef.current?.abort() }
+  }, [])
+  useEffect(() => {
+    if (messages.length) messagesEndRef.current?.scrollIntoView({ behavior: loading ? 'auto' : 'smooth', block: 'nearest' })
   }, [messages, loading])
+  useEffect(() => {
+    if (copied === null && !copyError) return
+    const timer = window.setTimeout(() => { setCopied(null); setCopyError('') }, 2200)
+    return () => window.clearTimeout(timer)
+  }, [copied, copyError])
 
   const handleSend = async () => {
     const question = input.trim()
-    if (!question || loading) return
-
-    store.setChatMessages([...messages, { role: 'user', content: question }])
+    if (!question || busyRef.current) return
+    busyRef.current = true
+    const controller = new AbortController()
+    abortRef.current = controller
+    const current = useAppStore.getState()
+    current.setChatMessages([...current.chatMessages, { role: 'user', content: question }, { role: 'assistant', content: '' }])
     setInput('')
     setLoading(true)
-
-    store.setChatMessages([...messages, { role: 'user', content: question }, { role: 'assistant', content: '' }])
-
-    await queryKnowledgeStream(
-      question,
-      {
-        model_provider: store.modelProvider,
-        chat_model: store.chatModels[store.modelProvider],
-        top_k: store.topK,
-        use_rerank: store.useRerank,
-      },
-      {
-        onMetadata: (data) => {
-          store.updateLastMessage({
-            retrieval: data.retrieval,
-            contexts: data.contexts,
-            useRerank: data.use_rerank,
-            prompt: data.prompt,
-          })
+    try {
+      await queryKnowledgeStream(question, {
+        model_provider: current.modelProvider,
+        chat_model: current.chatModels[current.modelProvider],
+        top_k: current.topK,
+        use_rerank: current.useRerank,
+      }, {
+        onMetadata: data => {
+          if (!controller.signal.aborted) useAppStore.getState().updateLastMessage({ retrieval: data.retrieval, contexts: data.contexts, useRerank: data.use_rerank, prompt: data.prompt })
         },
-        onDelta: (content) => {
-          store.appendToLastMessage(content)
-        },
-        onDone: () => {
-          setLoading(false)
-        },
-        onError: (error) => {
-          store.updateLastMessage({ content: `查询失败: ${error.message}` })
-          setLoading(false)
-        },
-      },
-    )
+        onDelta: content => { if (!controller.signal.aborted) useAppStore.getState().appendToLastMessage(content) },
+        onDone: () => {},
+        onError: error => { if (!controller.signal.aborted) useAppStore.getState().updateLastMessage({ content: `查询失败：${error.message}` }) },
+      }, controller.signal)
+      if (controller.signal.aborted) {
+        const pendingMessages = useAppStore.getState().chatMessages
+        const last = pendingMessages[pendingMessages.length - 1]
+        useAppStore.getState().updateLastMessage({ content: last?.content ? `${last.content}\n\n*回答已停止，以上为已生成内容。*` : '本次回答已停止。' })
+      }
+    } finally {
+      busyRef.current = false
+      abortRef.current = null
+      if (mountedRef.current) setLoading(false)
+    }
   }
 
-  return (
-    <div className="flex flex-col h-[calc(100vh-10rem)] bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-      <div className="p-4 border-b border-gray-200"><ModelSelector usage="chat" disabled={loading} /></div>
-      <div className="flex-1 overflow-y-auto p-5 space-y-4">
-        {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-gray-400">
-            <ChatBubbleIcon />
-            <p className="mt-3 text-sm">输入问题开始问答</p>
-          </div>
-        )}
+  const fillSuggestion = (question: string) => { setInput(question); inputRef.current?.focus() }
+  const copyMessage = async (content: string, index: number) => {
+    try { await navigator.clipboard.writeText(content); setCopied(index); setCopyError('') }
+    catch { setCopyError('复制未成功，请选择回答文本手动复制。') }
+  }
 
-        {messages.map((msg, i) => (
-          <div
-            key={i}
-            className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
-          >
-            <div className="flex items-end gap-2 max-w-[80%]">
-              {msg.role === 'user' ? (
-                <div className="px-4 py-2.5 rounded-2xl rounded-br-md text-sm leading-relaxed whitespace-pre-wrap bg-blue-600 text-white">
-                  {msg.content}
-                </div>
-              ) : (
-                <div className="px-4 py-2.5 rounded-2xl rounded-bl-md text-sm leading-relaxed bg-gray-100 text-gray-900 prose prose-sm prose-gray max-w-none prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-pre:bg-gray-800 prose-pre:text-gray-100 prose-code:before:content-none prose-code:after:content-none prose-headings:mt-3 prose-headings:mb-1">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {msg.content}
-                  </ReactMarkdown>
-                </div>
-              )}
-            </div>
-
-            {msg.retrieval && msg.retrieval.length > 0 && (
-              <details className="mt-2 max-w-[80%] group">
-                <summary className="flex items-center gap-1 text-xs text-gray-500 cursor-pointer hover:text-gray-700 transition-colors">
-                  <ChevronDownIcon className="w-3 h-3 transition-transform group-open:rotate-180" />
-                  检索过程 ({msg.retrieval.length} 条召回{msg.useRerank ? ' · 已 Rerank' : ''})
-                </summary>
-                <div className="mt-2 bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-3">
-                  <div className="flex items-center gap-2 text-xs text-gray-400 flex-wrap">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full font-medium">Embedding</span>
-                    <span>→</span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-50 text-green-600 rounded-full font-medium">向量检索 Top {msg.retrieval.length}</span>
-                    {msg.useRerank && (
-                      <>
-                        <span>→</span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-600 rounded-full font-medium">Rerank 重排</span>
-                      </>
-                    )}
-                    <span>→</span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 text-purple-600 rounded-full font-medium">LLM 生成</span>
-                  </div>
-
-                  {msg.prompt && (
-                    <details className="group/prompt">
-                      <summary className="text-xs text-gray-500 cursor-pointer hover:text-gray-700 transition-colors font-medium">
-                        拼接后的提示词
-                      </summary>
-                      <pre className="mt-1.5 p-2.5 bg-white border border-gray-100 rounded-lg text-xs text-gray-700 whitespace-pre-wrap break-words max-h-60 overflow-y-auto leading-relaxed">
-                        {msg.prompt}
-                      </pre>
-                    </details>
-                  )}
-
-                  <div className="max-h-60 overflow-y-auto space-y-2">
-                    {msg.retrieval.map((hit, j) => (
-                      <div
-                        key={j}
-                        className="text-xs leading-relaxed p-2.5 rounded-lg bg-white border border-gray-100"
-                      >
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span className="font-medium text-blue-600">#{j + 1}</span>
-                          <span className="inline-flex items-center px-1.5 py-0.5 bg-green-50 text-green-700 rounded text-[10px] font-mono">
-                            相似度 {(hit.score * 100).toFixed(1)}%
-                          </span>
-                          {hit.rerank_score != null && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded text-[10px] font-mono">
-                              Rerank {hit.rerank_score.toFixed(1)}分
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-gray-600 line-clamp-3">{hit.content}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </details>
-            )}
-          </div>
-        ))}
-
-        {loading && messages.length > 0 && messages[messages.length - 1].content === '' && (
-          <div className="flex items-start" role="status" aria-label="思考中">
-            <div className="bg-gray-100 rounded-2xl rounded-bl-md px-4 py-3">
-              <div className="flex gap-1.5">
-                <span className="w-2 h-2 bg-gray-400 rounded-full animate-typing-dot" />
-                <span className="w-2 h-2 bg-gray-400 rounded-full animate-typing-dot" style={{ animationDelay: '0.2s' }} />
-                <span className="w-2 h-2 bg-gray-400 rounded-full animate-typing-dot" style={{ animationDelay: '0.4s' }} />
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-      <div className="border-t border-gray-200 p-4">
-        <div className="flex gap-3">
-          {messages.length > 0 && !loading && (
-            <button
-              onClick={() => store.clearChatMessages()}
-              aria-label="清空聊天记录"
-              title="清空聊天记录"
-              className="px-3 py-2.5 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-            >
-              <TrashIcon className="w-5 h-5" />
-            </button>
-          )}
-          <input
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
-            placeholder="输入你的问题..."
-            aria-label="输入问题"
-            className="flex-1 bg-white text-gray-900 placeholder-gray-400 border border-gray-300 rounded-xl px-4 py-2.5 text-sm outline-none focus-visible:border-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 transition-colors ease-out"
-          />
-          <button
-            onClick={handleSend}
-            disabled={loading || !input.trim()}
-            aria-label="发送消息"
-            className={`px-4 py-2.5 rounded-xl transition-all duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-              loading || !input.trim()
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-blue-600 text-white hover:bg-blue-700 active:scale-95'
-            }`}
-          >
-            <PaperAirplaneIcon className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
+  return <section className={`workspace-card knowledge-chat-window ${messages.length ? 'has-messages' : ''}`} aria-label="知识库问答">
+    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><SparklesIcon /></span>知识助手 <small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空聊天记录" title="清空聊天记录" onClick={() => { if (window.confirm('确定清空当前浏览器中保存的聊天记录？')) store.clearChatMessages() }}><TrashIcon /></button>}</div></div>
+    <div className="knowledge-chat-conversation" aria-label="问答记录">
+      {messages.length === 0 ? <div className="knowledge-chat-welcome"><div className="knowledge-chat-welcome-mark"><SparklesIcon /></div><span className="workspace-eyebrow">A LITTLE KNOWLEDGE. A BETTER ANSWER.</span><h2>你的资料，<span>现在可以对话。</span></h2><p>从一个问题开始。知识助手会先检索已入库的内容，<br className="knowledge-desktop-break" />再根据相关片段组织回答。</p><div className="knowledge-chat-suggestions">{suggestions.map(({ icon: Icon, title, detail, question }) => <button type="button" key={title} onClick={() => fillSuggestion(question)}><span><Icon /><ArrowRightIcon /></span><strong>{title}</strong><small>{detail}</small></button>)}</div><div className="knowledge-chat-welcome-note"><BookOpenIcon />还没有准备资料？<Link to="/">上传第一份文档 <ArrowRightIcon /></Link></div></div>
+        : <div className="knowledge-message-list">{messages.map((message, index) => <div className={`knowledge-message is-${message.role}`} key={index}>
+          <div className="knowledge-message-identity">{message.role === 'assistant' ? <span className="knowledge-assistant-mark"><SparklesIcon /></span> : <span className="knowledge-user-mark">你</span>}<span>{message.role === 'assistant' ? '知识助手' : '你的提问'}</span>{message.role === 'assistant' && <small>基于资料生成</small>}</div>
+          <div className={`knowledge-message-body ${message.content.startsWith('查询失败') ? 'is-error' : ''}`}>{message.role === 'user' ? <p>{message.content}</p> : message.content ? <div className="knowledge-answer-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> }}>{message.content}</ReactMarkdown></div> : loading && index === messages.length - 1 ? <div className="knowledge-thinking" role="status"><span /><span /><span /><small>正在检索资料并准备回答…</small></div> : <p className="workspace-muted">本次回答未生成内容，可重新提问。</p>}</div>
+          {message.retrieval && message.retrieval.length > 0 && <details className="knowledge-retrieval-details"><summary><DocumentMagnifyingGlassIcon /><span>检索依据</span><small>{message.retrieval.length} 个片段{message.useRerank ? ' · 已请求重排' : ''}</small><ChevronDownIcon /></summary><div className="knowledge-retrieval-body"><p className="knowledge-retrieval-description">以下为本次召回的原文片段。相似度用于排序，不代表答案正确率。{message.useRerank ? '重排是否成功，请结合片段中返回的分数判断。' : ''}</p>{message.retrieval.map((hit, hitIndex) => <details className="knowledge-retrieval-hit" key={hitIndex}><summary><span>片段 {String(hitIndex + 1).padStart(2, '0')}</span><div><small>余弦相似度 {hit.score.toFixed(4)}</small>{hit.rerank_score != null && <small>重排 {hit.rerank_score.toFixed(1)}</small>}<ChevronDownIcon /></div></summary><p>{hit.content}</p></details>)}{message.prompt && <details className="knowledge-prompt"><summary><CommandLineIcon />查看本次生成提示词<ChevronDownIcon /></summary><pre>{message.prompt}</pre></details>}</div></details>}
+          {message.role === 'assistant' && message.content && !(loading && index === messages.length - 1) && <div className="knowledge-message-actions"><button type="button" onClick={() => copyMessage(message.content, index)}>{copied === index ? <CheckIcon /> : <ClipboardDocumentIcon />}{copied === index ? '已复制' : '复制回答'}</button></div>}
+        </div>)}<div ref={messagesEndRef} /></div>}
     </div>
-  )
-}
-
-function ChatBubbleIcon() {
-  return (
-    <svg className="w-16 h-16 text-slate-500/50" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z" />
-    </svg>
-  )
+    <div className="knowledge-chat-compose-area">
+      <details className="knowledge-chat-model-settings"><summary><span><span className="knowledge-model-dot" />{store.modelProvider === 'bailian' ? '百炼' : 'OpenAI / 兼容接口'}<span className="knowledge-model-name">{selectedModel || '选择回答模型'}</span></span><span>模型设置 <ChevronDownIcon /></span></summary><div><ModelSelector usage="chat" disabled={loading} /></div></details>
+      <div className={`knowledge-chat-composer ${loading ? 'is-busy' : ''}`}><textarea ref={inputRef} rows={2} value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); handleSend() } }} placeholder="关于你的资料，你想了解什么？" aria-label="输入问题" /><div className="knowledge-composer-bottom"><span><BookOpenIcon />基于已上传资料回答</span>{loading ? <button type="button" className="knowledge-stop-button" onClick={() => abortRef.current?.abort()}><StopIcon />停止回答</button> : <button type="button" className="knowledge-send-button" onClick={handleSend} disabled={!input.trim()} aria-label="发送消息"><span>发送</span><ArrowUpIcon /></button>}</div></div>
+      <div className="knowledge-chat-footnote"><span>记录仅保存在当前浏览器，每次提问独立检索；历史消息暂不作为模型上下文。</span><span className="knowledge-chat-shortcut">Enter 发送 · Shift + Enter 换行</span></div>
+      {copyError && <p className="knowledge-copy-error" role="status">{copyError}</p>}
+    </div>
+  </section>
 }
