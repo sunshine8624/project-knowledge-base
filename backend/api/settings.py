@@ -18,11 +18,13 @@ _ALLOWED_KEYS = {
     "openai_api_key",
     "openai_base_url",
     "openai_chat_model",
+    "openai_vision_model",
     "openai_embedding_model",
     "openai_embedding_dimension",
     "bailian_api_key",
     "bailian_base_url",
     "bailian_chat_model",
+    "bailian_vision_model",
     "bailian_embedding_model",
     "bailian_embedding_dimension",
 }
@@ -65,11 +67,13 @@ async def get_settings():
         "openai_api_key": _mask(config.OPENAI_API_KEY),
         "openai_base_url": config.OPENAI_BASE_URL,
         "openai_chat_model": config.OPENAI_CHAT_MODEL,
+        "openai_vision_model": config.OPENAI_VISION_MODEL,
         "openai_embedding_model": config.OPENAI_EMBEDDING_MODEL,
         "openai_embedding_dimension": config.EMBEDDING_DIM["openai"],
         "bailian_api_key": _mask(config.BAILIAN_API_KEY),
         "bailian_base_url": config.BAILIAN_BASE_URL,
         "bailian_chat_model": config.BAILIAN_CHAT_MODEL,
+        "bailian_vision_model": config.BAILIAN_VISION_MODEL,
         "bailian_embedding_model": config.BAILIAN_EMBEDDING_MODEL,
         "bailian_embedding_dimension": config.EMBEDDING_DIM["bailian"],
     }
@@ -94,6 +98,8 @@ async def save_settings(body: dict):
                 raise HTTPException(status_code=422, detail="默认服务商仅支持 openai 或 bailian")
             if key.endswith("_embedding_model") and (not value or len(value) > 200):
                 raise HTTPException(status_code=422, detail="向量模型 ID 必须为 1–200 个字符")
+            if key.endswith("_vision_model") and len(value) > 200:
+                raise HTTPException(status_code=422, detail="图片理解模型 ID 不能超过 200 个字符")
             if key in _SENSITIVE_KEYS and "*" in value:
                 continue
             current[key] = value

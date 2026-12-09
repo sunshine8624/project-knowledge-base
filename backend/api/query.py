@@ -1,4 +1,7 @@
+import asyncio
 import json
+import re
+from itertools import zip_longest
 import config
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
@@ -6,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from openai import APIError
 from services.api_error_service import describe_api_error
 from models.schema import QueryRequest, QueryResponse, RetrievalHit
-from services.embedding_service import generate_embedding
+from services.embedding_service import generate_embedding, generate_embeddings
 from services.qdrant_service import has_chunks, search_chunks, VectorStoreUnavailable
 from services.llm_service import generate_answer, stream_answer
 
@@ -18,25 +21,71 @@ def empty_knowledge_message(model_provider: str) -> str:
     return f"当前选择的「{provider}」知识库暂无可检索片段，请先上传文档，并使用与文档入库一致的服务商、向量模型和维度。"
 
 
+def retrieval_questions(question: str) -> list[str]:
+    """为共用一个问句的并列对象补充独立查询，同时保留原问句。"""
+    shared = re.fullmatch(r"(.+?)(?:分别|各自)?((?:是?怎么|是?如何|为什么|有哪些|是什么|的).*)", question.strip())
+    if not shared or re.search(r"关系|区别|异同|差异|之间|共同|配合|协作|相互|互相|比较", shared[2]):
+        return [question]
+    subjects = re.split(r"(?:以及|和|与|及|、)", shared[1])
+    if not 2 <= len(subjects) <= 3 or not all(re.fullmatch(r"[\w·-]{1,16}", s.strip()) for s in subjects):
+        return [question]
+    return list(dict.fromkeys([question, *(s.strip() + shared[2] for s in subjects)]))
+
+
+def merge_rankings(rankings: list[list[dict]], limit: int) -> list[dict]:
+    hits = []
+    seen = set()
+    for group in zip_longest(*rankings):
+        for hit in group:
+            if hit is not None and hit["content"] not in seen:
+                hits.append(hit)
+                seen.add(hit["content"])
+                if len(hits) == limit:
+                    return hits
+    return hits
+
+
 async def retrieve_hits(req: QueryRequest) -> list[dict]:
     embedding_config = config.get_embedding_config(req.model_provider)
     # 文档总数不能代表当前服务商的向量空间；检查对应集合中已发布的分块。
     # 查询失败应继续抛出数据库错误，而不是被当作空知识库处理。
     if not await run_in_threadpool(has_chunks, model_provider=req.model_provider, embedding_config=embedding_config):
         return []
-    query_vector = await generate_embedding(req.question, model_provider=req.model_provider, embedding_config=embedding_config)
-    return await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k, embedding_config=embedding_config)
+    questions = retrieval_questions(req.question)
+    if len(questions) == 1:
+        vectors = [await generate_embedding(req.question, model_provider=req.model_provider, embedding_config=embedding_config)]
+    else:
+        vectors = await generate_embeddings(questions, model_provider=req.model_provider, embedding_config=embedding_config)
+
+    # Top K 是交给回答模型的条数。重排需要更大的候选集才有机会补回遗漏。
+    limit = max(req.top_k, min(10, req.top_k * 3)) if req.use_rerank else req.top_k
+    searches = [run_in_threadpool(search_chunks, vector, model_provider=req.model_provider, top_k=limit,
+                                  embedding_config=embedding_config, with_context=True) for vector in vectors]
+    rankings = await asyncio.gather(*searches)
+    if not req.use_rerank:
+        return merge_rankings(rankings, req.top_k)
+
+    if len(questions) == 1:
+        pools = [(req.question, rankings[0])]
+    else:
+        # 每个对象单独评分，保留原问句召回的补充证据，再轮流选取各自最佳结果。
+        pools = [(subject, merge_rankings([own + rankings[0][:2]], limit + 2))
+                 for subject, own in zip(questions[1:], rankings[1:])]
+    scoring = [rerank_chunks(subject, hits, model_provider=req.chat_model_provider or req.model_provider, chat_model=req.chat_model)
+               for subject, hits in pools if hits]
+    ranked = await asyncio.gather(*scoring)
+    return merge_rankings(ranked, req.top_k)
 
 
 async def rerank_chunks(question: str, chunks: list[dict], model_provider: str = "openai", chat_model: str | None = None) -> list[dict]:
     from services.llm_service import call_llm
-    import json
 
     contents = [c["content"] for c in chunks]
     numbered = "\n".join([f"[{i}] {c}" for i, c in enumerate(contents)])
 
     prompt = (
-        "请对以下文本段落与问题的相关性进行打分（0-10分），返回 JSON 格式。\n"
+        "按每段原文能否直接证明问题所问的事实打分（0-10分），按段落顺序返回 JSON。"
+        "一个问题涉及多个对象时，能回答其中一个对象也应给高分。仅提到对象或相似事件给低分。\n"
         "格式: {\"scores\": [分数1, 分数2, ...]}\n"
         "只返回 JSON，不要其他内容。\n\n"
         f"问题：{question}\n\n"
@@ -50,12 +99,12 @@ async def rerank_chunks(question: str, chunks: list[dict], model_provider: str =
             temperature=0,
             chat_model=chat_model,
         )
+        response = re.sub(r"^```(?:json)?\s*|\s*```$", "", response.strip(), flags=re.IGNORECASE)
         data = json.loads(response)
         scores = data.get("scores", [])
-        if len(scores) == len(chunks):
-            for i, chunk in enumerate(chunks):
-                chunk["rerank_score"] = scores[i]
-            chunks.sort(key=lambda x: x.get("rerank_score", 0), reverse=True)
+        if isinstance(scores, list) and len(scores) == len(chunks) and all(type(score) in (float, int) and 0 <= score <= 10 for score in scores):
+            scored = [dict(chunk, rerank_score=score) for chunk, score in zip(chunks, scores)]
+            return sorted(scored, key=lambda chunk: chunk["rerank_score"], reverse=True)
     except Exception:
         pass
 
@@ -70,9 +119,6 @@ async def query(req: QueryRequest):
 
     if not hits:
         return QueryResponse(answer=empty_knowledge_message(req.model_provider), contexts=[], retrieval=[], status="empty_knowledge_base")
-
-    if req.use_rerank:
-        hits = await rerank_chunks(req.question, hits, model_provider=answer_provider, chat_model=req.chat_model)
 
     retrieval = []
     for hit in hits:
@@ -106,9 +152,6 @@ async def query_stream(req: QueryRequest):
             yield f"event: delta\ndata: {json.dumps({'content': empty_knowledge_message(req.model_provider)}, ensure_ascii=False)}\n\n"
             yield "event: done\ndata: {}\n\n"
             return
-
-        if req.use_rerank:
-            hits = await rerank_chunks(req.question, hits, model_provider=answer_provider, chat_model=req.chat_model)
 
         retrieval = []
         for hit in hits:

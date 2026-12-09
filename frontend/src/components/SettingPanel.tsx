@@ -37,7 +37,7 @@ export default function SettingPanel({ usage = 'all' }: { usage?: 'upload' | 'ch
     {showQuery && <div className="configuration-group configuration-query-group">
       <div className="configuration-group-heading"><span><AdjustmentsHorizontalIcon />检索设置</span><span>RETRIEVAL</span></div>
       <div className="configuration-query-fields">
-        <div className="configuration-field"><label htmlFor={`${prefix}-topk`}>召回数量 <span>Top K</span></label><input id={`${prefix}-topk`} type="number" min={1} value={store.topK} onChange={event => store.setTopK(Number(event.target.value))} /><p>每次提问检索的候选片段数</p></div>
+        <div className="configuration-field"><label htmlFor={`${prefix}-topk`}>引用片段上限 <span>Top K</span></label><input id={`${prefix}-topk`} type="number" min={1} max={100} value={store.topK} onChange={event => store.setTopK(Number(event.target.value))} /><p>提供给回答模型的检索片段数，最多 100 个</p></div>
         <div className="configuration-rerank"><div><strong id={`${prefix}-rerank-label`}>结果重排</strong><span>使用聊天模型尝试精排候选片段</span></div><button type="button" role="switch" aria-checked={store.useRerank} aria-labelledby={`${prefix}-rerank-label`} onClick={() => store.setUseRerank(!store.useRerank)} className={`configuration-switch ${store.useRerank ? 'is-on' : ''}`}><span /></button><small>{store.useRerank ? '已开启' : '已关闭'}</small></div>
       </div>
     </div>}

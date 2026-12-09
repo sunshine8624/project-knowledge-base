@@ -5,6 +5,11 @@ from openai import AsyncOpenAI
 import config
 from services.model_request_service import request_deadline
 
+ANSWER_INSTRUCTIONS = (
+    "你是一个知识库问答助手。请根据提供的参考片段回答问题，涉及多个对象时分别作答。"
+    "只陈述片段支持的事实。证据不足时指出本次检索片段没有说明的部分，避免推断整份文档的内容。"
+)
+
 
 def _make_http_client() -> httpx.AsyncClient | None:
     proxy = os.environ.get("http_proxy") or os.environ.get("https_proxy")
@@ -56,10 +61,7 @@ async def call_llm(
 async def generate_answer(question: str, contexts: list[str], model_provider: str = "openai", chat_model: str | None = None) -> tuple[str, str]:
     context_text = "\n".join([f"{i+1}. {ctx}" for i, ctx in enumerate(contexts)])
 
-    system_content = (
-        "你是一个知识库问答助手。请根据提供的参考资料回答用户问题。"
-        "如果参考资料中没有相关信息，请如实告知。不要编造信息。"
-    )
+    system_content = ANSWER_INSTRUCTIONS
     user_content = f"参考资料：\n{context_text}\n\n问题：\n{question}"
 
     messages = [
@@ -77,10 +79,7 @@ async def stream_answer(
 ) -> tuple[AsyncGenerator[str, None], str]:
     context_text = "\n".join([f"{i+1}. {ctx}" for i, ctx in enumerate(contexts)])
 
-    system_content = (
-        "你是一个知识库问答助手。请根据提供的参考资料回答用户问题。"
-        "如果参考资料中没有相关信息，请如实告知。不要编造信息。"
-    )
+    system_content = ANSWER_INSTRUCTIONS
     user_content = f"参考资料：\n{context_text}\n\n问题：\n{question}"
 
     messages = [

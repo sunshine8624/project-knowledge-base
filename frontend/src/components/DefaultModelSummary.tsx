@@ -28,8 +28,8 @@ export default function DefaultModelSummary() {
 
   return <div className="configuration-default-model-summary">
     {error ? <p role="status">暂时无法读取默认配置：{error}。<Link to="/settings">前往 API 配置</Link></p> : !settings ? <p role="status">正在读取全局默认配置…</p> : <>
-      <dl><div><dt>默认服务商</dt><dd>{providerName}</dd></div><div><dt>文档理解模型</dt><dd>{chunkMode === 'sliding' ? '滑动窗口无需聊天模型' : model || '尚未设置'}</dd></div><div><dt>向量模型</dt><dd>{embedding} <small>{dimension} 维</small></dd></div></dl>
-      <p className="configuration-default-model-note"><InformationCircleIcon /><span>自动使用 API 配置中的全局默认服务，上传与问答共用同一套向量配置。</span></p>
+      <dl><div><dt>默认服务商</dt><dd>{providerName}</dd></div><div><dt>分块分析模型</dt><dd>{chunkMode === 'sliding' ? '滑动窗口无需聊天模型' : model || '尚未设置'}</dd></div><div><dt>图片理解模型</dt><dd>{settings[`${provider}_vision_model`] || '尚未设置'}</dd></div><div><dt>向量模型</dt><dd>{embedding} <small>{dimension} 维</small></dd></div></dl>
+      <p className="configuration-default-model-note"><InformationCircleIcon /><span>PDF 中的图片和扫描页会自动识别并参与检索，无需另写描述。图片理解使用默认服务的视觉模型。</span></p>
     </>}
   </div>
 }

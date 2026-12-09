@@ -17,6 +17,7 @@ const emptySettings: AppSettings = {
   default_model_provider: 'openai',
   openai_api_key: '', openai_base_url: '', openai_chat_model: '',
   bailian_api_key: '', bailian_base_url: '', bailian_chat_model: '',
+  openai_vision_model: 'gpt-4o', bailian_vision_model: 'qwen-vl-plus',
   openai_embedding_model: 'text-embedding-3-small', openai_embedding_dimension: 1536,
   bailian_embedding_model: 'text-embedding-v4', bailian_embedding_dimension: 1024,
 }
@@ -41,6 +42,7 @@ const providerKeys = (provider: ProviderId) => ({
   key: `${provider}_api_key` as const,
   url: `${provider}_base_url` as const,
   model: `${provider}_chat_model` as const,
+  visionModel: `${provider}_vision_model` as const,
   embeddingModel: `${provider}_embedding_model` as const,
   embeddingDimension: `${provider}_embedding_dimension` as const,
 })
@@ -60,9 +62,10 @@ function SecretField({ id, value, onChange, disabled }: {
   </div>
 }
 
-function ChatModelField({ provider, value, savedKey, savedUrl, savedModel, connectionChanged, disabled, onChange }: {
+function ChatModelField({ provider, value, savedKey, savedUrl, savedModel, connectionChanged, disabled, onChange, vision = false }: {
   provider: 'openai' | 'bailian'; value: string; savedKey: string; savedUrl: string; savedModel: string;
   connectionChanged: boolean; disabled: boolean; onChange: (value: string) => void
+  vision?: boolean
 }) {
   const [models, setModels] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
@@ -82,10 +85,12 @@ function ChatModelField({ provider, value, savedKey, savedUrl, savedModel, conne
     return () => { cancelled = true }
   }, [provider, savedKey, savedUrl, refresh])
   const options = Array.from(new Set([value, savedModel, ...models].filter(Boolean)))
+  const label = vision ? '图片理解模型' : '默认聊天模型'
+  const fieldId = `${provider}-${vision ? 'vision' : 'chat'}-model`
   return <div className="configuration-field">
-    <label htmlFor={`${provider}-chat-model`}>默认聊天模型 <span>Model ID</span></label>
-    <ModelPicker triggerId={`${provider}-chat-model`} provider={provider} selected={value} models={options} defaultModel={savedModel} loading={loading} error={error} disabled={disabled || connectionChanged} onProviderChange={() => {}} onSelect={onChange} onRefresh={() => setRefresh(current => current + 1)} fixedProvider variant="field" label="默认聊天模型" />
-    <p>{connectionChanged || !savedKey ? '请先保存 API Key 和基础地址，再从下拉列表选择模型。' : '设为默认服务后用于上传分析；知识问答仍可单独选择回答模型。'}</p>
+    <label htmlFor={fieldId}>{label} <span>{vision ? 'Vision / OCR' : 'Model ID'}</span></label>
+    <ModelPicker triggerId={fieldId} provider={provider} selected={value} models={options} defaultModel={savedModel} loading={loading} error={error} disabled={disabled || connectionChanged} onProviderChange={() => {}} onSelect={onChange} onRefresh={() => setRefresh(current => current + 1)} fixedProvider variant="field" label={label} allowCustomModel />
+    <p>{connectionChanged || !savedKey ? '请先保存 API Key 和基础地址，再从下拉列表选择模型。' : vision ? '上传 PDF 时自动识别截图、扫描页和流程图，无需手动描述。请选择当前接口支持图片输入的模型；与聊天模型共用密钥和地址。' : '用于语义分块及默认回答；知识问答仍可单独选择回答模型。'}</p>
     {error && <p className="model-selector-error" role="alert">获取模型失败：{error}。请检查密钥与地址，保存后刷新列表。</p>}
   </div>
 }
@@ -312,6 +317,7 @@ export default function SettingsPage() {
           </section>
           <section className="configuration-editor-section" aria-labelledby="configuration-models-title"><div className="configuration-editor-section-title"><h3 id="configuration-models-title">模型设置</h3><span>MODELS</span></div>
             <ChatModelField key={`chat-${selectedProvider.id}`} provider={selectedProvider.id} value={values[selectedKeys.model]} savedKey={savedValues[selectedKeys.key]} savedUrl={savedValues[selectedKeys.url]} savedModel={savedValues[selectedKeys.model]} connectionChanged={values[selectedKeys.key] !== savedValues[selectedKeys.key] || values[selectedKeys.url] !== savedValues[selectedKeys.url]} disabled={disabled} onChange={value => update(selectedKeys.model, value)} />
+            <ChatModelField key={`vision-${selectedProvider.id}`} vision provider={selectedProvider.id} value={values[selectedKeys.visionModel]} savedKey={savedValues[selectedKeys.key]} savedUrl={savedValues[selectedKeys.url]} savedModel={savedValues[selectedKeys.visionModel]} connectionChanged={values[selectedKeys.key] !== savedValues[selectedKeys.key] || values[selectedKeys.url] !== savedValues[selectedKeys.url]} disabled={disabled} onChange={value => update(selectedKeys.visionModel, value)} />
             <EmbeddingModelField key={`embedding-${selectedProvider.id}`} provider={selectedProvider.id} value={values[selectedKeys.embeddingModel]} dimension={values[selectedKeys.embeddingDimension]} savedModel={savedValues[selectedKeys.embeddingModel]} disabled={disabled} onChange={(model, dimension) => { setValues(current => ({ ...current, [selectedKeys.embeddingModel]: model, [selectedKeys.embeddingDimension]: dimension })); setMessage(null) }} />
             <p className="configuration-editor-note"><CircleStackIcon />{selectedProvider.embeddingHint}</p>
           </section>

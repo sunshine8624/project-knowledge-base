@@ -49,6 +49,7 @@ OPENAI_API_KEY = _settings.get("openai_api_key") or os.getenv("OPENAI_API_KEY", 
 OPENAI_BASE_URL = _settings.get("openai_base_url") or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1"
 OPENAI_EMBEDDING_MODEL, _openai_embedding_dimension = resolve_embedding("openai", _settings)
 OPENAI_CHAT_MODEL = _settings.get("openai_chat_model") or os.getenv("OPENAI_CHAT_MODEL", "gpt-4o")
+OPENAI_VISION_MODEL = _settings.get("openai_vision_model") or os.getenv("OPENAI_VISION_MODEL") or "gpt-4o"
 
 # --- 百炼 (DashScope Compatible Mode) ---
 BAILIAN_API_KEY = _settings.get("bailian_api_key") or os.getenv("BAILIAN_API_KEY", "")
@@ -56,18 +57,21 @@ BAILIAN_DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 BAILIAN_BASE_URL = _settings.get("bailian_base_url") or os.getenv("BAILIAN_BASE_URL") or BAILIAN_DEFAULT_BASE_URL
 BAILIAN_EMBEDDING_MODEL, _bailian_embedding_dimension = resolve_embedding("bailian", _settings)
 BAILIAN_CHAT_MODEL = _settings.get("bailian_chat_model") or os.getenv("BAILIAN_CHAT_MODEL", "qwen-plus")
+BAILIAN_VISION_MODEL = _settings.get("bailian_vision_model") or os.getenv("BAILIAN_VISION_MODEL") or "qwen-vl-plus"
 
 # 单次请求的总等待上限；禁用 SDK 自动重试，避免失败请求反复等待。
 LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "120"))
 EMBEDDING_TIMEOUT_SECONDS = float(os.getenv("EMBEDDING_TIMEOUT_SECONDS", "30"))
 EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", "32"))
 EMBEDDING_CONCURRENCY = max(1, int(os.getenv("EMBEDDING_CONCURRENCY", "3")))
+VISION_CONCURRENCY = max(1, int(os.getenv("VISION_CONCURRENCY", "2")))
 
 
 def reload_from_settings():
     """热更新配置；向量请求以快照保证模型、维度与连接在处理中保持一致。"""
     global OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_CHAT_MODEL, OPENAI_EMBEDDING_MODEL
     global BAILIAN_API_KEY, BAILIAN_BASE_URL, BAILIAN_CHAT_MODEL, BAILIAN_EMBEDDING_MODEL, EMBEDDING_DIM, MODEL_PROVIDER, _settings
+    global OPENAI_VISION_MODEL, BAILIAN_VISION_MODEL
     with _settings_lock:
         settings = _load_settings()
         openai_model, openai_dim = resolve_embedding("openai", settings)
@@ -77,9 +81,11 @@ def reload_from_settings():
         OPENAI_API_KEY = settings.get("openai_api_key") or os.getenv("OPENAI_API_KEY", "")
         OPENAI_BASE_URL = settings.get("openai_base_url") or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1"
         OPENAI_CHAT_MODEL = settings.get("openai_chat_model") or os.getenv("OPENAI_CHAT_MODEL", "gpt-4o")
+        OPENAI_VISION_MODEL = settings.get("openai_vision_model") or os.getenv("OPENAI_VISION_MODEL") or "gpt-4o"
         BAILIAN_API_KEY = settings.get("bailian_api_key") or os.getenv("BAILIAN_API_KEY", "")
         BAILIAN_BASE_URL = settings.get("bailian_base_url") or os.getenv("BAILIAN_BASE_URL") or BAILIAN_DEFAULT_BASE_URL
         BAILIAN_CHAT_MODEL = settings.get("bailian_chat_model") or os.getenv("BAILIAN_CHAT_MODEL", "qwen-plus")
+        BAILIAN_VISION_MODEL = settings.get("bailian_vision_model") or os.getenv("BAILIAN_VISION_MODEL") or "qwen-vl-plus"
         OPENAI_EMBEDDING_MODEL, BAILIAN_EMBEDDING_MODEL = openai_model, bailian_model
         EMBEDDING_DIM = {"openai": openai_dim, "bailian": bailian_dim}
 
@@ -99,6 +105,16 @@ def get_embedding_config(provider: str = "openai") -> EmbeddingConfig:
             return EmbeddingConfig(provider, OPENAI_EMBEDDING_MODEL, EMBEDDING_DIM[provider], OPENAI_API_KEY, OPENAI_BASE_URL)
         if provider == "bailian":
             return EmbeddingConfig(provider, BAILIAN_EMBEDDING_MODEL, EMBEDDING_DIM[provider], BAILIAN_API_KEY, BAILIAN_BASE_URL)
+        raise ValueError("model_provider 仅支持 openai 或 bailian")
+
+
+def get_vision_config(provider: str):
+    from services.pdf_vision_service import VisionConfig
+    with _settings_lock:
+        if provider == "openai":
+            return VisionConfig(provider, OPENAI_VISION_MODEL, OPENAI_API_KEY, OPENAI_BASE_URL)
+        if provider == "bailian":
+            return VisionConfig(provider, BAILIAN_VISION_MODEL, BAILIAN_API_KEY, BAILIAN_BASE_URL)
         raise ValueError("model_provider 仅支持 openai 或 bailian")
 
 # --- Qdrant ---

@@ -32,7 +32,7 @@ export default function ChunkingPreview({ mode, size, overlap }: { mode: string;
       <p className="chunk-preview-note">比例示意，非真实文档分词。{overlap ? `相邻窗口保留 ${overlap.toLocaleString()} tokens 上下文。` : '当前窗口没有重叠内容。'}</p>
     </> : <p className="chunk-preview-note is-invalid">分块长度需为 50–5000 的整数；重叠长度需为小于分块长度的非负整数。</p> : <>
       <div className="chunk-preview-semantic" key={mode} aria-label="示例语义分组"><div><i /><span>背景与目标</span><small>按完整主题组织</small></div><div><i /><span>操作与规则</span><small>保留段落语义</small></div><div><i /><span>示例与说明</span><small>由模型判断边界</small></div></div>
-      <p className="chunk-preview-note">示例分组，实际边界由模型返回。当前仅处理前 8000 个字符。{mode === 'hybrid' && '混合模式尚未追加滑动窗口裁剪。'}</p>
+      <p className="chunk-preview-note">示例分组，实际边界由模型返回。PDF 按页及长页分批处理；其他格式仅处理前 8000 个字符。{mode === 'hybrid' && '混合模式尚未追加滑动窗口裁剪。'}</p>
     </>}
   </section>
 }

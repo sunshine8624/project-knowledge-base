@@ -22,7 +22,7 @@ export default function UploadPage() {
         <section className="upload-pipeline-section" aria-labelledby="upload-pipeline-title">
           <div className="upload-subsection-heading"><h2 id="upload-pipeline-title">一份文档，如何变成答案</h2><Link to="/guide/ingestion">了解处理流程 <ArrowRightIcon /></Link></div>
           <div className="upload-pipeline">
-            {[{ Icon: DocumentTextIcon, title: '解析与分块', detail: '提取文本，组织知识片段', n: '01' }, { Icon: CircleStackIcon, title: '构建语义索引', detail: '生成向量，保存可检索知识', n: '02' }, { Icon: ChatBubbleLeftRightIcon, title: '检索与回答', detail: '找到相关资料，生成回答', n: '03' }].map(({ Icon, title, detail, n }) => <div className="upload-pipeline-step" key={n}><span className="upload-pipeline-icon"><Icon /></span><span className="upload-pipeline-number">{n}</span><h3>{title}</h3><p>{detail}</p></div>)}
+            {[{ Icon: DocumentTextIcon, title: '解析与分块', detail: '识别正文与 PDF 图片，组织知识片段', n: '01' }, { Icon: CircleStackIcon, title: '构建语义索引', detail: '生成向量，保存可检索知识', n: '02' }, { Icon: ChatBubbleLeftRightIcon, title: '检索与回答', detail: '找到相关资料，生成回答', n: '03' }].map(({ Icon, title, detail, n }) => <div className="upload-pipeline-step" key={n}><span className="upload-pipeline-icon"><Icon /></span><span className="upload-pipeline-number">{n}</span><h3>{title}</h3><p>{detail}</p></div>)}
           </div>
         </section>
         <Link to="/guide/quick-start" className="upload-reading-link"><span className="upload-reading-icon"><BookOpenIcon /></span><span><strong>第一次使用？从这里开始</strong><small>配置模型、导入第一份文档，完成一次知识问答。</small></span><ArrowRightIcon /></Link>

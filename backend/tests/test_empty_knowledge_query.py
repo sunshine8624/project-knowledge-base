@@ -32,6 +32,36 @@ class EmptyKnowledgeQueryTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app, raise_server_exceptions=False)
 
+    def test_compound_question_includes_evidence_for_each_subject_within_final_limit(self):
+        question = "甲县和乙县分别是怎么恢复供电的？"
+        rankings = {
+            1: ["甲县停电", "停电公告", "甲县更换电缆", "甲县电缆抢修完成"],
+            2: ["甲县停电", "甲县更换电缆", "甲县电缆抢修完成"],
+            3: ["乙县修复变压器"],
+        }
+
+        def search(vector, **options):
+            return [{"content": text, "score": 0.8} for text in rankings[vector[0]]]
+
+        async def rank(messages, **options):
+            # 两条甲县证据分数都高于乙县，若把两组混排取前二，就会漏掉乙县。
+            lines = messages[0]["content"].splitlines()
+            scores = [10 if "电缆" in line else 8 if "变压器" in line else 2 for line in lines if line.startswith("[")]
+            return json.dumps({"scores": scores})
+
+        for route in ("/api/query", "/api/query/stream"):
+            with self.subTest(route=route), patch("api.query.has_chunks", return_value=True), \
+                    patch("api.query.generate_embeddings", new=AsyncMock(return_value=[[1], [2], [3]])) as embed, \
+                    patch("api.query.search_chunks", side_effect=search), patch("services.llm_service.call_llm", new=rank), \
+                    patch("api.query.generate_answer", new=AsyncMock(return_value=("回答", "prompt"))), \
+                    patch("api.query.stream_answer", new=AsyncMock(return_value=(answer_chunks(), "prompt"))):
+                response = self.client.post(route, json={"question": question, "top_k": 2})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(embed.await_args.args[0], [question, "甲县是怎么恢复供电的？", "乙县是怎么恢复供电的？"])
+                data = stream_events(response.text)[0][1] if route.endswith("/stream") else response.json()
+                self.assertCountEqual(data["contexts"], ["乙县修复变压器", "甲县更换电缆"])
+                self.assertEqual([hit["content"] for hit in data["retrieval"]], data["contexts"])
+
     def test_empty_selected_provider_skips_all_model_calls_in_json_and_stream(self):
         for provider in ("openai", "bailian"):
             for route in ("/api/query", "/api/query/stream"):
@@ -99,7 +129,7 @@ class EmptyKnowledgeQueryTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(stages, ["preflight", "embedding", "retrieval", "rerank"])
                 embed.assert_awaited_once_with("问题", model_provider="bailian", embedding_config=ANY)
-                search.assert_called_once_with([0.1], model_provider="bailian", top_k=3, embedding_config=embed.await_args.kwargs["embedding_config"])
+                search.assert_called_once_with([0.1], model_provider="bailian", top_k=9, embedding_config=embed.await_args.kwargs["embedding_config"], with_context=True)
                 rerank.assert_awaited_once()
                 if route.endswith("/stream"):
                     stream.assert_awaited_once_with("问题", ["已入库内容"], model_provider="bailian", chat_model="selected-chat")

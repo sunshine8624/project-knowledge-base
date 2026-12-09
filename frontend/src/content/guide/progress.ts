@@ -27,9 +27,9 @@ export const projectMilestones: ProjectMilestone[] = [
   {
     id: 'P0', title: '文档 RAG 基线', subtitle: '从文档到流式回答', status: 'completed',
     outcome: '上传资料、建立向量索引、检索片段并生成回答，形成第一条可运行的全栈链路。',
-    frontend: '文档上传、列表、分块与向量详情、流式问答、模型配置。',
-    backend: 'FastAPI 接口、文件解析、Qdrant 文档 payload 与分块发布、Docker 部署配置。',
-    intelligence: 'Embedding、Qdrant 余弦检索、可选 LLM 重排与参考资料提示词。',
+    frontend: '文档上传、图片识别进度、PDF 原图与转录核对、分块与向量详情、流式问答、模型配置。',
+    backend: 'FastAPI 接口、PDF 文本与图片解析、页码来源、Qdrant 分块发布、文件清理与 Docker 部署配置。',
+    intelligence: 'PDF 自动 OCR 与图片理解、Embedding、Qdrant 余弦检索、可选 LLM 重排与参考资料提示词。',
     acceptance: ['可完成上传 → 文档详情 → 检索 → 流式回答的操作路径。', '保留当前长文分块、引用和重排降级等边界，进入 P1 修复。'],
     evidence: [{ label: '当前架构', href: '/guide/architecture' }, { label: '存储与发布', href: '/guide/storage' }, { label: '已有测试与运行方式', href: '/guide/operations' }],
     dependency: '当前代码基线；不代表后续企业化能力已完成。', chapter: '/guide/overview',

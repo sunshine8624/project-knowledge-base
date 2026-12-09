@@ -38,7 +38,7 @@ export function getAtlasAvailability(node: AtlasNode): AtlasAvailability {
 export const systemNodes: AtlasNode[] = [
   { id: 'react', name: 'React 工作台', graphLabel: 'React\n工作台', milestoneId: 'P0', summary: '使用者进入知识系统的界面。', responsibility: '负责文档上传、文档详情、模型选择、流式问答和项目文档入口。', boundary: '当前没有用户登录、多知识库管理或服务端会话列表。', link: '/guide/interface' },
   { id: 'api', name: 'FastAPI 服务', graphLabel: 'FastAPI\n服务', milestoneId: 'P0', summary: '连接页面操作、模型服务和数据库。', responsibility: '接收上传、文档查询、配置和问答请求，并组织现有处理链路。', boundary: '图中连线表示逻辑职责；模型与数据访问实际由后端服务编排。', link: '/guide/architecture' },
-  { id: 'parsing', name: '解析与分块', graphLabel: '解析与\n分块', milestoneId: 'P0', summary: '把原始文件转换为有序的可检索片段。', responsibility: '提取 PDF、DOCX、TXT、Markdown 文本，并按选择的策略清洗、切分。', boundary: '语义分块仅处理前 8000 字符；混合模式的二次裁剪和 OCR 尚待实现。', link: '/guide/ingestion' },
+  { id: 'parsing', name: '解析与分块', graphLabel: '解析与\n分块', milestoneId: 'P0', summary: '把原始文件转换为有序的可检索片段。', responsibility: '提取 PDF、DOCX、TXT、Markdown 文本，PDF 另自动识别截图与扫描页并按页保留来源。', boundary: 'PDF 已支持视觉转录并按页分批；其他格式语义分块仍有 8000 字符限制，DOCX 图片与混合裁剪待完善。', link: '/guide/ingestion' },
   { id: 'embedding', name: 'Embedding', graphLabel: 'Embedding\n向量化', milestoneId: 'P0', summary: '把文档片段和问题转换到对应向量空间。', responsibility: '调用服务商的向量模型，校验维度与批次结果，供向量入库和查询使用。', boundary: '向量模型与聊天模型职责不同；查询需使用与入库一致的向量空间。', link: '/guide/retrieval' },
   { id: 'qdrant', name: 'Qdrant', graphLabel: 'Qdrant\n语义索引', milestoneId: 'P0', summary: '持久保存文档、分块和语义向量。', responsibility: '先写分块再发布文档，按已发布文档过滤，使用 HNSW 和余弦相似度检索。', boundary: '数据库保存元数据和向量；原始文件与导出文件在文件存储中。', link: '/guide/storage' },
   { id: 'llm', name: 'LLM 生成与重排', graphLabel: 'LLM\n生成 / 重排', milestoneId: 'P0', summary: '根据参考资料组织答案，并按开关尝试重排。', responsibility: '接收当前问题与召回内容，输出回答；语义分块也会调用聊天模型。', boundary: '当前重排失败会保留原排序；提示词约束不保证答案一定正确。', link: '/guide/retrieval' },
@@ -95,7 +95,7 @@ export const knowledgeTree: AtlasNode = {
       leaf('rag-evidence', '可靠性与证据', '优先修复当前链路中的内容和状态问题。', '完成长文覆盖、失败清理、来源元数据与降级可见性。', '下一步建议优先级，不代表已经交付。', '/guide/roadmap#阶段一-可靠的-rag-基础', 'P1'),
       leaf('rag-lifecycle', '版本与任务生命周期', '让资料修订、删除和索引重建可追踪。', '建立知识库、DocumentVersion、IngestionJob 和索引发布机制。', '当前只有基础文档对象，没有版本工作流。', '/guide/knowledge-platform', 'P2'),
       leaf('rag-hybrid', '混合召回与评测', '结合术语精确匹配与语义相似表达。', '比较关键词、向量、RRF、精排和上下文预算的收益。', '同一数据集对照后再决定是否引入独立搜索服务。', '/guide/knowledge-platform#混合检索的目标链路', 'P3'),
-      leaf('rag-multimodal', 'OCR 与多模态解析', '研究扫描件、表格和图文的结构提取。', '用难样本文档核对解析质量、页码与下游召回。', '属于需求驱动的扩展，尚未实现。', '/guide/learning-atlas#推理文档解析与低代码对照'),
+      leaf('rag-multimodal', 'OCR 与多模态解析', 'PDF 已支持扫描件和图片表格识别，后续扩展更多格式与结构。', '用难样本文档核对解析质量、页码与下游召回。', 'PDF 已可用；DOCX 图片、精确版面坐标和图像向量仍待扩展。', '/guide/learning-atlas#推理文档解析与低代码对照'),
     ] },
     { id: 'structured-data', name: '元数据与智能问数', summary: '让数据查询具备业务语义与执行边界。', responsibility: '建立元数据、召回上下文、校验和结果交付。', boundary: '尚未实现 NL2SQL，先使用明确标注的教学数据。', link: '/guide/data-agent', children: [
       leaf('data-metadata', '表 · 字段 · 指标 · 取值', '建立可检索的业务口径与数据结构。', '同步 Schema、关系、指标定义与受控取值，为 SQL 生成提供依据。', '需要确认数据来源、刷新策略和访问范围。', '/guide/data-agent#四类知识分别回答什么', 'P5'),

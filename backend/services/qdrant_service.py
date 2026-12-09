@@ -80,6 +80,7 @@ def _ensure_collection(client: QdrantClient, name: str, dimension: int | None):
         client.create_payload_index(name, "doc_id", models.PayloadSchemaType.KEYWORD, wait=True)
         if dimension is None:
             client.create_payload_index(name, "model_provider", models.PayloadSchemaType.KEYWORD, wait=True)
+            client.create_payload_index(name, "filename", models.PayloadSchemaType.KEYWORD, wait=True)
 
 
 def initialize_database() -> QdrantClient:
@@ -176,7 +177,7 @@ def _validate_vector(vector: list[float], model_provider: str, embedding_config:
         raise ValueError("余弦检索需要有限且非零的向量")
 
 
-def insert_chunks(doc_id: str, chunks: list[str], vectors: list[list[float]], model_provider: str = "openai", *, document: DocumentInfo):
+def insert_chunks(doc_id: str, chunks: list[str], vectors: list[list[float]], model_provider: str = "openai", *, document: DocumentInfo, replaces: tuple[DocumentInfo, ...] = ()):
     """先批量写分块，全部完成后发布文档记录；失败尽力清理分块，不伪装成事务。"""
     if not chunks or len(chunks) != len(vectors):
         raise ValueError("分块与向量数量必须相同且不能为空")
@@ -206,11 +207,25 @@ def insert_chunks(doc_id: str, chunks: list[str], vectors: list[list[float]], mo
                 pass  # 即使清理失败，未发布的文档仍不参与检索。
             raise
         # 发布超时可能已成功：此时保留完整分块，避免删除已发布文档的向量。
-        client.upsert(document_collection(), points=[models.PointStruct(
+        # 同一次目录写入发布新版本并撤下旧版本；检索只读取 completed。
+        retired = [models.PointStruct(id=_point_id(old.doc_id), vector={}, payload={
+            **old.model_dump(), "status": "superseded",
+        }) for old in replaces if old.status == "completed"]
+        client.upsert(document_collection(), points=[*retired, models.PointStruct(
             id=_point_id(doc_id), vector={}, payload={
                 **document.model_dump(), "created_at": datetime.now(timezone.utc).isoformat(),
             },
         )], wait=True)
+
+
+def find_upload_versions(filename: str) -> list[DocumentInfo]:
+    with _connection() as client:
+        points = list(_scroll(client, document_collection(), scroll_filter=models.Filter(must=[
+            models.FieldCondition(key="filename", match=models.MatchValue(value=filename)),
+        ])))
+    points.sort(key=lambda point: (point.payload.get("created_at", ""), point.payload["doc_id"]), reverse=True)
+    return [DocumentInfo.model_validate(point.payload) for point in points
+            if point.payload.get("status") in ("completed", "superseded", "deleting") and _readable_document(point.payload)]
 
 
 def list_documents() -> list[DocumentInfo]:
@@ -255,7 +270,40 @@ def has_chunks(model_provider: str = "openai", *, embedding_config: EmbeddingCon
     return bool(points)
 
 
-def search_chunks(query_vector: list[float], model_provider: str = "openai", top_k: int = 5, *, embedding_config: EmbeddingConfig | None = None) -> list[dict]:
+def _join_passages(left: str, right: str) -> str:
+    # 滑动窗口按 token 切分，边界可能含不完整的 UTF-8 字符。
+    left, right = left.rstrip("\ufffd"), right.lstrip("\ufffd")
+    for size in range(min(len(left), len(right)), 3, -1):
+        if left.endswith(right[:size]):
+            return left + right[size:]
+    return "\n\n".join(part for part in (left, right) if part)
+
+
+def _context_windows(client, collection, points, limit: int) -> list[dict]:
+    # 只读取命中文档的前后块，旧索引已保存 doc_id / chunk_index，可直接定位。
+    neighbor_ids = {_point_id(point.payload["doc_id"], point.payload["chunk_index"] + offset) for point in points
+                    for offset in (-1, 1, 2) if point.payload["chunk_index"] + offset >= 0}
+    rows = client.retrieve(collection, list(neighbor_ids), with_payload=True, with_vectors=False) if neighbor_ids else []
+    neighbors = {(row.payload["doc_id"], row.payload["chunk_index"]): row.payload["content"] for row in rows}
+    hits = []
+    seen = set()
+    for point in points:
+        doc_id, index = point.payload["doc_id"], point.payload["chunk_index"]
+        # 限制邻文长度，避免个别超长分块挤占回答模型的上下文。
+        before = neighbors.get((doc_id, index - 1), "")[-450:]
+        after = neighbors.get((doc_id, index + 1), "")[:650]
+        if after and len(after) < 650:
+            after = _join_passages(after, neighbors.get((doc_id, index + 2), "")[:650])[:650]
+        content = _join_passages(_join_passages(before, point.payload["content"]), after)
+        if content not in seen:
+            hits.append({"doc_id": doc_id, "content": content, "score": point.score})
+            seen.add(content)
+        if len(hits) == limit:
+            break
+    return hits
+
+
+def search_chunks(query_vector: list[float], model_provider: str = "openai", top_k: int = 5, *, embedding_config: EmbeddingConfig | None = None, with_context: bool = False) -> list[dict]:
     settings = embedding_config or config.get_embedding_config(model_provider)
     _validate_vector(query_vector, model_provider, settings)
     if not 1 <= top_k <= 100:
@@ -264,11 +312,15 @@ def search_chunks(query_vector: list[float], model_provider: str = "openai", top
         visible = _visible_filter(client, model_provider, settings)
         if visible is None:
             return []
+        collection = _ensure_embedding_collection(client, settings)
+        raw_limit = top_k * 3 if with_context else top_k
         points = client.query_points(
-            collection_name=_ensure_embedding_collection(client, settings), query=query_vector, query_filter=visible,
-            search_params=models.SearchParams(hnsw_ef=max(config.HNSW_EF, top_k)),
-            limit=top_k, with_payload=True, with_vectors=False,
+            collection_name=collection, query=query_vector, query_filter=visible,
+            search_params=models.SearchParams(hnsw_ef=max(config.HNSW_EF, raw_limit)),
+            limit=raw_limit, with_payload=True, with_vectors=False,
         ).points
+        if with_context:
+            return _context_windows(client, collection, points, top_k)
     return [{"doc_id": point.payload["doc_id"], "content": point.payload["content"], "score": point.score} for point in points]
 
 

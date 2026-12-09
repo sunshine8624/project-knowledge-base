@@ -43,5 +43,10 @@ class DocumentInfo(BaseModel):
     embedding_model: Optional[str] = None
     embedding_dim: Optional[int] = None
     chunk_mode: str = "sliding"
+    chunk_chat_model: Optional[str] = None
     chunk_size: int = 500
     overlap: int = 100
+    extraction_version: Optional[str] = None
+    vision_model: Optional[str] = None
+    page_count: int = 0
+    visual_page_count: int = 0

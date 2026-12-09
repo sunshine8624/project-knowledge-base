@@ -118,7 +118,7 @@ class UploadProgressTests(unittest.TestCase):
             options["on_progress"](len(texts), len(texts))
             return [[0.1] * 1536 for _ in texts]
 
-        with tempfile.TemporaryDirectory() as directory, patch("config.UPLOAD_DIR", directory), \
+        with tempfile.TemporaryDirectory() as directory, patch("config.UPLOAD_DIR", directory), patch("api.document.find_upload_versions", return_value=[]), \
                 patch("api.document.validate_embedding_provider", new_callable=AsyncMock), \
                 patch("api.document.chunk_text", new=AsyncMock(return_value=["正文一", "正文二"])), \
                 patch("api.document.generate_embeddings", side_effect=embed), \
@@ -129,6 +129,8 @@ class UploadProgressTests(unittest.TestCase):
             worker.start()
             try:
                 self.assertTrue(reached.wait(2))
+                duplicate = client.post("/api/document/upload", files={"file": ("novel.txt", b"book content")})
+                self.assertEqual(duplicate.status_code, 409)
                 progress = client.get(f"/api/document/upload-progress/{upload_id}")
                 self.assertEqual(progress.status_code, 200)
                 self.assertEqual(progress.json()["stage"], "embedding")
@@ -144,7 +146,7 @@ class UploadProgressTests(unittest.TestCase):
     def test_failed_preflight_is_reported_without_progress_reaching_completion(self):
         upload_id = str(uuid4())
         from fastapi import HTTPException
-        with tempfile.TemporaryDirectory() as directory, patch("config.UPLOAD_DIR", directory), \
+        with tempfile.TemporaryDirectory() as directory, patch("config.UPLOAD_DIR", directory), patch("api.document.find_upload_versions", return_value=[]), \
                 patch("api.document.validate_embedding_provider", new=AsyncMock(side_effect=HTTPException(502, "接口不可用"))):
             client = TestClient(app)
             response = client.post("/api/document/upload", files={"file": ("novel.txt", b"book content")}, data={"upload_id": upload_id})

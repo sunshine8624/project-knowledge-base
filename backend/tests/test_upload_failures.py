@@ -27,7 +27,7 @@ class UploadFailureTests(unittest.TestCase):
             return httpx.Response(404, json={"error": {"code": "model_not_found", "message": 'Model "text-embedding-3-small" is not available for this group'}})
 
         with tempfile.TemporaryDirectory() as directory, \
-                patch("config.UPLOAD_DIR", directory), \
+                patch("config.UPLOAD_DIR", directory), patch("api.document.find_upload_versions", return_value=[]), \
                 patch("config.OPENAI_API_KEY", "dummy-test-key"), \
                 patch("config.OPENAI_BASE_URL", "https://models.example/v1"), \
                 patch("services.embedding_service._make_http_client", side_effect=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler))), \
@@ -43,7 +43,7 @@ class UploadFailureTests(unittest.TestCase):
     def test_chat_timeout_reports_stage_and_gateway_timeout(self):
         timeout = APITimeoutError(request=httpx.Request("POST", "https://models.example/v1/chat/completions"))
         with tempfile.TemporaryDirectory() as directory, \
-                patch("config.UPLOAD_DIR", directory), \
+                patch("config.UPLOAD_DIR", directory), patch("api.document.find_upload_versions", return_value=[]), \
                 patch("api.document.validate_embedding_provider", new_callable=AsyncMock), \
                 patch("api.document.chunk_text", new=AsyncMock(side_effect=timeout)):
             response = TestClient(app).post("/api/document/upload", files={"file": ("novel.txt", b"book content", "text/plain")}, data={"chunk_mode": "semantic"})

@@ -9,15 +9,15 @@
 flowchart TB
   U["浏览器<br/>React + TypeScript + Vite"]
   API["FastAPI<br/>文档 · 查询 · 设置"]
-  DOC["文档处理服务<br/>解析 → 清洗 → 分块"]
+  DOC["文档处理服务<br/>解析 → PDF 图片理解 → 分块"]
   RAG["问答流程<br/>检索 → 重排 → 回答"]
-  MODEL["外部模型接口<br/>Embedding + Chat"]
+  MODEL["外部模型接口<br/>Embedding + Chat + Vision"]
   DB[("Qdrant<br/>文档元数据 · 分块 · 向量")]
-  FILE["持久化文件卷<br/>原始文档 · 分块导出 · 配置"]
+  FILE["持久化文件卷<br/>原始文档 · 页面预览 · 分块导出 · 配置"]
   U <-->|"HTTP / SSE"| API
   API --> DOC
   API --> RAG
-  DOC <-->|"生成向量 / 语义分块"| MODEL
+  DOC <-->|"生成向量 / 语义分块 / 图片识别"| MODEL
   RAG <-->|"问题向量 / 重排 / 生成"| MODEL
   DOC -->|"分块写入与文档发布"| DB
   RAG -->|"余弦检索"| DB
@@ -49,9 +49,11 @@ flowchart TB
 | --- | --- | --- |
 | 页面与状态 | `frontend/src/pages/`、`store/appStore.ts` | 上传、列表、聊天、设置和浏览器会话记录 |
 | HTTP 接口 | `backend/api/document.py`、`query.py`、`settings.py` | 参数校验、调用服务、返回 JSON / SSE |
-| 文档处理 | `extract_service.py`、`clean_service.py`、`chunk_service.py` | 解析、清洗、按策略分块 |
+| 文档处理 | `extract_service.py`、`pdf_vision_service.py`、`clean_service.py`、`chunk_service.py` | 解析、PDF 视觉转录、按页保留来源、按策略分块 |
 | 模型调用 | `embedding_service.py`、`llm_service.py` | 向量化、聊天、重排与超时控制 |
 | 数据访问 | `qdrant_service.py` | 客户端管理、集合初始化、文档发布与向量查询 |
+
+PDF 图片理解发生在入库阶段：原生正文和视觉转录一起生成文本向量。查询阶段沿用现有文本检索流程，支持聊天的回答模型即可消费这些片段。视觉配置独立于聊天模型，但共用默认服务的 Key 和地址；原图预览用于人工核对，当前问答不会重新发送原图。
 
 ## 为什么选择 Qdrant
 

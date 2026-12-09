@@ -18,8 +18,8 @@ export interface CapabilityGroup { title: string; subtitle: string; items: Proje
 // These are capability groups, not task counts or a percentage of completion.
 export const currentCapabilityGroups: CapabilityGroup[] = [
   { title: '知识入库', subtitle: '从原始资料到知识片段', items: [
-    { id: 'import', title: '多格式文档导入', object: 'document', tags: ['PDF / Word', 'TXT / Markdown', '文本清洗'], description: '把日常资料带进知识库，统一为后续可处理的文本。', features: ['支持 PDF、DOCX、TXT、Markdown 四种文件格式', '文件类型校验、原始文件保存与文档 ID', '按文件格式提取文本并清理空白', '上传时配置分块参数，模型使用 API 默认服务'], boundary: '扫描 PDF 目前不包含 OCR，需先确认文件能够提取文字。', chapter: '/guide/ingestion', action: { label: '导入文档', href: '/' } },
-    { id: 'chunk', title: '解析与智能分块', object: 'chunks', tags: ['Token 窗口', '重叠上下文', 'LLM 语义分块'], description: '把长文本切成可检索片段，兼顾片段粒度与相邻内容的衔接。', features: ['按 token 计数的滑动窗口分块', '窗口大小与 overlap 参数配置', '基于聊天模型的语义分块', '分块内容预览与导出'], boundary: '语义模式目前有 8000 字符截断；混合模式的二次裁剪尚待补齐。', chapter: '/guide/ingestion' },
+    { id: 'import', title: '多格式文档导入', object: 'document', tags: ['PDF / Word', 'TXT / Markdown', '文本清洗'], description: '把日常资料带进知识库，统一为后续可处理的文本。', features: ['支持 PDF、DOCX、TXT、Markdown 四种文件格式', '文件类型校验、原始文件保存与文档 ID', 'PDF 自动识别图片文字与图意，按页保留来源', '上传时配置分块参数，模型使用 API 默认服务'], boundary: 'PDF 自动识别截图、扫描页和图片表格，需要支持图片输入的视觉模型；DOCX 内嵌图片暂不支持。', chapter: '/guide/ingestion', action: { label: '导入文档', href: '/' } },
+    { id: 'chunk', title: '解析与智能分块', object: 'chunks', tags: ['Token 窗口', '重叠上下文', 'LLM 语义分块'], description: '把长文本切成可检索片段，兼顾片段粒度与相邻内容的衔接。', features: ['按 token 计数的滑动窗口分块', '窗口大小与 overlap 参数配置', '基于聊天模型的语义分块', '分块内容预览与导出'], boundary: 'PDF 已按页和长页分批；其他格式语义模式仍有 8000 字符限制，混合模式二次裁剪待补齐。', chapter: '/guide/ingestion' },
   ] },
   { title: '检索与回答', subtitle: '让问题连接到参考资料', items: [
     { id: 'index', title: '向量化与语义索引', object: 'database', tags: ['Embedding', 'Qdrant / HNSW', '1536 / 1024 维'], description: '为片段建立语义坐标，持久保存文档信息与向量数据。', features: ['OpenAI 1536 维与百炼 1024 维向量空间', '向量接口预检、批量向量化与维度校验', 'Qdrant 文档目录、分块 payload 与 HNSW 索引', '先写分块再发布文档，按已发布文档过滤召回'], boundary: '问题与文档必须在同一向量空间；不同服务商的集合分别检索。', chapter: '/guide/storage' },
@@ -47,7 +47,7 @@ export const plannedCapabilityGroups: CapabilityGroup[] = [
     { id: 'data', title: '元数据知识库与智能问数', object: 'search', tags: ['Schema / 指标', 'NL2SQL', '表格与图表'], description: '让自然语言连接业务口径和数据结构，交付可核对的数据结果。', features: ['表、字段、指标、关系与取值元数据', '多路召回、口径精筛与上下文合并', 'SQL 生成、只读校验与有限修正', 'SQL 预览、结果表格和数据图表'], boundary: '尚未执行业务问数；先用教学数据验证权限、口径与查询正确性。', chapter: '/guide/data-agent', milestone: 'P5' },
   ] },
   { title: '长期 AI 拓展', subtitle: '扩展资料、研究与模型能力', items: [
-    { id: 'multimodal', title: 'OCR 与多模态知识', object: 'document', tags: ['扫描件 OCR', '图文 / 表格', '结构化解析'], description: '让扫描文档和复杂图文也能保留可检索的结构与来源。', features: ['扫描 PDF 的文字识别', '图文、表格与版面结构提取', '页码和位置元数据保留', '难样本解析与下游检索质量核对'], boundary: '当前只解析可提取文字的文档，多模态能力尚未实现。', chapter: '/guide/learning-atlas' },
+    { id: 'multimodal', title: '多模态知识深化', object: 'document', tags: ['扫描件 OCR', '图文 / 表格', '结构化解析'], description: '让扫描文档和复杂图文也能保留可检索的结构与来源。', features: ['扫描 PDF 的文字识别', '图文、表格与版面结构提取', '页码和位置元数据保留', '难样本解析与下游检索质量核对'], boundary: 'PDF 已支持自动图片理解与页码；此处规划 DOCX 图片、精确版面坐标、图像向量及难样本质量评测。', chapter: '/guide/learning-atlas' },
     { id: 'research', title: '深度研搜与多智能体', object: 'answer', tags: ['主子任务', '证据与冲突', '报告交付'], description: '围绕研究目标组织多来源证据，完成可回溯的报告与文件交付。', features: ['研究规划、专家分派与上下文隔离', '网络、内部知识与只读数据取证', '证据合并、来源记录和冲突核对', '任务预算、取消、实时事件与报告产物'], boundary: '属于长期扩展，应先验收独立子能力，再组合研究流程。', chapter: '/guide/deep-research' },
     { id: 'tuning', title: '模型调试、微调与推理', object: 'agent', tags: ['SFT / LoRA', '独立评估', '本地推理'], description: '围绕固定任务建立基线，比较训练、导出和独立推理后的实际效果。', features: ['Prompt 基线、数据清洗与训练测试划分', 'SFT、LoRA / QLoRA 与资源约束实验', '基座、Adapter 与导出后效果对比', 'vLLM、Ollama、Xinference 推理与接口验证'], boundary: '当前没有训练产物；模型切换与接口接入不代表完成微调。', chapter: '/guide/model-tuning' },
   ] },

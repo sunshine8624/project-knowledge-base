@@ -23,6 +23,10 @@ export interface DocumentInfo {
   chunk_mode: string
   chunk_size: number
   overlap: number
+  extraction_version?: string | null
+  vision_model?: string | null
+  page_count?: number
+  visual_page_count?: number
 }
 
 export interface RetrievalHit {
@@ -41,7 +45,7 @@ export interface QueryResponse {
 }
 
 export interface UploadProcessingProgress {
-  stage: 'extracting' | 'validating' | 'chunking' | 'embedding' | 'storing' | 'exporting' | 'completed' | 'error'
+  stage: 'extracting' | 'validating' | 'vision' | 'chunking' | 'embedding' | 'storing' | 'exporting' | 'completed' | 'error'
   completed: number
   total: number
   doc_id?: string
@@ -119,6 +123,11 @@ export interface ChunkResults {
   }
   total_chunks: number
   chunks: ChunkDetail[]
+  extraction?: {
+    version: string
+    vision_model: string
+    pages: { page: number; text: string; visual_description: string; image_url: string | null }[]
+  } | null
 }
 
 export async function getChunkResults(docId: string): Promise<ChunkResults> {
@@ -149,11 +158,13 @@ export interface AppSettings {
   openai_api_key: string
   openai_base_url: string
   openai_chat_model: string
+  openai_vision_model: string
   openai_embedding_model: string
   openai_embedding_dimension: number
   bailian_api_key: string
   bailian_base_url: string
   bailian_chat_model: string
+  bailian_vision_model: string
   bailian_embedding_model: string
   bailian_embedding_dimension: number
 }
@@ -232,75 +243,100 @@ export async function queryKnowledgeStream(
   callbacks: StreamCallbacks,
   signal?: AbortSignal
 ) {
+  if (signal?.aborted) return
+
+  const controller = new AbortController()
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+  let rejectInterrupted: (error: Error) => void = () => {}
+  const interrupted = new Promise<never>((_, reject) => { rejectInterrupted = reject })
+  const interrupt = (error: Error) => {
+    rejectInterrupted(error)
+    controller.abort()
+  }
+  const onAbort = () => interrupt(new DOMException('回答已停止', 'AbortError'))
+  const resetIdleTimeout = () => {
+    clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => interrupt(new Error('回答连接超时：连续 45 秒未收到响应，请重新提问。')), 45_000)
+  }
+  // 独立于 fetch 的中止结果，连接或 reader 卡住时也能退出并恢复发送按钮。
+  const totalTimer = setTimeout(() => interrupt(new Error('本次问答已超过 120 秒，请重新提问，或关闭重排后重试。')), 120_000)
+  signal?.addEventListener('abort', onAbort, { once: true })
+  resetIdleTimeout()
+
   try {
-    const res = await fetch('/api/query/stream', {
+    const res = await Promise.race([fetch('/api/query/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, ...options }),
-      signal,
-    })
+      signal: controller.signal,
+    }), interrupted])
 
     if (!res.ok) {
-      const data = await res.json().catch(() => null)
+      const data = await Promise.race([res.json().catch(() => null), interrupted])
       throw new Error(typeof data?.detail === 'string' ? data.detail : `HTTP ${res.status}: ${res.statusText}`)
     }
+    if (!res.body) throw new Error('回答接口没有返回响应内容，请重新提问。')
 
-    const reader = res.body!.getReader()
+    reader = res.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
     let currentEvent = ''
+    let eventData: string[] = []
 
+    const dispatchEvent = () => {
+      const event = currentEvent
+      const payload = eventData.join('\n')
+      currentEvent = ''
+      eventData = []
+      if (event === 'done') {
+        callbacks.onDone()
+        return true
+      }
+      if (!payload || !['metadata', 'delta', 'error'].includes(event)) return false
+      const data = JSON.parse(payload)
+      if (event === 'metadata') callbacks.onMetadata(data)
+      else if (event === 'delta') callbacks.onDelta(data.content)
+      else throw new Error(data.detail || '模型接口请求失败')
+      return false
+    }
+    const consumeLine = (rawLine: string) => {
+      const line = rawLine.replace(/\r$/, '')
+      if (!line) return dispatchEvent()
+      if (line.startsWith('event:')) currentEvent = line.slice(6).trim()
+      else if (line.startsWith('data:')) eventData.push(line.slice(5).replace(/^ /, ''))
+      return false
+    }
+
+    resetIdleTimeout()
     while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
-        if (line.startsWith('event: ')) {
-          currentEvent = line.slice(7)
-        } else if (line.startsWith('data: ')) {
-          const data = JSON.parse(line.slice(6))
-          if (currentEvent === 'metadata') {
-            callbacks.onMetadata(data)
-          } else if (currentEvent === 'delta') {
-            callbacks.onDelta(data.content)
-          } else if (currentEvent === 'done') {
-            callbacks.onDone()
-            return
-          } else if (currentEvent === 'error') {
-            throw new Error(data.detail || '模型接口请求失败')
-          }
-          currentEvent = ''
-        }
+      const { done, value } = await Promise.race([reader.read(), interrupted])
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+      if (value?.length) resetIdleTimeout()
+      let newline: number
+      while ((newline = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, newline)
+        buffer = buffer.slice(newline + 1)
+        if (consumeLine(line)) return
+      }
+      if (done) {
+        if (buffer && consumeLine(buffer)) return
+        if (dispatchEvent()) return
+        throw new Error('回答连接提前结束，请重新提问。')
       }
     }
-
-    if (buffer.trim()) {
-      const lines = buffer.split('\n')
-      for (const line of lines) {
-        if (line.startsWith('event: ')) {
-          currentEvent = line.slice(7)
-        } else if (line.startsWith('data: ')) {
-          const data = JSON.parse(line.slice(6))
-          if (currentEvent === 'done') {
-            callbacks.onDone()
-            return
-          } else if (currentEvent === 'error') {
-            throw new Error(data.detail || '模型接口请求失败')
-          } else if (currentEvent === 'delta') {
-            callbacks.onDelta(data.content)
-          }
-          currentEvent = ''
-        }
-      }
-    }
-    throw new Error('回答连接提前结束，请重试')
   } catch (err) {
-    if ((err as Error).name !== 'AbortError') {
+    if (!signal?.aborted && (err as Error).name !== 'AbortError') {
       callbacks.onError(err as Error)
     }
+  } finally {
+    clearTimeout(idleTimer)
+    clearTimeout(totalTimer)
+    signal?.removeEventListener('abort', onAbort)
+    if (reader) {
+      void reader.cancel().catch(() => {})
+      reader.releaseLock()
+    }
+    controller.abort()
   }
 }

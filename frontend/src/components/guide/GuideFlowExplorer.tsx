@@ -10,9 +10,9 @@ const flows: { id: string; label: string; status: string; route: string; steps: 
   {
     id: 'ingestion', label: '文档入库', status: '当前实现', route: '/guide/ingestion', steps: [
       { title: '上传文档', subtitle: 'PDF / DOCX / TXT / MD', detail: '接收文件与分块配置，校验文件类型、窗口大小和重叠参数，为这份文档创建唯一 ID，并保存原始文件。', input: '文件 + 分块参数 + 服务商', output: '文档 ID 与原始文件' },
-      { title: '解析与清洗', subtitle: '让不同文件变成纯文本', detail: '按文件格式提取文本，清理多余空白和噪音。当前 PDF 解析不包含 OCR，扫描件需要先确认能否提取文字。', input: '原始文档', output: '清洗后的文本' },
+      { title: '解析与清洗', subtitle: '让不同文件变成纯文本', detail: '按文件格式提取文本；PDF 自动识别截图、扫描页与图片表格，视觉结果按页合并正文并参与检索，无需手动描述。', input: '原始文档', output: '清洗后的文本' },
       { title: '向量接口预检', subtitle: '先检查权限与维度', detail: '用短文本调用 Embedding，确认接口可用且返回正确维度，避免完成耗时语义分析后才发现无法入库。', input: '服务商配置 + 短测试文本', output: '接口可用与维度校验' },
-      { title: '文本分块', subtitle: '滑动窗口 / 语义策略', detail: '把文本组织成可检索片段。滑动窗口使用 token 计数和 overlap；语义模式目前有 8000 字符截断限制，混合模式仍待补齐。', input: '文本 + 分块策略', output: '有序文本片段' },
+      { title: '文本分块', subtitle: '滑动窗口 / 语义策略', detail: '把文本组织成可检索片段。滑动窗口使用 token 计数和 overlap；PDF 按页及长页分批处理；其他格式的语义模式仍有 8000 字符限制，混合模式仍待补齐。', input: '文本 + 分块策略', output: '有序文本片段' },
       { title: '生成 Embedding', subtitle: 'OpenAI 每批 32 个 · 百炼最多 10 个', detail: '将分块批量转换为向量，并检查接口结果数量与顺序。文档和问题需要使用同一向量空间才能正确比较。', input: '文本片段列表', output: '1536 / 1024 维向量' },
       { title: '写入并发布', subtitle: 'Qdrant', detail: '先分批写入 Qdrant 分块，完成后发布文档记录。写入失败时尽力清理，未发布分块不会被召回；导出文件独立生成。', input: '文档信息 + 片段 + 向量', output: '可查询的文档与向量索引' },
     ],
@@ -24,7 +24,7 @@ const flows: { id: string; label: string; status: string; route: string; steps: 
       { title: '语义检索', subtitle: 'HNSW · Cosine · Top K', detail: '在 Qdrant 对应集合中检索已发布文档的分块，直接返回余弦相似度。没有结果时直接提示先上传文档。', input: '查询向量 + Top K', output: '候选片段与相似度' },
       { title: '可选重排', subtitle: '用聊天模型再评一次分', detail: '开启后尝试按问题相关性给候选片段评分。当前重排失败会保留原有顺序继续生成，降级状态尚未显式展示。', input: '问题 + 候选片段', output: '排序后的片段' },
       { title: '构建上下文', subtitle: '参考资料 + 用户问题', detail: '把召回内容拼入提示词，并要求模型依据参考资料回答；这一步尚未实现独立的上下文 token 预算。', input: '候选片段 + 问题', output: '生成提示词' },
-      { title: '流式回答', subtitle: 'metadata → delta → done', detail: '先返回检索详情，再逐段发送回答文本。界面可查看召回片段、相似度和提示词，但尚无精确页码引用。', input: '生成提示词', output: '回答 + 检索详情' },
+      { title: '流式回答', subtitle: 'metadata → delta → done', detail: '先返回检索详情，再逐段发送回答文本。界面可查看召回片段、相似度和提示词，新 PDF 片段带文件名与页码；答案中的精确点击引用待实现。', input: '生成提示词', output: '回答 + 检索详情' },
     ],
   },
   {

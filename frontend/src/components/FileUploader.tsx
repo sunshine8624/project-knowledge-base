@@ -9,8 +9,9 @@ type UploadResult = { type: 'success' | 'error'; message: string; chunkCount?: n
 
 const processingStages = [
   { id: 'extracting', label: '解析文档' }, { id: 'validating', label: '检查接口' },
+  { id: 'vision', label: '识别图片' },
   { id: 'chunking', label: '文本分块' }, { id: 'embedding', label: '生成向量' },
-  { id: 'storing', label: '写入知识库' }, { id: 'exporting', label: '保存结果' },
+  { id: 'exporting', label: '保存结果' }, { id: 'storing', label: '写入知识库' },
 ]
 
 export default function FileUploader({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
@@ -30,7 +31,8 @@ export default function FileUploader({ onBusyChange }: { onBusyChange?: (busy: b
   const stageIndex = processing?.stage === 'completed' ? processingStages.length : processingStages.findIndex(stage => stage.id === processing?.stage)
   const stageLabel = processing?.stage === 'completed' ? '导入完成' : processing?.stage === 'error' ? '处理失败' : processingStages[stageIndex]?.label
   const embeddingProgress = processing?.stage === 'embedding' && processing.total > 0 ? Math.round(processing.completed / processing.total * 100) : undefined
-  const barProgress = !transfer.complete ? progress : embeddingProgress
+  const visionProgress = processing?.stage === 'vision' && processing.total > 0 ? Math.round(processing.completed / processing.total * 100) : undefined
+  const barProgress = !transfer.complete ? progress : embeddingProgress ?? visionProgress
 
   useEffect(() => {
     mountedRef.current = true
@@ -78,7 +80,7 @@ export default function FileUploader({ onBusyChange }: { onBusyChange?: (busy: b
       if (data.error) {
         setResult({ type: 'error', message: `处理失败：${data.error}` })
       } else {
-        setResult({ type: 'success', message: '文档已成功加入知识库', filename: file.name, chunkCount: data.chunk_count })
+        setResult({ type: 'success', message: data.action === 'reused' ? '文档与处理配置均未变化，已复用现有索引' : data.action === 'replaced' ? '已替换知识库中的同名文档' : '文档已成功加入知识库', filename: file.name, chunkCount: data.chunk_count })
         setFile(null)
         if (inputRef.current) inputRef.current.value = ''
       }
@@ -102,13 +104,13 @@ export default function FileUploader({ onBusyChange }: { onBusyChange?: (busy: b
       <span className="upload-format-list"><span>PDF</span><span>DOCX</span><span>TXT</span><span>MARKDOWN</span></span>
     </button>
     {file && <div className="upload-selected-file"><span className="upload-selected-icon"><DocumentTextIcon /></span><div><strong>{file.name}</strong><span>{file.size < 1024 * 1024 ? `${(file.size / 1024).toFixed(1)} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`} · {uploading ? '正在处理' : '准备导入'}</span></div><button type="button" disabled={uploading} onClick={() => { selectFile(null); if (inputRef.current) inputRef.current.value = '' }} aria-label="移除选中的文件"><XMarkIcon /></button></div>}
-    <div className="upload-action-row"><p>{uploading ? '正在上传、解析并建立索引，请保持页面打开。' : !parametersValid ? '请先修正分块长度和重叠长度。' : '一次导入一份文档，处理完成后即可提问。'}</p><button type="button" className="workspace-primary-button" disabled={!file || uploading || !parametersValid} onClick={handleUpload}>{uploading ? <><span className="workspace-spinner" />正在处理…</> : <>开始导入 <ArrowRightIcon /></>}</button></div>
+    <div className="upload-action-row"><p>{uploading ? '正在上传、解析并建立索引，请保持页面打开。' : !parametersValid ? '请先修正分块长度和重叠长度。' : '同名文档会在导入成功后替换旧版；文件和配置都没变时直接复用。'}</p><button type="button" className="workspace-primary-button" disabled={!file || uploading || !parametersValid} onClick={handleUpload}>{uploading ? <><span className="workspace-spinner" />正在处理…</> : <>开始导入 <ArrowRightIcon /></>}</button></div>
     {uploading && <div className={`upload-transfer-state ${transfer.complete ? 'is-awaiting' : ''}`}>
       <div className="upload-transfer-heading">{transfer.complete ? <CheckCircleIcon /> : <CloudArrowUpIcon />}<strong role="status">{transfer.complete ? stageLabel || '文件已发送，等待处理' : '正在传输文件'}</strong><span><ClockIcon />{elapsed} 秒</span></div>
       <div className={`upload-transfer-track ${barProgress === undefined ? 'is-indeterminate' : ''}`} role="progressbar" aria-label={transfer.complete ? embeddingProgress !== undefined ? '向量化进度' : `${stageLabel || '后端处理'}，完成比例未知` : '文件传输进度'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={barProgress}>{barProgress !== undefined ? <i style={{ width: `${barProgress}%` }} /> : <i />}</div>
-      <div className="upload-transfer-caption"><span>{transfer.complete ? processing?.stage === 'embedding' ? `已生成 ${processing.completed.toLocaleString()} / ${processing.total.toLocaleString()} 个片段的向量` : processing?.total ? `共 ${processing.total.toLocaleString()} 个知识片段 · ${stageLabel || '正在处理'}` : '正在解析文档并确认分块数量。' : transfer.total ? `${(transfer.loaded / 1024).toFixed(1)} / ${(transfer.total / 1024).toFixed(1)} KB` : '正在发送文档，请稍候。'}</span>{barProgress !== undefined && <strong>{barProgress}%</strong>}</div>
+      <div className="upload-transfer-caption"><span>{transfer.complete ? processing?.stage === 'vision' ? `已识别 ${processing.completed.toLocaleString()} / ${processing.total.toLocaleString()} 个含图页面 · 自动提取图片文字与含义` : processing?.stage === 'embedding' ? `已生成 ${processing.completed.toLocaleString()} / ${processing.total.toLocaleString()} 个片段的向量` : processing?.total ? `共 ${processing.total.toLocaleString()} 个知识片段 · ${stageLabel || '正在处理'}` : '正在解析文档并确认分块数量。' : transfer.total ? `${(transfer.loaded / 1024).toFixed(1)} / ${(transfer.total / 1024).toFixed(1)} KB` : '正在发送文档，请稍候。'}</span>{barProgress !== undefined && <strong>{barProgress}%</strong>}</div>
       {transfer.complete && <ol className="upload-processing-stages" aria-label="文档处理阶段">{processingStages.map((stage, index) => <li key={stage.id} className={index < stageIndex ? 'is-complete' : index === stageIndex ? 'is-current' : ''} aria-current={index === stageIndex ? 'step' : undefined}>{index < stageIndex ? <CheckCircleIcon /> : <span>{index + 1}</span>}{stage.label}</li>)}</ol>}
     </div>}
-    {result && <div className={`upload-result is-${result.type}`} role={result.type === 'error' ? 'alert' : 'status'}>{result.type === 'success' ? <CheckCircleIcon /> : <ExclamationCircleIcon />}<div><strong>{result.message}</strong>{result.type === 'success' ? <><p>{result.filename} · 已生成 {result.chunkCount} 个知识片段</p><div className="upload-result-links"><Link to="/documents">查看文档 <ArrowRightIcon /></Link><Link to="/chat">开始提问 <ArrowRightIcon /></Link></div></> : file && <div className="upload-result-links"><button type="button" onClick={handleUpload} disabled={!parametersValid}><ArrowPathIcon />重试导入</button><Link to="/settings">检查模型配置 <ArrowRightIcon /></Link></div>}</div></div>}
+    {result && <div className={`upload-result is-${result.type}`} role={result.type === 'error' ? 'alert' : 'status'}>{result.type === 'success' ? <CheckCircleIcon /> : <ExclamationCircleIcon />}<div><strong>{result.message}</strong>{result.type === 'success' ? <><p>{result.filename} · 共 {result.chunkCount} 个知识片段</p><div className="upload-result-links"><Link to="/documents">查看文档 <ArrowRightIcon /></Link><Link to="/chat">开始提问 <ArrowRightIcon /></Link></div></> : file && <div className="upload-result-links"><button type="button" onClick={handleUpload} disabled={!parametersValid}><ArrowPathIcon />重试导入</button><Link to="/settings">检查模型配置 <ArrowRightIcon /></Link></div>}</div></div>}
   </div>
 }

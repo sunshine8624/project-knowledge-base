@@ -107,6 +107,17 @@ class StoreTests:
         self.assertFalse(store.has_chunks("openai"))
         self.assertEqual(store.search_chunks(self.vector()), [])
 
+    def test_context_crosses_chunk_boundary_and_duplicate_uploads_share_one_slot(self):
+        chunks = ["某城停电，经过排查，线路绝缘破损。", "线路绝缘破损。工作人员更换了电缆。"]
+        for _ in range(2):
+            doc = self.document()
+            store.insert_chunks(doc.doc_id, chunks, [self.vector(), self.vector(coordinate=1)], document=doc)
+        unrelated = self.document(count=1)
+        store.insert_chunks(unrelated.doc_id, ["另一城市正在检修。"], [self.vector(coordinate=2)], document=unrelated)
+        hits = store.search_chunks(self.vector(), top_k=2, with_context=True)
+        self.assertEqual([hit["content"] for hit in hits], ["某城停电，经过排查，线路绝缘破损。工作人员更换了电缆。", "另一城市正在检修。"])
+        self.assertAlmostEqual(hits[0]["score"], 1.0)
+
     def test_same_dimension_models_are_isolated_and_old_documents_remain_accessible(self):
         for provider in ("openai", "bailian"):
             with self.subTest(provider=provider):
@@ -287,6 +298,51 @@ class StoreTests:
                 self.assertEqual(client.get(f"/api/document/{doc_id}/vectors").status_code, 404)
                 self.assertFalse((Path(directory) / f"{doc_id}.txt").exists())
                 self.assertFalse((Path(directory) / f"{doc_id}.json").exists())
+
+    def test_same_filename_reuses_legacy_index_and_replaces_only_after_success(self):
+        from fastapi import HTTPException
+
+        embed = AsyncMock(return_value=[self.vector()])
+        with tempfile.TemporaryDirectory() as directory, patch("config.UPLOAD_DIR", directory), \
+                patch("api.document.CHUNK_RESULTS_DIR", directory), patch("api.document.validate_embedding_provider", new=AsyncMock()), \
+                patch("api.document.generate_embeddings", new=embed), TestClient(app) as client:
+            def upload(content, name="笔记.txt", **settings):
+                return client.post("/api/document/upload", files={"file": (name, content.encode())}, data=settings)
+
+            other = upload("相同正文", name="另存.txt").json()["doc_id"]
+            # 模拟旧系统留下的两份同名资料；最新一份已有原件和导出，可直接复用。
+            legacy = self.document(count=1).model_copy(update={"filename": "笔记.txt"})
+            store.insert_chunks(legacy.doc_id, ["相同正文"], [self.vector()], document=legacy)
+            latest = self.document(count=1).model_copy(update={"filename": "笔记.txt"})
+            store.insert_chunks(latest.doc_id, ["相同正文"], [self.vector()], document=latest)
+            for doc in (legacy, latest):
+                for suffix in ("txt", "json", "md"):
+                    (Path(directory) / f"{doc.doc_id}.{suffix}").write_text("相同正文", encoding="utf-8")
+            with patch("api.document.validate_embedding_provider", new=AsyncMock(side_effect=AssertionError("unexpected model call"))):
+                same = upload("相同正文").json()
+            self.assertEqual((same["action"], same["doc_id"]), ("reused", latest.doc_id))
+            self.assertFalse(store.get_doc_chunks(legacy.doc_id))
+            self.assertFalse(list(Path(directory).glob(f"{legacy.doc_id}.*")))
+
+            embed.side_effect = HTTPException(502, "接口不可用")
+            self.assertEqual(upload("修订正文").status_code, 502)
+            self.assertEqual({doc.doc_id for doc in store.list_documents()}, {other, latest.doc_id})
+            embed.side_effect = None
+            with patch("api.document._save_chunk_results", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    upload("修订正文")
+            self.assertIsNotNone(store.get_document(latest.doc_id))
+
+            revised = upload("修订正文").json()
+            self.assertEqual(revised["action"], "replaced")
+            self.assertFalse(store.get_doc_chunks(latest.doc_id))
+            self.assertFalse(list(Path(directory).glob(f"{latest.doc_id}.*")))
+            self.assertEqual({hit["content"] for hit in store.search_chunks(self.vector())}, {"相同正文", "修订正文"})
+            reconfigured = upload("修订正文", chunk_size="400").json()
+            self.assertEqual(reconfigured["action"], "replaced")
+            self.assertEqual({doc.doc_id for doc in store.list_documents()}, {other, reconfigured["doc_id"]})
+            self.assertEqual(store.get_document(reconfigured["doc_id"]).chunk_size, 400)
+            self.assertFalse(store.get_doc_chunks(revised["doc_id"]))
 
 
 class QdrantLocalTests(StoreTests, unittest.TestCase):

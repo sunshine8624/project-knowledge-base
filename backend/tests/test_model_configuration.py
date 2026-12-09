@@ -20,14 +20,17 @@ class ModelConfigurationTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self._patch("config.SETTINGS_FILE", str(Path(self.directory.name) / "config" / "settings.json"))
         self._patch("config.UPLOAD_DIR", self.directory.name)
+        self._patch("api.document.find_upload_versions", return_value=[])
         for key, value in {
             "MODEL_PROVIDER": "openai",
             "OPENAI_API_KEY": "test-key-original-123456",
             "OPENAI_BASE_URL": "https://models.example/v1",
             "OPENAI_CHAT_MODEL": "default-chat",
+            "OPENAI_VISION_MODEL": "default-vision",
             "BAILIAN_API_KEY": "test-bailian-key-123456",
             "BAILIAN_BASE_URL": "https://bailian.example/compatible-mode/v1",
             "BAILIAN_CHAT_MODEL": "default-bailian",
+            "BAILIAN_VISION_MODEL": "default-bailian-vision",
             "OPENAI_EMBEDDING_MODEL": "text-embedding-3-small",
             "BAILIAN_EMBEDDING_MODEL": "text-embedding-v4",
             "EMBEDDING_DIM": {"openai": 1536, "bailian": 1024},
@@ -93,6 +96,25 @@ class ModelConfigurationTests(unittest.TestCase):
             self.assertEqual(config.OPENAI_CHAT_MODEL, "saved-chat")
             self.client.post("/api/settings", json={"openai_chat_model": ""})
             self.assertEqual(config.OPENAI_CHAT_MODEL, "env-chat")
+
+    def test_vision_model_is_saved_and_hot_reloaded_independently_from_chat(self):
+        response = self.client.post("/api/settings", json={"openai_chat_model": "text-chat", "openai_vision_model": "  vendor-vision  ", "bailian_vision_model": "qwen-vl-max"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(config.get_chat_model("openai"), "text-chat")
+        settings = config.get_vision_config("openai")
+        self.assertEqual(settings.model, "vendor-vision")
+        self.assertEqual(settings.api_key, config.OPENAI_API_KEY)
+        self.assertEqual(settings.base_url, config.OPENAI_BASE_URL)
+        self.assertEqual(self.client.get("/api/settings").json()["bailian_vision_model"], "qwen-vl-max")
+        for invalid in (None, 1, {}, "x" * 201):
+            with self.subTest(invalid=type(invalid).__name__):
+                self.assertEqual(self.client.post("/api/settings", json={"openai_vision_model": invalid}).status_code, 422)
+        self.assertEqual(config.get_vision_config("openai").model, "vendor-vision")
+
+    def test_vision_model_environment_fallback(self):
+        with patch.dict("os.environ", {"BAILIAN_VISION_MODEL": "env-vision"}):
+            self.assertEqual(self.client.post("/api/settings", json={"bailian_vision_model": ""}).status_code, 200)
+            self.assertEqual(config.get_vision_config("bailian").model, "env-vision")
 
     def test_default_provider_is_unique_persisted_and_hot_reloaded(self):
         for provider in ("bailian", "openai"):
