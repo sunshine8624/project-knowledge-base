@@ -11,7 +11,6 @@ import GuideMarkdown from '../components/guide/GuideMarkdown'
 import GuideHero from '../components/guide/GuideHero'
 import ProjectOverview from '../components/guide/ProjectOverview'
 import ThemeSwitcher from '../components/theme/ThemeSwitcher'
-import GuideFlowExplorer from '../components/guide/GuideFlowExplorer'
 import KnowledgeLab from '../components/guide/KnowledgeLab'
 import GuideReadingProgress from '../components/guide/GuideReadingProgress'
 import GuideProgressMap, { GuideProgressSummary } from '../components/guide/GuideProgressMap'
@@ -144,7 +143,6 @@ export default function GuidePage() {
         {slug === 'roadmap' && <GuideProgressSummary />}
         {slug === 'visual-atlas' && <Suspense fallback={<div className="guide-diagram-loading" role="status">正在加载可视化图谱…</div>}><GuideVisualAtlas /></Suspense>}
         {slug === 'progress' && <GuideProgressMap />}
-        {['ingestion', 'retrieval', 'langgraph'].includes(slug) && <GuideFlowExplorer key={`flow-${slug}`} initialFlow={slug === 'langgraph' ? 'agent' : slug === 'retrieval' ? 'retrieval' : 'ingestion'} />}
         <article ref={articleRef} className="guide-article" key={`article-${chapter.slug}`}><GuideMarkdown content={chapter.content} /></article>
         <div className="guide-page-pagination">{previous ? <Link to={previous.slug === 'overview' ? '/guide' : `/guide/${previous.slug}`}><ArrowLeftIcon /><div><small>上一章</small><strong>{previous.title}</strong></div></Link> : <div />}{next && <Link to={`/guide/${next.slug}`}><div><small>下一章</small><strong>{next.title}</strong></div><ArrowRightIcon /></Link>}</div>
         <footer className="guide-page-footer"><span>KBase 知识库 · 从可运行到可理解</span><span>文档随仓库维护</span></footer>

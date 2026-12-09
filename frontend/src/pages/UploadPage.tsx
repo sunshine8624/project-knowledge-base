@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRightIcon, BookOpenIcon, AdjustmentsHorizontalIcon, DocumentTextIcon, CircleStackIcon, ChatBubbleLeftRightIcon, InformationCircleIcon, SparklesIcon } from '../components/icons'
 import SettingPanel from '../components/SettingPanel'
 import FileUploader from '../components/FileUploader'
-import ModelSelector from '../components/ModelSelector'
+import DefaultModelSummary from '../components/DefaultModelSummary'
 
 export default function UploadPage() {
   const [uploading, setUploading] = useState(false)
@@ -17,7 +17,7 @@ export default function UploadPage() {
         <section className="workspace-card upload-import-card" aria-labelledby="upload-section-title">
           <div className="workspace-section-heading"><div className="upload-section-number">01</div><div><h2 id="upload-section-title">导入知识文档</h2><p>选择一份资料，开始构建你的知识库</p></div><span className="upload-file-badge">4 种格式</span></div>
           <FileUploader onBusyChange={setUploading} />
-          <div className="upload-model-section"><div className="upload-model-title"><SparklesIcon /><span>模型与向量化</span><Link to="/settings">管理配置 <ArrowRightIcon /></Link></div><ModelSelector usage="upload" disabled={uploading} /></div>
+          <div className="upload-model-section"><div className="upload-model-title"><SparklesIcon /><span>使用全局默认配置</span><Link to="/settings">管理配置 <ArrowRightIcon /></Link></div><DefaultModelSummary /></div>
         </section>
         <section className="upload-pipeline-section" aria-labelledby="upload-pipeline-title">
           <div className="upload-subsection-heading"><h2 id="upload-pipeline-title">一份文档，如何变成答案</h2><Link to="/guide/ingestion">了解处理流程 <ArrowRightIcon /></Link></div>

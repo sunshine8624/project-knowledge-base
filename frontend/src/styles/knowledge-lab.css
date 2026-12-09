@@ -42,6 +42,14 @@
 .guide-lab-query-switch { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 22px; }
 .guide-lab-query-switch button { border: 1px solid var(--app-border); border-radius: 7px; padding: 7px 11px; background: var(--app-surface); color: var(--app-muted); font-size: 12px; line-height: 1.7; cursor: pointer; transition: color .2s, background .2s; }
 .guide-lab-query-switch button[aria-pressed=true] { color: var(--app-on-accent); background: var(--app-accent); border-color: var(--app-accent); }
+.guide-lab-agent-detail { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); align-items: start; gap: 24px; padding: 18px 20px; border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-surface-2); }
+.guide-lab-agent-detail > div > span { color: var(--app-muted); font-size: 10px; line-height: 1.8; }
+.guide-lab-agent-detail h3 { margin: 5px 0 7px; color: var(--app-text); font-size: 16px; line-height: 1.6; font-weight: 600; }
+.guide-lab-agent-detail p { margin: 0; color: var(--app-text-2); font-size: 12px; line-height: 1.9; }
+.guide-lab-agent-detail dl { display: grid; gap: 12px; margin: 0; padding-left: 22px; border-left: 1px solid var(--app-border); }
+.guide-lab-agent-detail dt { color: var(--app-muted); font-size: 10px; }
+.guide-lab-agent-detail dd { margin: 5px 0 0; color: var(--app-text-2); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.guide-lab-caption.is-agent-navigation { padding-top: 14px; }
 .guide-lab-vector-layout { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(175px,1fr); gap: 25px; align-items: center; }
 .guide-lab-vector-space { position: relative; isolation: isolate; height: 310px; background: radial-gradient(ellipse at 50% 75%,#35443544,transparent 75%),#242421; border: 1px solid var(--app-border); border-radius: 10px; overflow: hidden; perspective: 600px; }
 .guide-lab-vector-space::before { content: ''; position: absolute; z-index: -1; inset: 0 -25% -18%; background-image: linear-gradient(#a4bc9f22 1px,transparent 1px),linear-gradient(90deg,#a4bc9f22 1px,transparent 1px); background-size: 28px 28px; transform: rotateX(52deg) rotateZ(-10deg); mask-image: radial-gradient(ellipse,#000,transparent 75%); }
@@ -125,6 +133,8 @@
 @keyframes lab-caret { 50% { opacity: 0; } }
 @keyframes lab-wave { to { transform: scaleY(.35); opacity: .45; } }
 @container knowledge-lab (max-width: 600px) {
+  .guide-lab-agent-detail { grid-template-columns: minmax(0,1fr); gap: 16px; padding: 16px; }
+  .guide-lab-agent-detail dl { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 13px 0 0; border-left: 0; border-top: 1px solid var(--app-border); }
   .guide-lab-heading { gap: 12px; }
   .guide-lab-heading h2 { font-size: 20px; }
   .guide-lab-heading p { font-size: 12px; }

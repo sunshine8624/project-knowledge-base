@@ -83,7 +83,7 @@ project-knowledge-base/
 | 层级 | 技术 | 用途 |
 |------|------|------|
 | 向量数据库 | **Qdrant** | 存储文档 Embedding、执行 ANN 近似最近邻检索 |
-| Embedding | OpenAI `text-embedding-3-small` / 通义 `text-embedding-v1` | 将文本转换为高维向量 |
+| Embedding | OpenAI `text-embedding-3-small` / 通义 `text-embedding-v4` | 将文本转换为高维向量 |
 | LLM | OpenAI `gpt-4o` / 通义 `qwen-plus` | 生成最终回答 |
 | 后端框架 | FastAPI + Uvicorn | 异步 API 服务 |
 | 前端框架 | React + TypeScript + Tailwind CSS | 用户界面 |
@@ -180,7 +180,7 @@ Embedding 是将文本映射为一个固定维度的浮点数向量。语义相�
 | Provider | 模型 | 向量维度 |
 |----------|------|----------|
 | OpenAI | `text-embedding-3-small` | 1536 |
-| 通义千问 | `text-embedding-v1` | 768 |
+| 通义千问 | `text-embedding-v4` | 1024 |
 
 调用方式（`embedding_service.py`）：
 
@@ -214,7 +214,7 @@ Qdrant 的 **collection** 定义向量空间，**point** 保存向量与 **paylo
 |---|---|
 | `rag_documents` | 无向量，payload 保存文档名称、服务商、分块参数、时间与状态 |
 | `rag_chunks_openai` | 1536 维 COSINE 向量；payload 包含 doc_id、chunk_index、content |
-| `rag_chunks_bailian` | 768 维 COSINE 向量；payload 字段相同 |
+| `rag_chunks_bailian_v4` | 1024 维 COSINE 向量；payload 字段相同 |
 
 点 ID 采用确定性 UUIDv5，便于重试。不同服务商维度不同，不能混用；应用启动会校验集合维度和距离类型。默认 HNSW 参数为 `m=16`、`ef_construct=200`，查询使用 `hnsw_ef=max(64, top_k)`。
 
@@ -365,7 +365,7 @@ hits = search_chunks(query_vector, model_provider="openai", top_k=5)
 # [{"doc_id": "...", "content": "...", "score": 0.91}, ...]
 ```
 
-请求使用 `SearchParams(hnsw_ef=max(64, top_k))`，API 的 Top K 范围为 1–100。OpenAI 与百炼分别使用 1536 和 768 维。结果按相似度降序返回，不读取或暴露完整向量。
+请求使用 `SearchParams(hnsw_ef=max(64, top_k))`，API 的 Top K 范围为 1–100。OpenAI 与百炼分别使用 1536 和 1024 维。结果按相似度降序返回，不读取或暴露完整向量。
 
 ### 6.3 流式问答 (SSE)
 

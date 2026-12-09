@@ -1,22 +1,12 @@
 import { useId, useMemo, useState, type CSSProperties } from 'react'
 import { ArrowPathIcon, ArrowRightIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, DocumentTextIcon, MagnifyingGlassIcon, PauseIcon, PlayIcon, AssistantIcon, SculptedIconProvider } from '../icons'
 import { chapterScenes, type LabScene } from '../../content/guide/motion-scenes'
+import { agentWorkflowScenarios } from '../../content/guide/agent-workflow'
 import { useMotionPlayback } from '../../hooks/useMotionPlayback'
-import KnowledgeScene, { type KnowledgeObject } from './KnowledgeScene'
+import KnowledgeScene from './KnowledgeScene'
 import '../../styles/knowledge-lab.css'
 
 const sampleWords = ['知识', '来自', '文档', '中的', '真实', '内容', '系统', '先将', '资料', '解析', '切成', '片段', '再将', '片段', '转为', '向量', '提问', '之后', '寻找', '相关', '依据', '组织', '可靠', '回答']
-const pipelineStages = ['上传资料', '解析分块', '向量索引', '语义召回', '组织回答', '流式输出']
-const pipelineObjects: KnowledgeObject[] = ['document', 'chunks', 'database', 'search', 'answer', 'stream']
-const agentObjects: KnowledgeObject[] = ['document', 'search', 'agent', 'answer', 'stream', 'search', 'answer']
-const pipelineDetails = [
-  ['原始资料 → 文档文件', '文件是知识链路的起点。格式和内容会影响后续文本提取。'],
-  ['文档文本 → 有序片段', '保留片段的上下文，才能为后面的检索提供有用的资料。'],
-  ['文本片段 → 向量记录', '向量化让文本可以按语义比较；记录与文档信息共同保存。'],
-  ['问题向量 → 候选片段', '在同一向量空间中查找相近资料，选出 Top K 个候选。'],
-  ['问题 + 参考资料 → 提示词', '把相关片段放入上下文，为生成回答提供参考依据。'],
-  ['响应事件 → 界面文本', '先接收检索信息，再逐段显示回答，直至本次响应结束。'],
-]
 const vectors = [
   { name: '导入文档', x: 22, y: 30, group: 0 }, { name: '解析与分块', x: 30, y: 45, group: 0 }, { name: '上传资料', x: 17, y: 49, group: 0 },
   { name: '退款流程', x: 73, y: 24, group: 1 }, { name: '售后政策', x: 82, y: 39, group: 1 }, { name: '退货条件', x: 64, y: 39, group: 1 },
@@ -25,7 +15,7 @@ const vectors = [
 const queries = [
   { label: '如何上传资料？', x: 23, y: 40, answer: '“上传资料”“导入文档”等片段被关联，即使表述不完全相同。' },
   { label: '申请退款有什么条件？', x: 73, y: 34, answer: '问题移动到售后主题附近，相关规则成为更近的候选资料。' },
-  { label: '系统怎样找到相关资料？', x: 54, y: 80, answer: '检索和索引主题被关联。真实系统在 1536 / 768 维空间中比较向量。' },
+  { label: '系统怎样找到相关资料？', x: 54, y: 80, answer: '检索和索引主题被关联。真实系统在 1536 / 1024 维空间中比较向量。' },
 ]
 const candidates = [
   { id: 'A', name: '退款申请条件', vector: .91, relevance: .98, content: '满足期限与商品状态要求后，可发起退款申请。' },
@@ -61,16 +51,15 @@ function Lab({ scene }: { scene: LabScene }) {
   const [sufficient, setSufficient] = useState(true)
   const id = useId()
   const windows = useMemo(() => buildSampleWindows(size, overlap), [size, overlap])
-  const stages = scene.stages || (scene.kind === 'agent' ? ['接收问题', '检索证据', '检查证据', '组织回答', '完成交付'] : pipelineStages)
-  const count = scene.kind === 'chunks' ? windows.length : scene.kind === 'vectors' ? queries.length : scene.kind === 'retrieval' ? 3 : scene.kind === 'stream' ? 7 : scene.kind === 'agent' && !scene.stages && !sufficient ? 7 : stages.length
+  const agentSteps = agentWorkflowScenarios[sufficient ? 'sufficient' : 'insufficient']
+  const count = scene.kind === 'chunks' ? windows.length : scene.kind === 'vectors' ? queries.length : scene.kind === 'retrieval' ? 3 : scene.kind === 'stream' ? 7 : agentSteps.length
   const motion = useMotionPlayback(count, scene.kind === 'stream' ? 1200 : 2800)
   const { step } = motion
   const pauseFor = (action: () => void) => { motion.select(0); action() }
   const selectedWindow = windows[Math.min(step, windows.length - 1)]
   const ranked = [...candidates.slice(0, topK)].sort((a, b) => rerank && step >= 2 ? b.relevance - a.relevance : b.vector - a.vector)
   const vectorQuery = queries[Math.min(step, 2)]
-  const agentStages = !scene.stages && !sufficient ? ['接收问题', '检索证据', '证据不足', '改写问题', '补检索一次', '再次检查', '请求澄清'] : stages
-  const flowStages = (scene.kind === 'agent' ? agentStages : stages).map((title, index) => ({ title, object: (scene.kind === 'agent' ? agentObjects : pipelineObjects)[index % (scene.kind === 'agent' ? agentObjects.length : pipelineObjects.length)] }))
+  const agentStep = agentSteps[Math.min(step, agentSteps.length - 1)]
 
   let caption = ''
   let detail = ''
@@ -87,18 +76,14 @@ function Lab({ scene }: { scene: LabScene }) {
     caption = step === 0 ? 'metadata · 检索依据先到达' : step === 6 ? 'done · 本次响应结束' : `delta · 第 ${step} 段文本到达`
     detail = '这里按固定样本播放协议过程；实际问答页仅根据真实的服务端事件更新状态。'
   } else if (scene.kind === 'agent') {
-    caption = agentStages[step]
-    detail = !scene.stages ? sufficient ? '证据充分时进入生成分支，输出回答与来源信息。' : step >= 3 ? '一次补检索后仍缺少证据，本示例进入澄清分支，避免无限循环。' : '证据不足时先检查是否能补充资料，再决定下一步。' : `规划中的第 ${step + 1} 个环节：${agentStages[step]}。具体实现、验收与边界请结合本章正文。`
-  } else {
-    caption = stages[step]
-    detail = scene.stages ? `请求经过「${stages[step]}」，再将结果传递给后续模块。` : pipelineDetails[step][1]
+    caption = agentStep.title
   }
 
   return <section ref={motion.ref} className={`guide-lab is-${scene.kind} ${motion.playing ? 'is-playing' : ''}`} aria-labelledby={`${id}-title`} style={{ '--lab-play-state': motion.playing ? 'running' : 'paused' } as CSSProperties}>
     <header className="guide-lab-heading"><div><span className="guide-lab-eyebrow"><span />INTERACTIVE EXPLAINER <small>{scene.planned ? '规划演示' : '原理实验'}</small></span><h2 id={`${id}-title`}>{scene.title}</h2><p>{scene.description}</p></div><div className="guide-lab-playback"><button type="button" disabled={motion.reducedMotion} aria-label={motion.requested && !motion.reducedMotion ? '暂停原理动画' : '播放原理动画'} title={motion.reducedMotion ? '已遵循系统减少动态效果设置，请手动选择步骤' : undefined} onClick={motion.toggle}>{motion.requested && !motion.reducedMotion ? <PauseIcon /> : <PlayIcon />}<span>{motion.reducedMotion ? '手动浏览' : motion.requested ? '暂停' : '播放'}</span></button><button type="button" aria-label="从头演示" onClick={motion.restart}><ArrowPathIcon /></button></div></header>
 
     <SculptedIconProvider><div className="guide-lab-surface knowledge-demo-theme">
-      <div className="guide-lab-surface-label"><span><i />{scene.kind === 'pipeline' || scene.kind === 'agent' ? 'KNOWLEDGE FLOW' : scene.kind === 'chunks' ? 'DOCUMENT CHUNKING' : scene.kind === 'vectors' ? 'SEMANTIC SPACE' : scene.kind === 'retrieval' ? 'RETRIEVAL & RANKING' : 'STREAMING RESPONSE'}</span><small>{scene.planned ? '规划链路示意' : '固定样本 · 原理演示'}</small></div>
+      <div className="guide-lab-surface-label"><span><i />{scene.kind === 'agent' ? 'AGENT WORKFLOW' : scene.kind === 'chunks' ? 'DOCUMENT CHUNKING' : scene.kind === 'vectors' ? 'SEMANTIC SPACE' : scene.kind === 'retrieval' ? 'RETRIEVAL & RANKING' : 'STREAMING RESPONSE'}</span><small>{scene.planned ? '规划链路示意' : '固定样本 · 原理演示'}</small></div>
       {scene.kind === 'chunks' && <>
         <div className="guide-lab-controls"><label htmlFor={`${id}-size`}>窗口大小 <strong>{size}</strong><input id={`${id}-size`} type="range" min={4} max={12} value={size} onChange={event => pauseFor(() => { const next = Number(event.target.value); setSize(next); setOverlap(current => Math.min(current, next - 1)) })} /></label><label htmlFor={`${id}-overlap`}>重叠词组 <strong>{overlap}</strong><input id={`${id}-overlap`} type="range" min={0} max={Math.min(5, size - 1)} value={overlap} onChange={event => pauseFor(() => setOverlap(Number(event.target.value)))} /></label><span className="guide-lab-unit">24 个示例词组 → {windows.length} 个片段</span></div>
         <div className="guide-lab-token-grid" aria-label="分块窗口中的示例文本">{sampleWords.map((word, index) => <span key={index} className={`${index >= selectedWindow.start && index < selectedWindow.end ? 'is-in-window' : ''} ${step > 0 && index >= selectedWindow.start && index < selectedWindow.start + overlap ? 'is-overlap' : ''}`}><small>{String(index + 1).padStart(2, '0')}</small>{word}</span>)}</div>
@@ -117,12 +102,12 @@ function Lab({ scene }: { scene: LabScene }) {
 
       {scene.kind === 'stream' && <div className="guide-lab-stream"><div className="guide-lab-event-log"><div><span>EVENT STREAM</span><small>示例事件</small></div>{['metadata', ...streamParts.map(() => 'delta'), 'done'].map((event, index) => <div className={`guide-lab-event ${index <= step ? 'has-arrived' : ''} ${index === step ? 'is-current' : ''}`} key={index}><span>{String(index + 1).padStart(2, '0')}</span><code>{event}</code><small>{index === 0 ? '检索片段 × 2' : index === 6 ? '响应结束' : `文本片段 ${index}`}</small><i /></div>)}</div><div className="guide-lab-stream-answer"><div><AssistantIcon /><strong>知识助手</strong><span>{step === 6 ? '已完成' : '生成示意'}</span></div><span className="guide-lab-evidence"><DocumentTextIcon />项目手册 · 2 个参考片段</span><p>{step === 0 ? <span className="guide-lab-waiting">检索信息已到达，等待回答文本…</span> : streamParts.slice(0, Math.min(step, 5)).map((part, index) => <span className="guide-lab-text-part" key={`${step === 0 ? 'reset' : 'part'}-${index}`}>{part}</span>)}{step > 0 && step < 6 && <i className="guide-lab-caret" />}</p></div></div>}
 
-      {(scene.kind === 'pipeline' || scene.kind === 'agent') && <>{scene.kind === 'agent' && !scene.stages && <div className="guide-lab-query-switch" role="group" aria-label="选择证据场景"><button type="button" aria-pressed={sufficient} onClick={() => pauseFor(() => setSufficient(true))}>证据充分 · 生成回答</button><button type="button" aria-pressed={!sufficient} onClick={() => pauseFor(() => setSufficient(false))}>证据不足 · 补检索与澄清</button></div>}
-        <KnowledgeScene stages={flowStages} active={step} onSelect={motion.select} playing={motion.playing} />
-        <div className="guide-lab-packet"><span className="guide-lab-packet-marker" aria-hidden="true">{String(step + 1).padStart(2, '0')}</span><div><small>{scene.kind === 'agent' ? '规划节点' : '数据转换'}</small><strong>{scene.kind === 'pipeline' && !scene.stages ? pipelineDetails[step][0] : `${agentStages[step] || stages[step]} → ${agentStages[step + 1] || stages[step + 1] || '本次流程结束'}`}</strong></div><span className="guide-lab-packet-bars" aria-hidden="true">{Array.from({ length: 14 }, (_, index) => <i key={index} style={{ '--bar-height': `${12 + (index * 7 % 22)}px`, '--bar-delay': `${index * 70}ms` } as CSSProperties} />)}</span></div></>}
+      {scene.kind === 'agent' && <><div className="guide-lab-query-switch" role="group" aria-label="选择证据场景"><button type="button" aria-pressed={sufficient} onClick={() => pauseFor(() => setSufficient(true))}>证据充分 · 生成回答</button><button type="button" aria-pressed={!sufficient} onClick={() => pauseFor(() => setSufficient(false))}>证据不足 · 补检索与澄清</button></div>
+        <KnowledgeScene stages={agentSteps} active={step} onSelect={motion.select} playing={motion.playing} />
+        <div className="guide-lab-agent-detail" aria-live={motion.playing ? 'off' : 'polite'}><div><span>{agentStep.subtitle}</span><h3>{agentStep.title}</h3><p>{agentStep.detail}</p></div><dl><div><dt>输入</dt><dd>{agentStep.input}</dd></div><div><dt>输出</dt><dd>{agentStep.output}</dd></div></dl></div></>}
     </div></SculptedIconProvider>
 
-    <div className="guide-lab-caption" aria-live={motion.playing ? 'off' : 'polite'}><div key={caption}><span>{String(step + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}</span><strong>{caption}</strong><p>{detail}</p></div><div className="guide-lab-stepper"><button type="button" aria-label="上一步原理演示" disabled={step === 0} onClick={() => motion.select(step - 1)}><ChevronLeftIcon /></button><button type="button" aria-label="下一步原理演示" disabled={step === count - 1} onClick={() => motion.select(step + 1)}><ChevronRightIcon /></button></div></div>
+    <div className={`guide-lab-caption ${scene.kind === 'agent' ? 'is-agent-navigation' : ''}`} aria-live={motion.playing ? 'off' : 'polite'}><div key={caption}><span>{String(step + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}</span>{scene.kind === 'agent' ? <strong>{sufficient ? '证据充分 · 生成分支' : '证据不足 · 有限补检索与澄清'}</strong> : <><strong>{caption}</strong><p>{detail}</p></>}</div><div className="guide-lab-stepper"><button type="button" aria-label="上一步原理演示" disabled={step === 0} onClick={() => motion.select(step - 1)}><ChevronLeftIcon /></button><button type="button" aria-label="下一步原理演示" disabled={step === count - 1} onClick={() => motion.select(step + 1)}><ChevronRightIcon /></button></div></div>
     <footer className="guide-lab-footnote">{scene.planned ? '规划示意 · 不代表能力已上线' : '固定样本 · 非真实任务或运行指标'}<span>{motion.reducedMotion ? '减少动态效果已开启，可手动逐步浏览' : '手动选择即暂停 · 离开可视区域自动暂停'}</span></footer>
   </section>
 }

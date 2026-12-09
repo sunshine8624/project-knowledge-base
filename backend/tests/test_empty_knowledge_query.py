@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import httpx
 from fastapi.testclient import TestClient
@@ -44,7 +44,7 @@ class EmptyKnowledgeQueryTests(unittest.TestCase):
                         patch("api.query.stream_answer", new_callable=AsyncMock) as stream:
                     response = self.client.post(route, json={"question": "测试问题", "model_provider": provider, "use_rerank": True})
                     self.assertEqual(response.status_code, 200, response.text)
-                    available.assert_called_once_with(model_provider=provider)
+                    available.assert_called_once_with(model_provider=provider, embedding_config=ANY)
                     embed.assert_not_awaited()
                     search.assert_not_called()
                     rerank.assert_not_awaited()
@@ -98,8 +98,8 @@ class EmptyKnowledgeQueryTests(unittest.TestCase):
                 response = self.client.post(route, json={"question": "问题", "model_provider": "bailian", "chat_model": "selected-chat", "top_k": 3, "use_rerank": True})
                 self.assertEqual(response.status_code, 200, response.text)
                 self.assertEqual(stages, ["preflight", "embedding", "retrieval", "rerank"])
-                embed.assert_awaited_once_with("问题", model_provider="bailian")
-                search.assert_called_once_with([0.1], model_provider="bailian", top_k=3)
+                embed.assert_awaited_once_with("问题", model_provider="bailian", embedding_config=ANY)
+                search.assert_called_once_with([0.1], model_provider="bailian", top_k=3, embedding_config=embed.await_args.kwargs["embedding_config"])
                 rerank.assert_awaited_once()
                 if route.endswith("/stream"):
                     stream.assert_awaited_once_with("问题", ["已入库内容"], model_provider="bailian", chat_model="selected-chat")
@@ -117,13 +117,13 @@ class EmptyKnowledgeQueryTests(unittest.TestCase):
     def test_other_provider_data_does_not_make_the_selected_store_nonempty(self):
         for route in ("/api/query", "/api/query/stream"):
             with self.subTest(route=route), \
-                    patch("api.query.has_chunks", side_effect=lambda model_provider: model_provider == "bailian") as available, \
+                    patch("api.query.has_chunks", side_effect=lambda model_provider, **kwargs: model_provider == "bailian") as available, \
                     patch("api.query.generate_embedding", new=AsyncMock(return_value=[0.1])) as embed, \
                     patch("api.query.search_chunks", return_value=[]):
                 self.client.post(route, json={"question": "问题", "model_provider": "openai"})
                 embed.assert_not_awaited()
                 self.client.post(route, json={"question": "问题", "model_provider": "bailian"})
-                embed.assert_awaited_once_with("问题", model_provider="bailian")
+                embed.assert_awaited_once_with("问题", model_provider="bailian", embedding_config=ANY)
                 self.assertEqual([call.kwargs["model_provider"] for call in available.call_args_list], ["openai", "bailian"])
 
     def test_database_failure_is_not_misreported_as_empty_knowledge(self):
@@ -168,11 +168,11 @@ class ChunkAvailabilityTests(unittest.TestCase):
     def test_availability_checks_only_the_requested_provider_collection(self):
         for provider in ("openai", "bailian"):
             for present in (False, True):
-                with self.subTest(provider=provider, present=present), patch.object(store, "_connection") as get_connection, patch.object(store, "_visible_filter", return_value="visible"):
+                with self.subTest(provider=provider, present=present), patch.object(store, "_connection") as get_connection, patch.object(store, "_visible_filter", return_value="visible"), patch.object(store, "_ensure_embedding_collection"):
                     connection = get_connection.return_value.__enter__.return_value
                     connection.scroll.return_value = ([object()] if present else [], None)
                     self.assertIs(store.has_chunks(provider), present)
-                    self.assertEqual(connection.scroll.call_args.args[0], f"rag_chunks_{provider}")
+                    self.assertEqual(connection.scroll.call_args.args[0], f"rag_chunks_{'bailian_v4' if provider == 'bailian' else provider}")
                     self.assertEqual(connection.scroll.call_args.kwargs["scroll_filter"], "visible")
 
     def test_invalid_provider_is_rejected_before_database_access(self):

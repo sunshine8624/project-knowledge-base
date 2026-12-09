@@ -12,7 +12,7 @@
 | 状态管理      | Zustand                                                  |
 | 后端        | Python FastAPI                                           |
 | 向量数据库     | Qdrant (HNSW 索引)                                         |
-| Embedding | OpenAI `text-embedding-3-small` / 百炼 `text-embedding-v1` |
+| Embedding | OpenAI `text-embedding-3-small` / 百炼 `text-embedding-v4` |
 | LLM       | OpenAI `gpt-4o` / 百炼 `qwen-plus`                         |
 | 文档解析      | pdfplumber / python-docx                                 |
 | 部署        | Docker Compose（一键启动）                                     |
@@ -131,17 +131,25 @@ pnpm dev
 
 #### 配置 API Key
 
-**方式 A：Web 页面配置（推荐）** — 访问侧边栏「API 配置」页面，填写 Key、URL 和默认聊天模型 ID 后保存。配置优先级高于环境变量。本地运行保存在 `backend/settings.json`；Docker Compose 使用 `app_settings` 数据卷中的 `/app/config/settings.json`，重建应用后仍保留配置。已有旧容器首次升级前，应先备份 `/app/settings.json` 并将其迁入配置卷。
+**方式 A：Web 页面配置（推荐）** — 访问侧边栏「API 配置」页面，在服务商列表中打开配置抽屉，填写 Key 和 Base URL，并选择聊天模型与向量模型。向量下拉框提供常用模型，也支持直接搜索并输入自定义模型 ID；维度自动匹配，自定义模型由接口实测，不能在页面单独修改。切换向量模型需要二次确认，后端验证接口可用性及输出维度后才保存。配置优先级高于环境变量。本地运行保存在 `backend/settings.json`；Docker Compose 使用 `app_settings` 数据卷中的 `/app/config/settings.json`，重建应用后仍保留配置。已有旧容器首次升级前，应先备份 `/app/settings.json` 并将其迁入配置卷。
 
 **方式 B：环境变量** — 创建 `backend/.env` 文件：
 
 ```bash
+MODEL_PROVIDER=openai                      # 默认服务，用于上传处理与向量检索
 OPENAI_API_KEY=sk-xxxxxxxx
 OPENAI_BASE_URL=https://api.openai.com/v1    # 可选，可填代理地址
 OPENAI_CHAT_MODEL=gpt-4o                    # 使用服务商支持的准确模型 ID
 BAILIAN_API_KEY=sk-xxxxxxxx                   # 通义千问
+BAILIAN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
 BAILIAN_CHAT_MODEL=qwen-plus
 ```
+
+百炼的 API Key 和 Base URL 均可在「API 配置 → 通义千问 · 百炼」中填写并保存；基础地址填写百炼控制台提供的 OpenAI 兼容地址，无需附加 `/embeddings` 或 `/chat/completions`。默认向量模型为 `text-embedding-v4`（1024 维），也可选择其他向量模型，聊天模型单独设置。Docker Compose 支持从根目录 `.env` 读取 `BAILIAN_*` 变量；页面保存的配置优先。
+
+API 配置中始终只有一个默认服务，可在服务商列表点击「设为默认」。上传页面自动使用该服务的聊天模型处理语义分块、使用其向量模型入库，无需再次选择模型。新对话默认读取这套配置中的聊天模型，之后仍可从输入框旁切换回答模型；手动选择按对话保存。切换回答模型不会改变问题向量化与检索的配置，检索继续匹配默认服务的向量空间。
+
+向量索引按服务商、模型 ID 和维度隔离，相同维度的不同模型也不会混检。原有默认模型继续使用原集合，无需迁移；切换模型后，旧文档及向量保留并可查看，切回原模型可继续检索。若希望新模型检索旧资料，需要重新上传，不会自动重建历史文档。缺少模型元数据的旧版百炼文档仍需重新入库。上传、问题向量化和检索使用不可变配置快照，处理中途切换不会混用新旧模型。
 
 ## 使用指南
 
@@ -224,13 +232,13 @@ project-knowledge-base/
 
 | 配置项          | OpenAI                            | 百炼 (通义千问)                                   |
 | ------------ | --------------------------------- | ------------------------------------------- |
-| Embedding 模型 | `text-embedding-3-small` (1536 维) | `text-embedding-v1` (768 维)                 |
+| Embedding 模型 | `text-embedding-3-small` (1536 维) | `text-embedding-v4` (1024 维)                 |
 | 默认 Chat 模型 | `gpt-4o`（可配置）                 | `qwen-plus`（可配置）                        |
 | API 地址       | `api.openai.com/v1`               | `dashscope.aliyuncs.com/compatible-mode/v1` |
 
-聊天模型用于语义分块、重排和回答，不能替代 Embedding 模型。文档入库和检索要求同一服务商接口同时支持表中的向量模型；仅开通 GPT 聊天模型的密钥仍可能在向量生成阶段返回 `model_not_found`。页面会直接显示上游错误原因。
+聊天模型用于语义分块、重排和回答，不能替代 Embedding 模型。表中是默认向量配置；实际模型可在配置页选择。文档入库和检索要求服务商接口支持选定的向量模型；仅开通 GPT 聊天模型的密钥仍可能在向量生成阶段返回 `model_not_found`。页面会直接显示上游错误原因。
 
-上传会先用固定短文本检查向量接口的权限和维度，通过后再分块，避免语义分析结束后才发现无法入库。向量按每批 32 个分块提交。单次聊天请求总等待上限为 120 秒，单次向量请求为 30 秒，禁用 SDK 自动重试；超时返回 504，并显示失败阶段。Docker Compose 可通过根目录 `.env` 中的 `LLM_TIMEOUT_SECONDS`、`EMBEDDING_TIMEOUT_SECONDS` 和 `EMBEDDING_BATCH_SIZE` 调整这些限制。应用日志记录各处理阶段的耗时，不记录文档内容和 API Key。
+上传会先用固定短文本检查向量接口的权限和维度，通过后再分块，避免语义分析结束后才发现无法入库。OpenAI 向量默认每批 32 个分块，百炼 v4 每批最多 10 个。单次聊天请求总等待上限为 120 秒，单次向量请求为 30 秒，禁用 SDK 自动重试；超时返回 504，并显示失败阶段。Docker Compose 可通过根目录 `.env` 中的 `LLM_TIMEOUT_SECONDS`、`EMBEDDING_TIMEOUT_SECONDS` 和 `EMBEDDING_BATCH_SIZE` 调整这些限制；百炼批量大小仍受 10 条上限约束。应用日志记录各处理阶段的耗时，不记录文档内容和 API Key。
 
 ### Qdrant 连接与数据结构
 
@@ -248,7 +256,7 @@ Compose 自动设置容器内部地址 `http://qdrant:6333`，不受本地 `QDRA
 
 - `rag_documents`：无向量集合；payload 保存文档信息、分块参数、创建时间和发布状态。
 - `rag_chunks_openai`：1536 维 COSINE 向量；payload 包含 `doc_id`、`chunk_index`、`content`。
-- `rag_chunks_bailian`：768 维 COSINE 向量；payload 字段相同。
+- `rag_chunks_bailian_v4`：1024 维 COSINE 向量；payload 字段相同。
 
 点 ID 为确定性 UUIDv5。先分批写分块，完成后发布文档记录；分块失败时尽力清理，未发布文档的孤立点不会进入检索。Qdrant 不提供跨集合事务。检索按服务商选集合，并限制为已发布文档；删除采用撤下状态、清理分块、删除记录的顺序。
 

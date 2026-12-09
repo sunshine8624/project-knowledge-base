@@ -1,0 +1,69 @@
+.knowledge-chat-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); overflow: hidden; min-height: 640px; height: max(640px, calc(100dvh - 245px)); }
+.workspace-shell .knowledge-chat-layout > .knowledge-chat-window { width: 100%; min-width: 0; min-height: 0; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.knowledge-chat-history { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 20px 14px 16px; border-right: 1px solid var(--app-border); background: var(--app-surface-2); }
+.knowledge-chat-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 5px; margin-bottom: 18px; }
+.knowledge-chat-history-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: var(--app-text); }
+.knowledge-chat-history-heading h2 > svg { width: 17px; height: 17px; color: var(--app-muted); }
+.knowledge-chat-history-heading h2 > span { display: inline-grid; place-items: center; min-width: 21px; height: 20px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--app-border); color: var(--app-muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.knowledge-chat-history .knowledge-chat-history-toggle { display: none; }
+.knowledge-chat-new-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 39px; padding: 9px 12px; border: 1px solid var(--app-accent); border-radius: 8px; background: var(--app-accent); color: var(--app-on-accent); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.knowledge-chat-new-button:hover { filter: brightness(1.12); }
+.knowledge-chat-new-button > svg { width: 17px; height: 17px; }
+.knowledge-chat-history-body { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 15px; }
+.knowledge-chat-history-search { display: flex; align-items: center; gap: 7px; min-height: 35px; padding: 0 9px; margin: 0 1px 9px; border: 1px solid var(--app-border); border-radius: 7px; color: var(--app-muted); background: var(--app-surface); }
+.knowledge-chat-history-search:focus-within { border-color: var(--app-accent); }
+.knowledge-chat-history-search > svg { flex-shrink: 0; width: 14px; height: 14px; }
+.workspace-shell .knowledge-chat-history-search input { width: 100%; min-width: 0; padding: 8px 0; border: 0; outline: 0; box-shadow: none; background: transparent; color: var(--app-text); font: inherit; font-size: 12px; }
+.knowledge-chat-history-search input::placeholder { color: var(--app-muted); }
+.knowledge-chat-history-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.knowledge-chat-history-group { margin: 0 0 13px; }
+.knowledge-chat-history-group h3 { padding: 8px 9px; margin: 0; font-size: 11px; font-weight: 400; color: var(--app-muted); }
+.knowledge-chat-history-group ul { display: grid; gap: 5px; list-style: none; padding: 0; margin: 0; }
+.knowledge-chat-history-group li { position: relative; min-width: 0; border: 1px solid transparent; border-radius: 8px; }
+.knowledge-chat-history-group li:hover { background: var(--app-surface); }
+.knowledge-chat-history-group li.is-active { border-color: var(--app-accent-border); background: var(--app-accent-soft); }
+.knowledge-chat-history-select { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 33px 12px 11px; border: 0; border-radius: inherit; background: transparent; color: var(--app-text-2); text-align: left; font: inherit; cursor: pointer; }
+.knowledge-chat-history-select > strong, .knowledge-chat-history-select > span { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knowledge-chat-history-select > strong { font-size: 13px; font-weight: 500; color: var(--app-text); }
+.knowledge-chat-history-select > span { font-size: 11px; color: var(--app-muted); line-height: 1.6; }
+.knowledge-chat-history-select > small { display: flex; align-items: center; gap: 6px; color: var(--app-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.knowledge-chat-history .knowledge-chat-history-delete { position: absolute; right: 5px; top: 7px; width: 27px; height: 28px; background: transparent; }
+.knowledge-chat-history-delete > svg { width: 14px; height: 14px; }
+.knowledge-chat-history-note { flex-shrink: 0; margin: 10px 5px 0; padding-top: 12px; border-top: 1px solid var(--app-border); color: var(--app-muted); font-size: 10px; line-height: 1.9; }
+.knowledge-chat-history-empty { margin: 0; padding: 28px 10px; color: var(--app-muted); font-size: 12px; line-height: 1.8; text-align: center; }
+.knowledge-chat-layout .knowledge-chat-session-title { min-width: 0; overflow: hidden; }
+.knowledge-chat-current-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knowledge-chat-layout .knowledge-chat-session-title > small, .knowledge-chat-layout .knowledge-chat-session-bar > div { flex-shrink: 0; }
+.knowledge-chat-layout .knowledge-chat-session-bar { gap: 14px; }
+.knowledge-chat-layout .knowledge-chat-welcome { padding-left: 24px; padding-right: 24px; }
+
+@media (max-width: 1200px) and (min-width: 761px) {
+  .knowledge-chat-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .knowledge-chat-layout .knowledge-chat-welcome h2 { font-size: 27px; }
+  .knowledge-chat-layout .knowledge-chat-welcome .workspace-eyebrow { font-size: 10px; letter-spacing: 1px; }
+  .knowledge-chat-layout .knowledge-chat-suggestions { gap: 8px; }
+  .knowledge-chat-layout .knowledge-chat-suggestions button { padding: 15px 12px; }
+  .knowledge-chat-layout .knowledge-chat-suggestions small { font-size: 11px; }
+}
+
+@media (max-width: 960px) {
+  .knowledge-chat-layout { min-height: 620px; height: max(620px, calc(100dvh - 245px)); }
+}
+
+@media (max-width: 760px) {
+  .knowledge-chat-layout { display: flex; flex-direction: column; height: auto; }
+  .knowledge-chat-history { flex-shrink: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 12px 15px; border-right: 0; border-bottom: 1px solid var(--app-border); }
+  .knowledge-chat-history-heading { margin: 0; padding: 0; }
+  .knowledge-chat-history-heading h2 { font-size: 12px; }
+  .knowledge-chat-history .knowledge-chat-history-toggle { display: inline-grid; width: 28px; height: 28px; margin-left: 7px; background: transparent; border-color: transparent; }
+  .knowledge-chat-history.is-open .knowledge-chat-history-toggle > svg { transform: rotate(180deg); }
+  .knowledge-chat-new-button { width: auto; min-height: 34px; padding: 6px 10px; font-size: 12px; }
+  .knowledge-chat-history-body { grid-column: 1 / -1; display: none; margin-top: 14px; }
+  .knowledge-chat-history.is-open .knowledge-chat-history-body { display: flex; }
+  .knowledge-chat-history-scroll { flex: none; max-height: 300px; }
+  .knowledge-chat-history-note { font-size: 10px; }
+  .workspace-shell .knowledge-chat-layout > .knowledge-chat-window { min-height: 620px; height: max(620px, calc(100dvh - 300px)); }
+  .knowledge-chat-layout .knowledge-chat-session-title { font-size: 12px; gap: 7px; }
+  .knowledge-chat-layout .knowledge-chat-topk { font-size: 10px; white-space: nowrap; }
+  .knowledge-chat-layout .knowledge-chat-session-bar { padding: 14px 16px; gap: 8px; }
+}

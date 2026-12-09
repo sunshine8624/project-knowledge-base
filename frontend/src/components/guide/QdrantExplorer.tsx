@@ -23,7 +23,7 @@ const lifecycle = [
 ]
 const fields = {
   id: { name: 'id · 点的身份', description: 'Qdrant 接受 UUID 或无符号整数。本项目按文档 ID 和分块顺序生成稳定的 UUIDv5，重试不会新增重复点。' },
-  vector: { name: 'vector · 语义坐标', description: '来自 Embedding 模型。OpenAI 为 1536 维，百炼为 768 维。COSINE 集合存储归一化后的向量。' },
+  vector: { name: 'vector · 语义坐标', description: '来自 Embedding 模型。OpenAI 为 1536 维，百炼为 1024 维。COSINE 集合存储归一化后的向量。' },
   payload: { name: 'payload · 业务上下文', description: '和向量一起保存的 JSON。当前分块包含 doc_id、chunk_index、content，doc_id 建立 keyword 索引供过滤和删除。' },
 }
 const tabs = [{ id: 'anatomy', label: '集合与点' }, { id: 'cosine', label: '余弦实验' }, { id: 'publish', label: '写入与发布' }, { id: 'engines', label: 'Qdrant 与 ES' }] as const
@@ -76,9 +76,9 @@ function PointAnatomy() {
     catch (reason) { setError(getErrorMessage(reason)) }
     finally { setLoading(false) }
   }
-  const dimension = provider === 'openai' ? 1536 : 768
+  const dimension = provider === 'openai' ? 1536 : 1024
   return <>
-    <div className="qd-toolbar"><div className="qd-segment" role="group" aria-label="向量模型空间">{['openai', 'bailian'].map(value => <button type="button" key={value} disabled={loading} aria-pressed={provider === value} onClick={() => { setProvider(value); setSelected(documents?.find(doc => doc.model_provider === value)?.doc_id ?? ''); setError('') }}>{value === 'openai' ? 'OpenAI · 1536 维' : '百炼 · 768 维'}</button>)}</div><span>不同维度，独立集合</span></div>
+    <div className="qd-toolbar"><div className="qd-segment" role="group" aria-label="向量模型空间">{['openai', 'bailian'].map(value => <button type="button" key={value} disabled={loading} aria-pressed={provider === value} onClick={() => { setProvider(value); setSelected(documents?.find(doc => doc.model_provider === value)?.doc_id ?? ''); setError('') }}>{value === 'openai' ? 'OpenAI · 1536 维' : '百炼 · 1024 维'}</button>)}</div><span>不同维度，独立集合</span></div>
     <div className="qd-anatomy">
       <div className="qd-collection"><CircleStackIcon /><small>COLLECTION · 默认名称</small><h3>rag_chunks_{provider}</h3><p>size = {dimension}<br />distance = COSINE</p><div className="qd-point-stack"><i /><i /><span>point</span></div><p>一个点 = 身份 + 向量 + 上下文</p></div>
       <div className="qd-point-body"><span className="qd-code-label">POINT · 示意结构</span>{(Object.keys(fields) as (keyof typeof fields)[]).map(key => <button className={`qd-point-field ${key === field ? 'is-active' : ''}`} key={key} type="button" aria-pressed={key === field} onClick={() => setField(key)}><code>{key}</code><span>{key === 'id' ? 'cc25f431-4ed3-5d9d-a095-95ccbe55e58a' : key === 'vector' ? `[0.012, −0.008, 0.031, …]  × ${dimension}` : '{ doc_id, chunk_index, content }'}</span><ArrowRightIcon /></button>)}<div className="qd-field-explanation" aria-live="polite"><strong>{fields[field].name}</strong><p>{fields[field].description}</p></div></div>

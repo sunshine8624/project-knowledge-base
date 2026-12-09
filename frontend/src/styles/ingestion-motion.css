@@ -24,6 +24,13 @@
 .upload-transfer-track.is-indeterminate > i { width: 32%; animation: ingestion-transfer 1.7s ease-in-out infinite; }
 .upload-transfer-caption { display: flex; align-items: start; justify-content: space-between; gap: 10px; font-size: 11px; line-height: 1.8; color: var(--app-muted); }
 .upload-transfer-caption > strong { font-size: 11px; color: var(--app-text-2); font-variant-numeric: tabular-nums; }
+.upload-processing-stages { display: flex; flex-wrap: wrap; gap: 10px 16px; list-style: none; margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid var(--app-border); }
+.upload-processing-stages > li { display: flex; align-items: center; gap: 5px; color: var(--app-muted); font-size: 11px; }
+.upload-processing-stages > li > span { display: grid; place-items: center; width: 15px; height: 15px; border: 1px solid var(--app-border); border-radius: 50%; font-size: 9px; }
+.upload-processing-stages > li > svg { width: 15px; height: 15px; }
+.upload-processing-stages > li.is-complete { color: var(--app-green); }
+.upload-processing-stages > li.is-current { color: var(--app-text); font-weight: 600; }
+.upload-processing-stages > li.is-current > span { border-color: currentColor; }
 
 .chunk-preview { margin-top: 22px; padding: 16px 0 0; border-top: 1px solid var(--app-border); min-width: 0; }
 .chunk-preview-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; color: var(--app-text-2); font-size: 12px; font-weight: 550; }
@@ -73,9 +80,9 @@
 .configuration-panel .configuration-inline-note { animation: ingestion-arrive .25s ease-out; }
 .configuration-panel .configuration-field > input[aria-invalid=true] { border-color: var(--app-red); }
 .workspace-shell .configuration-field > input:focus-visible,
-.workspace-shell .configuration-field > select:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--app-accent-soft); border-color: var(--app-accent); }
+.workspace-shell .configuration-field > select:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--app-accent-soft); border-color: var(--app-accent-border); }
 .workspace-shell .configuration-secret > input:focus-visible { outline: none; }
-.configuration-page .configuration-secret:focus-within { border-color: var(--app-accent); box-shadow: 0 0 0 3px var(--app-accent-soft); }
+.configuration-page .configuration-secret:focus-within { border-color: var(--app-accent-border); box-shadow: 0 0 0 3px var(--app-accent-soft); }
 .configuration-connection-preview { padding: 22px; margin-top: 4px; border: 1px solid var(--app-border); border-radius: 13px; background: var(--app-surface); }
 .configuration-connection-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
 .configuration-connection-heading > div { display: grid; gap: 5px; }

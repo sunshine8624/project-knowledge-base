@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import math
+from hashlib import sha256
 from threading import Lock
 from uuid import NAMESPACE_URL, uuid5
 
@@ -10,10 +11,12 @@ from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedR
 from qdrant_client.local.qdrant_local import QdrantLocal
 
 import config
+from embedding_models import DEFAULT_EMBEDDING_MODELS, EMBEDDING_MODELS, EmbeddingConfig
 from models.schema import DocumentInfo
 
 _client: QdrantClient | None = None
 _client_lock = Lock()
+_ensured_collections: set[str] = set()
 _STORE_ERRORS = (UnexpectedResponse, ResponseHandlingException, OSError)
 
 
@@ -25,10 +28,27 @@ def document_collection() -> str:
     return f"{config.QDRANT_COLLECTION_PREFIX}_documents"
 
 
-def chunk_collection(model_provider: str) -> str:
-    if model_provider not in config.EMBEDDING_DIM:
-        raise ValueError("model_provider 仅支持 openai 或 bailian")
-    return f"{config.QDRANT_COLLECTION_PREFIX}_chunks_{model_provider}"
+def chunk_collection(model_provider: str, embedding_config: EmbeddingConfig | None = None) -> str:
+    settings = embedding_config or config.get_embedding_config(model_provider)
+    if settings.provider != model_provider:
+        raise ValueError("向量配置的服务商不一致")
+    default = DEFAULT_EMBEDDING_MODELS[model_provider]
+    # 保留原有默认模型的集合名，升级后仍能直接检索已有文档。
+    if (settings.model, settings.dimension) == (default, EMBEDDING_MODELS[model_provider][default]):
+        suffix = "bailian_v4" if model_provider == "bailian" else model_provider
+    else:
+        identity = sha256(f"{settings.model}\0{settings.dimension}".encode()).hexdigest()[:20]
+        suffix = f"{model_provider}_{identity}"
+    return f"{config.QDRANT_COLLECTION_PREFIX}_chunks_{suffix}"
+
+
+def document_embedding(document: DocumentInfo) -> EmbeddingConfig:
+    provider = document.model_provider
+    if provider == "bailian" and not document.embedding_model:
+        raise ValueError("旧百炼文档缺少向量模型信息，请重新入库")
+    model = document.embedding_model or DEFAULT_EMBEDDING_MODELS.get(provider, "")
+    dimension = document.embedding_dim if document.embedding_dim is not None else EMBEDDING_MODELS.get(provider, {}).get(model, 0)
+    return EmbeddingConfig(provider, model, dimension)
 
 
 def _point_id(doc_id: str, chunk_index: int | None = None) -> str:
@@ -77,8 +97,11 @@ def initialize_database() -> QdrantClient:
                 trust_env=False,
             )
             _ensure_collection(client, document_collection(), None)
-            for provider, dimension in config.EMBEDDING_DIM.items():
-                _ensure_collection(client, chunk_collection(provider), dimension)
+            for provider in EMBEDDING_MODELS:
+                settings = config.get_embedding_config(provider)
+                name = chunk_collection(provider, settings)
+                _ensure_collection(client, name, settings.dimension)
+                _ensured_collections.add(name)
             _client = client
             return client
         except _STORE_ERRORS + (ValueError, VectorStoreUnavailable) as exc:
@@ -95,6 +118,16 @@ def close_database():
         if _client is not None:
             _client.close()
             _client = None
+        _ensured_collections.clear()
+
+
+def _ensure_embedding_collection(client, settings: EmbeddingConfig) -> str:
+    name = chunk_collection(settings.provider, settings)
+    with _client_lock:
+        if name not in _ensured_collections:
+            _ensure_collection(client, name, settings.dimension)
+            _ensured_collections.add(name)
+    return name
 
 
 @contextmanager
@@ -121,19 +154,22 @@ def _doc_filter(doc_id: str) -> models.Filter:
     return models.Filter(must=[models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))])
 
 
-def _visible_filter(client, model_provider: str) -> models.Filter | None:
+def _visible_filter(client, model_provider: str, embedding_config: EmbeddingConfig | None = None) -> models.Filter | None:
     """只有最后发布了文档记录的分块才参与检索；失败/中断写入的孤立点不会召回。"""
-    documents = _scroll(client, document_collection(), scroll_filter=models.Filter(must=[
+    conditions = [
         models.FieldCondition(key="model_provider", match=models.MatchValue(value=model_provider)),
         models.FieldCondition(key="status", match=models.MatchValue(value="completed")),
-    ]))
-    ids = [point.payload["doc_id"] for point in documents]
+    ]
+    settings = embedding_config or config.get_embedding_config(model_provider)
+    documents = _scroll(client, document_collection(), scroll_filter=models.Filter(must=conditions))
+    ids = [point.payload["doc_id"] for point in documents if _matches_embedding(point.payload, settings)]
     return models.Filter(must=[models.FieldCondition(key="doc_id", match=models.MatchAny(any=ids))]) if ids else None
 
 
-def _validate_vector(vector: list[float], model_provider: str):
-    chunk_collection(model_provider)
-    dimension = config.EMBEDDING_DIM[model_provider]
+def _validate_vector(vector: list[float], model_provider: str, embedding_config: EmbeddingConfig | None = None):
+    settings = embedding_config or config.get_embedding_config(model_provider)
+    chunk_collection(model_provider, settings)
+    dimension = settings.dimension
     if len(vector) != dimension:
         raise ValueError(f"{model_provider} 向量需要 {dimension} 维，实际为 {len(vector)} 维")
     if not all(math.isfinite(value) for value in vector) or not any(value != 0 for value in vector):
@@ -142,18 +178,19 @@ def _validate_vector(vector: list[float], model_provider: str):
 
 def insert_chunks(doc_id: str, chunks: list[str], vectors: list[list[float]], model_provider: str = "openai", *, document: DocumentInfo):
     """先批量写分块，全部完成后发布文档记录；失败尽力清理分块，不伪装成事务。"""
-    collection = chunk_collection(model_provider)
     if not chunks or len(chunks) != len(vectors):
         raise ValueError("分块与向量数量必须相同且不能为空")
     if document.doc_id != doc_id or document.model_provider != model_provider or document.chunk_count != len(chunks) or document.status != "completed":
         raise ValueError("文档元数据与分块不一致")
+    settings = document_embedding(document)
     if any(not isinstance(content, str) or not content.strip() for content in chunks):
         raise ValueError("分块内容必须为非空文本")
     for vector in vectors:
-        _validate_vector(vector, model_provider)
+        _validate_vector(vector, model_provider, settings)
     with _connection() as client:
         if client.retrieve(document_collection(), [_point_id(doc_id)], with_payload=False):
             raise ValueError("文档已存在，不覆盖已有数据")
+        collection = _ensure_embedding_collection(client, settings)
         batch_size = max(1, config.QDRANT_BATCH_SIZE)
         try:
             for start in range(0, len(chunks), batch_size):
@@ -182,55 +219,82 @@ def list_documents() -> list[DocumentInfo]:
             models.FieldCondition(key="status", match=models.MatchValue(value="completed")),
         ])))
     points.sort(key=lambda point: (point.payload.get("created_at", ""), point.payload["doc_id"]), reverse=True)
-    return [DocumentInfo.model_validate(point.payload) for point in points]
+    return [DocumentInfo.model_validate(point.payload) for point in points if _readable_document(point.payload)]
+
+
+def _readable_document(payload: dict) -> bool:
+    try:
+        document_embedding(DocumentInfo.model_validate(payload))
+        return True
+    except ValueError:
+        return False
+
+
+def _matches_embedding(payload: dict, settings: EmbeddingConfig) -> bool:
+    try:
+        return document_embedding(DocumentInfo.model_validate(payload)) == settings
+    except ValueError:
+        return False
 
 
 def get_document(doc_id: str) -> DocumentInfo | None:
     with _connection() as client:
         points = client.retrieve(document_collection(), [_point_id(doc_id)], with_payload=True)
-    return DocumentInfo.model_validate(points[0].payload) if points and points[0].payload.get("status") == "completed" else None
+    return DocumentInfo.model_validate(points[0].payload) if points and points[0].payload.get("status") == "completed" and _readable_document(points[0].payload) else None
 
 
-def has_chunks(model_provider: str = "openai") -> bool:
-    collection = chunk_collection(model_provider)
+def has_chunks(model_provider: str = "openai", *, embedding_config: EmbeddingConfig | None = None) -> bool:
+    settings = embedding_config or config.get_embedding_config(model_provider)
+    collection = chunk_collection(model_provider, settings)
     with _connection() as client:
-        visible = _visible_filter(client, model_provider)
+        visible = _visible_filter(client, model_provider, settings)
         if visible is None:
             return False
+        _ensure_embedding_collection(client, settings)
         points, _ = client.scroll(collection, scroll_filter=visible, limit=1, with_payload=False, with_vectors=False)
     return bool(points)
 
 
-def search_chunks(query_vector: list[float], model_provider: str = "openai", top_k: int = 5) -> list[dict]:
-    _validate_vector(query_vector, model_provider)
+def search_chunks(query_vector: list[float], model_provider: str = "openai", top_k: int = 5, *, embedding_config: EmbeddingConfig | None = None) -> list[dict]:
+    settings = embedding_config or config.get_embedding_config(model_provider)
+    _validate_vector(query_vector, model_provider, settings)
     if not 1 <= top_k <= 100:
         raise ValueError("top_k 应在 1-100 之间")
     with _connection() as client:
-        visible = _visible_filter(client, model_provider)
+        visible = _visible_filter(client, model_provider, settings)
         if visible is None:
             return []
         points = client.query_points(
-            collection_name=chunk_collection(model_provider), query=query_vector, query_filter=visible,
+            collection_name=_ensure_embedding_collection(client, settings), query=query_vector, query_filter=visible,
             search_params=models.SearchParams(hnsw_ef=max(config.HNSW_EF, top_k)),
             limit=top_k, with_payload=True, with_vectors=False,
         ).points
     return [{"doc_id": point.payload["doc_id"], "content": point.payload["content"], "score": point.score} for point in points]
 
 
-def get_doc_chunks(doc_id: str, model_provider: str = "openai") -> list[dict]:
-    collection = chunk_collection(model_provider)
+def get_doc_chunks(doc_id: str, model_provider: str = "openai", *, embedding_config: EmbeddingConfig | None = None) -> list[dict]:
+    document = get_document(doc_id) if embedding_config is None else None
+    settings = embedding_config or (document_embedding(document) if document else config.get_embedding_config(model_provider))
+    collection = chunk_collection(model_provider, settings)
     with _connection() as client:
+        _ensure_embedding_collection(client, settings)
         points = list(_scroll(client, collection, scroll_filter=_doc_filter(doc_id), with_vectors=True))
     return sorted([{"id": str(point.id), **point.payload, "vector": point.vector} for point in points], key=lambda row: row["chunk_index"])
 
 
 def delete_document(doc_id: str) -> bool:
     with _connection() as client:
-        exists = bool(client.retrieve(document_collection(), [_point_id(doc_id)], with_payload=False))
+        records = client.retrieve(document_collection(), [_point_id(doc_id)], with_payload=True)
+        exists = bool(records)
         # 先撤下发布状态，后删分块，最后删记录；保留删除标记供失败后重试。
         if exists:
             client.set_payload(document_collection(), payload={"status": "deleting"}, points=[_point_id(doc_id)], wait=True)
-        for provider in config.EMBEDDING_DIM:
-            client.delete(chunk_collection(provider), points_selector=_doc_filter(doc_id), wait=True)
+        collections = {chunk_collection(provider) for provider in EMBEDDING_MODELS}
+        if exists and _readable_document(records[0].payload):
+            settings = document_embedding(DocumentInfo.model_validate(records[0].payload))
+            collections.add(chunk_collection(settings.provider, settings))
+        for collection in collections:
+            if client.collection_exists(collection):
+                client.delete(collection, points_selector=_doc_filter(doc_id), wait=True)
         client.delete(document_collection(), points_selector=models.PointIdsList(points=[_point_id(doc_id)]), wait=True)
     return exists

@@ -1,4 +1,5 @@
 import tiktoken
+from starlette.concurrency import run_in_threadpool
 from services.llm_service import call_llm
 
 
@@ -50,7 +51,7 @@ async def semantic_chunk(text: str, model_provider: str = "openai", chat_model: 
         data = json.loads(cleaned)
         chunks = data.get("chunks", [])
     except json.JSONDecodeError:
-        chunks = sliding_window_chunk(text)
+        chunks = await run_in_threadpool(sliding_window_chunk, text)
         return chunks
 
     return [c.strip() for c in chunks if c.strip()]
@@ -65,10 +66,10 @@ async def chunk_text(
     chat_model: str | None = None,
 ) -> list[str]:
     if mode == "sliding":
-        return sliding_window_chunk(text, chunk_size, overlap)
+        return await run_in_threadpool(sliding_window_chunk, text, chunk_size, overlap)
     elif mode == "semantic":
         return await semantic_chunk(text, model_provider, chat_model)
     elif mode == "hybrid":
         return await semantic_chunk(text, model_provider, chat_model)
     else:
-        return sliding_window_chunk(text, chunk_size, overlap)
+        return await run_in_threadpool(sliding_window_chunk, text, chunk_size, overlap)

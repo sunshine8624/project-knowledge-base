@@ -21,11 +21,16 @@ class ModelConfigurationTests(unittest.TestCase):
         self._patch("config.SETTINGS_FILE", str(Path(self.directory.name) / "config" / "settings.json"))
         self._patch("config.UPLOAD_DIR", self.directory.name)
         for key, value in {
+            "MODEL_PROVIDER": "openai",
             "OPENAI_API_KEY": "test-key-original-123456",
             "OPENAI_BASE_URL": "https://models.example/v1",
             "OPENAI_CHAT_MODEL": "default-chat",
             "BAILIAN_API_KEY": "test-bailian-key-123456",
+            "BAILIAN_BASE_URL": "https://bailian.example/compatible-mode/v1",
             "BAILIAN_CHAT_MODEL": "default-bailian",
+            "OPENAI_EMBEDDING_MODEL": "text-embedding-3-small",
+            "BAILIAN_EMBEDDING_MODEL": "text-embedding-v4",
+            "EMBEDDING_DIM": {"openai": 1536, "bailian": 1024},
         }.items():
             self._patch(f"config.{key}", value)
         self.client = TestClient(app, raise_server_exceptions=False)
@@ -89,6 +94,33 @@ class ModelConfigurationTests(unittest.TestCase):
             self.client.post("/api/settings", json={"openai_chat_model": ""})
             self.assertEqual(config.OPENAI_CHAT_MODEL, "env-chat")
 
+    def test_default_provider_is_unique_persisted_and_hot_reloaded(self):
+        for provider in ("bailian", "openai"):
+            with self.subTest(provider=provider):
+                response = self.client.post("/api/settings", json={"default_model_provider": provider})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(config.MODEL_PROVIDER, provider)
+                self.assertEqual(self.client.get("/api/settings").json()["default_model_provider"], provider)
+                self.assertEqual(json.loads(Path(config.SETTINGS_FILE).read_text())["default_model_provider"], provider)
+
+    def test_invalid_default_provider_does_not_replace_saved_configuration(self):
+        self.client.post("/api/settings", json={"default_model_provider": "bailian"})
+        before = Path(config.SETTINGS_FILE).read_bytes()
+        for value in ("", "unknown", ["openai", "bailian"], None):
+            with self.subTest(value=value):
+                response = self.client.post("/api/settings", json={"default_model_provider": value})
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(Path(config.SETTINGS_FILE).read_bytes(), before)
+                self.assertEqual(config.MODEL_PROVIDER, "bailian")
+
+    def test_default_provider_uses_environment_until_a_saved_choice_exists(self):
+        with patch.dict("os.environ", {"MODEL_PROVIDER": "bailian"}):
+            config.reload_from_settings()
+            self.assertEqual(config.MODEL_PROVIDER, "bailian")
+            response = self.client.post("/api/settings", json={"default_model_provider": "openai"})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(config.MODEL_PROVIDER, "openai")
+
     def test_invalid_settings_do_not_replace_existing_file(self):
         self.client.post("/api/settings", json={"openai_chat_model": "saved-chat"})
         before = Path(config.SETTINGS_FILE).read_bytes()
@@ -96,11 +128,130 @@ class ModelConfigurationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(Path(config.SETTINGS_FILE).read_bytes(), before)
 
+    def test_bailian_base_url_is_saved_reloaded_and_used_for_model_requests(self):
+        base_url = "https://workspace.example/compatible-mode/v1"
+        response = self.client.post("/api/settings", json={"bailian_base_url": f"  {base_url}  ", "bailian_api_key": "dummy-bailian-key"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(config.BAILIAN_BASE_URL, base_url)
+        self.assertEqual(self.client.get("/api/settings").json()["bailian_base_url"], base_url)
+        urls = []
+
+        def handler(request):
+            urls.append(str(request.url))
+            return self.handle_upstream(request)
+
+        with patch("services.llm_service._make_http_client", side_effect=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler))):
+            response = self.client.get("/api/settings/models?model_provider=bailian")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(urls, [f"{base_url}/models"])
+
+    def test_bailian_base_url_uses_environment_then_saved_settings(self):
+        with patch.dict("os.environ", {"BAILIAN_BASE_URL": "https://environment.example/v1"}):
+            config.reload_from_settings()
+            self.assertEqual(config.BAILIAN_BASE_URL, "https://environment.example/v1")
+            self.client.post("/api/settings", json={"bailian_base_url": "https://saved.example/v1"})
+            self.assertEqual(config.BAILIAN_BASE_URL, "https://saved.example/v1")
+            self.client.post("/api/settings", json={"bailian_base_url": ""})
+            self.assertEqual(config.BAILIAN_BASE_URL, "https://environment.example/v1")
+        with patch.dict("os.environ", {"BAILIAN_BASE_URL": ""}):
+            config.reload_from_settings()
+            self.assertEqual(config.BAILIAN_BASE_URL, config.BAILIAN_DEFAULT_BASE_URL)
+
     def test_model_list_uses_configured_provider(self):
         response = self.client.get("/api/settings/models?model_provider=openai")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"models": ["chat-a", "chat-b"], "chat_model": "default-chat"})
         self.assertEqual(self.client.get("/api/settings/models?model_provider=invalid").status_code, 422)
+
+    def embedding_change(self, model="text-embedding-3-large", dimension=3072):
+        return {"openai_embedding_model": model, "openai_embedding_dimension": dimension,
+                "embedding_change_confirmation": {"openai": {"model": config.OPENAI_EMBEDDING_MODEL, "dimension": config.EMBEDDING_DIM["openai"]}}}
+
+    def test_embedding_catalog_includes_multiple_models_and_dimensions(self):
+        for provider in ("openai", "bailian"):
+            result = self.client.get(f"/api/settings/embedding-models?model_provider={provider}")
+            self.assertEqual(result.status_code, 200)
+            self.assertGreater(len(result.json()["models"]), 1)
+            self.assertTrue(all(item["dimension"] > 0 for item in result.json()["models"]))
+
+    def test_embedding_change_requires_confirmation_against_current_configuration(self):
+        self.client.post("/api/settings", json={"openai_chat_model": "keep-chat"})
+        before = Path(config.SETTINGS_FILE).read_bytes()
+        for confirmation in (None, True, {"openai": {"model": "outdated-model", "dimension": 1536}}):
+            with self.subTest(confirmation=confirmation), patch("api.settings.validate_embedding_provider", new_callable=AsyncMock) as validate:
+                body = self.embedding_change()
+                body["embedding_change_confirmation"] = confirmation
+                response = self.client.post("/api/settings", json=body)
+                self.assertEqual(response.status_code, 409)
+                validate.assert_not_awaited()
+                self.assertEqual(Path(config.SETTINGS_FILE).read_bytes(), before)
+
+    def test_embedding_change_validates_new_model_before_persisting_and_hot_reloads(self):
+        requests = []
+
+        def handler(request):
+            body = json.loads(request.content)
+            requests.append(body)
+            return httpx.Response(200, json={"object": "list", "data": [{"index": 0, "embedding": [1.0] * body["dimensions"]}], "model": body["model"], "usage": {"prompt_tokens": 1, "total_tokens": 1}})
+
+        body = {**self.embedding_change(), "openai_api_key": "new-embedding-key", "openai_base_url": "https://embedding.example/v1"}
+        with patch("services.embedding_service._make_http_client", side_effect=lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler))):
+            response = self.client.post("/api/settings", json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(requests[0]["model"], "text-embedding-3-large")
+        self.assertEqual(requests[0]["dimensions"], 3072)
+        self.assertEqual(config.OPENAI_EMBEDDING_MODEL, "text-embedding-3-large")
+        self.assertEqual(config.EMBEDDING_DIM["openai"], 3072)
+        public = self.client.get("/api/settings").json()
+        self.assertEqual(public["openai_embedding_dimension"], 3072)
+        self.assertNotEqual(public["openai_api_key"], "new-embedding-key")
+        stored = json.loads(Path(config.SETTINGS_FILE).read_text())
+        self.assertNotIn("embedding_change_confirmation", stored)
+
+    def test_embedding_verification_failure_leaves_all_settings_unchanged(self):
+        self.client.post("/api/settings", json={"openai_chat_model": "keep-chat", "openai_api_key": "keep-key"})
+        before = Path(config.SETTINGS_FILE).read_bytes()
+        with patch("services.embedding_service.generate_embedding", new=AsyncMock(return_value=[0.1, 0.2])):
+            response = self.client.post("/api/settings", json={**self.embedding_change(), "openai_chat_model": "must-not-save"})
+        self.assertEqual(response.status_code, 502, response.text)
+        self.assertEqual(Path(config.SETTINGS_FILE).read_bytes(), before)
+        self.assertEqual(config.OPENAI_CHAT_MODEL, "keep-chat")
+        self.assertEqual(config.OPENAI_EMBEDDING_MODEL, "text-embedding-3-small")
+
+    def test_invalid_embedding_dimensions_and_unconfirmed_custom_model_are_rejected(self):
+        for dimension in (0, -1, 65537, True, 1.5, "1536"):
+            with self.subTest(dimension=dimension):
+                self.assertEqual(self.client.post("/api/settings", json={"openai_embedding_dimension": dimension}).status_code, 422)
+        self.assertEqual(self.client.post("/api/settings", json={"openai_embedding_model": "custom-embedding"}).status_code, 409)
+        self.assertEqual(self.client.post("/api/settings", json={"openai_embedding_dimension": 64}).status_code, 422)
+        self.assertEqual(self.client.post("/api/settings", json=self.embedding_change(dimension=64)).status_code, 422)
+
+    def test_custom_embedding_and_dimension_are_saved_after_confirmation(self):
+        with patch("api.settings.generate_embedding", new=AsyncMock(return_value=[0.1] * 768)) as generate:
+            body = self.embedding_change("vendor/embedding-custom")
+            body.pop("openai_embedding_dimension")
+            response = self.client.post("/api/settings", json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        profile = generate.await_args.kwargs["embedding_config"]
+        self.assertEqual(profile.model, "vendor/embedding-custom")
+        self.assertEqual(config.get_embedding_config().dimension, 768)
+
+    def test_clearing_endpoint_validates_the_default_endpoint_that_will_be_saved(self):
+        with patch.dict("os.environ", {"OPENAI_BASE_URL": ""}), patch("api.settings.validate_embedding_provider", new_callable=AsyncMock) as validate:
+            response = self.client.post("/api/settings", json={**self.embedding_change(), "openai_base_url": ""})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(validate.await_args.kwargs["embedding_config"].base_url, "https://api.openai.com/v1")
+        self.assertEqual(config.OPENAI_BASE_URL, "https://api.openai.com/v1")
+
+    def test_custom_model_invalid_vector_does_not_replace_the_existing_configuration(self):
+        self.client.post("/api/settings", json={"openai_api_key": "keep-key"})
+        before = Path(config.SETTINGS_FILE).read_bytes()
+        with patch("api.settings.generate_embedding", new=AsyncMock(return_value=[0.0] * 64)):
+            body = self.embedding_change("vendor/custom")
+            body.pop("openai_embedding_dimension")
+            response = self.client.post("/api/settings", json=body)
+        self.assertEqual(response.status_code, 502, response.text)
+        self.assertEqual(Path(config.SETTINGS_FILE).read_bytes(), before)
 
     def test_upload_selected_model_is_sent_to_semantic_analysis(self):
         self._patch("api.document.validate_embedding_provider", AsyncMock())
@@ -112,6 +263,55 @@ class ModelConfigurationTests(unittest.TestCase):
         self.assertEqual([item["model"] for item in self.requests], ["upload-chat"])
         self.assertEqual(saved.call_args.kwargs["chat_model"], "upload-chat")
 
+    def test_upload_without_model_selection_uses_saved_default_provider_and_models(self):
+        result = self.client.post("/api/settings", json={
+            "default_model_provider": "bailian", "bailian_chat_model": "document-default-chat",
+            "bailian_api_key": "dummy-bailian-key", "bailian_base_url": "https://bailian.example/v1",
+        })
+        self.assertEqual(result.status_code, 200, result.text)
+        validate = self._patch("api.document.validate_embedding_provider", AsyncMock())
+        embed = self._patch("api.document.generate_embeddings", AsyncMock(return_value=[[0.1] * 1024]))
+        insert = self._patch("api.document.insert_chunks")
+        saved = self._patch("api.document._save_chunk_results")
+        response = self.client.post("/api/document/upload", files={"file": ("sample.txt", "文档内容".encode(), "text/plain")}, data={"chunk_mode": "semantic"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["model_provider"], "bailian")
+        self.assertEqual([item["model"] for item in self.requests], ["document-default-chat"])
+        self.assertEqual(validate.await_args.args[0], "bailian")
+        self.assertEqual(embed.await_args.kwargs["embedding_config"].provider, "bailian")
+        self.assertEqual(insert.call_args.kwargs["document"].model_provider, "bailian")
+        self.assertEqual(saved.call_args.kwargs["chat_model"], "document-default-chat")
+
+    def test_answer_model_provider_does_not_change_default_embedding_provider(self):
+        async def tokens():
+            yield "回答"
+
+        for route in ("/api/query", "/api/query/stream"):
+            with self.subTest(route=route), patch("config.MODEL_PROVIDER", "bailian"), \
+                    patch("api.query.has_chunks", return_value=True) as available, \
+                    patch("api.query.generate_embedding", new=AsyncMock(return_value=[0.1])) as embed, \
+                    patch("api.query.search_chunks", return_value=[{"content": "参考内容", "score": 0.8}]) as search, \
+                    patch("api.query.rerank_chunks", new=AsyncMock(return_value=[{"content": "参考内容", "score": 0.8}])) as rerank, \
+                    patch("api.query.generate_answer", new=AsyncMock(return_value=("回答", "prompt"))) as answer, \
+                    patch("api.query.stream_answer", new=AsyncMock(return_value=(tokens(), "prompt"))) as stream:
+                response = self.client.post(route, json={"question": "问题", "chat_model_provider": "openai", "chat_model": "any-answer-model"})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(available.call_args.kwargs["model_provider"], "bailian")
+                self.assertEqual(embed.await_args.kwargs["model_provider"], "bailian")
+                self.assertEqual(search.call_args.kwargs["model_provider"], "bailian")
+                self.assertEqual(rerank.await_args.kwargs["model_provider"], "openai")
+                selected = stream if route.endswith("/stream") else answer
+                self.assertEqual(selected.await_args.kwargs["model_provider"], "openai")
+                self.assertEqual(selected.await_args.kwargs["chat_model"], "any-answer-model")
+
+    def test_omitted_query_provider_resolves_latest_default_for_each_request(self):
+        for provider in ("bailian", "openai"):
+            with self.subTest(provider=provider), patch("config.MODEL_PROVIDER", provider), \
+                    patch("api.query.has_chunks", return_value=False) as available:
+                response = self.client.post("/api/query", json={"question": "问题"})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(available.call_args.kwargs["model_provider"], provider)
+
     def test_sliding_does_not_call_chat_model(self):
         self._patch("api.document.validate_embedding_provider", AsyncMock())
         self._patch("services.chunk_service.sliding_window_chunk", return_value=["文档内容"])
@@ -121,6 +321,44 @@ class ModelConfigurationTests(unittest.TestCase):
         response = self.client.post("/api/document/upload", files={"file": ("sample.txt", b"content", "text/plain")}, data={"chunk_mode": "sliding", "chat_model": "unused-chat"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.requests, [])
+
+    def test_upload_keeps_embedding_snapshot_when_settings_change_during_chunking(self):
+        original = config.get_embedding_config("openai")
+        validate = self._patch("api.document.validate_embedding_provider", AsyncMock())
+        generate = self._patch("api.document.generate_embeddings", AsyncMock(return_value=[[1.0] * 1536]))
+        insert = self._patch("api.document.insert_chunks")
+        saved = self._patch("api.document._save_chunk_results")
+
+        async def chunk(*args, **kwargs):
+            config.OPENAI_EMBEDDING_MODEL = "different-embedding"
+            config.EMBEDDING_DIM = {"openai": 768, "bailian": 1024}
+            return ["处理中切换了配置"]
+
+        self._patch("api.document.chunk_text", AsyncMock(side_effect=chunk))
+        response = self.client.post("/api/document/upload", files={"file": ("sample.txt", b"content", "text/plain")})
+        self.assertEqual(response.status_code, 200, response.text)
+        snapshot = validate.await_args.kwargs["embedding_config"]
+        self.assertEqual(snapshot, original)
+        self.assertIs(generate.await_args.kwargs["embedding_config"], snapshot)
+        self.assertEqual(insert.call_args.kwargs["document"].embedding_model, original.model)
+        self.assertEqual(insert.call_args.kwargs["document"].embedding_dim, original.dimension)
+        self.assertIs(saved.call_args.kwargs["embedding_config"], snapshot)
+
+    def test_query_keeps_embedding_snapshot_across_availability_embedding_and_search(self):
+        original = config.get_embedding_config("openai")
+
+        def available(**kwargs):
+            config.OPENAI_EMBEDDING_MODEL = "different-embedding"
+            config.EMBEDDING_DIM = {"openai": 768, "bailian": 1024}
+            return True
+
+        self._patch("api.query.has_chunks", side_effect=available)
+        generate = self._patch("api.query.generate_embedding", AsyncMock(return_value=[1.0]))
+        search = self._patch("api.query.search_chunks", return_value=[])
+        response = self.client.post("/api/query", json={"question": "问题"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(generate.await_args.kwargs["embedding_config"], original)
+        self.assertIs(generate.await_args.kwargs["embedding_config"], search.call_args.kwargs["embedding_config"])
 
     def test_question_selection_controls_rerank_and_answer(self):
         self.prepare_query()

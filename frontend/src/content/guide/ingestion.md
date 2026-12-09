@@ -10,7 +10,7 @@ flowchart TB
   C --> D["清洗文本"]
   D --> E["Embedding 预检<br/>权限 + 维度"]
   E --> F["分块<br/>滑动窗口 / 语义"]
-  F --> G["批量生成向量<br/>默认每批 32 个"]
+  F --> G["批量生成向量<br/>OpenAI 32 个 / 百炼最多 10 个"]
   G --> H["Qdrant 分块写入<br/>完成后发布文档"]
   H --> I["导出 JSON / Markdown<br/>分块内容与向量预览"]
 ```

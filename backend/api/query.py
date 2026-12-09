@@ -1,4 +1,5 @@
 import json
+import config
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
@@ -14,16 +15,17 @@ router = APIRouter(prefix="/api", tags=["query"])
 
 def empty_knowledge_message(model_provider: str) -> str:
     provider = "百炼" if model_provider == "bailian" else "OpenAI / 兼容接口"
-    return f"当前选择的「{provider}」知识库暂无可检索片段，请先上传文档，并使用与文档入库一致的模型服务商。"
+    return f"当前选择的「{provider}」知识库暂无可检索片段，请先上传文档，并使用与文档入库一致的服务商、向量模型和维度。"
 
 
 async def retrieve_hits(req: QueryRequest) -> list[dict]:
+    embedding_config = config.get_embedding_config(req.model_provider)
     # 文档总数不能代表当前服务商的向量空间；检查对应集合中已发布的分块。
     # 查询失败应继续抛出数据库错误，而不是被当作空知识库处理。
-    if not await run_in_threadpool(has_chunks, model_provider=req.model_provider):
+    if not await run_in_threadpool(has_chunks, model_provider=req.model_provider, embedding_config=embedding_config):
         return []
-    query_vector = await generate_embedding(req.question, model_provider=req.model_provider)
-    return await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k)
+    query_vector = await generate_embedding(req.question, model_provider=req.model_provider, embedding_config=embedding_config)
+    return await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k, embedding_config=embedding_config)
 
 
 async def rerank_chunks(question: str, chunks: list[dict], model_provider: str = "openai", chat_model: str | None = None) -> list[dict]:
@@ -62,13 +64,15 @@ async def rerank_chunks(question: str, chunks: list[dict], model_provider: str =
 
 @router.post("/query", response_model=QueryResponse)
 async def query(req: QueryRequest):
+    answer_provider = req.chat_model_provider or req.model_provider
+    req = req.model_copy(update={"chat_model": req.chat_model or config.get_chat_model(answer_provider)})
     hits = await retrieve_hits(req)
 
     if not hits:
         return QueryResponse(answer=empty_knowledge_message(req.model_provider), contexts=[], retrieval=[], status="empty_knowledge_base")
 
     if req.use_rerank:
-        hits = await rerank_chunks(req.question, hits, model_provider=req.model_provider, chat_model=req.chat_model)
+        hits = await rerank_chunks(req.question, hits, model_provider=answer_provider, chat_model=req.chat_model)
 
     retrieval = []
     for hit in hits:
@@ -79,7 +83,7 @@ async def query(req: QueryRequest):
         ))
 
     contexts = [hit["content"] for hit in hits]
-    answer, prompt = await generate_answer(req.question, contexts, model_provider=req.model_provider, chat_model=req.chat_model)
+    answer, prompt = await generate_answer(req.question, contexts, model_provider=answer_provider, chat_model=req.chat_model)
 
     return QueryResponse(
         answer=answer,
@@ -92,6 +96,8 @@ async def query(req: QueryRequest):
 
 @router.post("/query/stream")
 async def query_stream(req: QueryRequest):
+    answer_provider = req.chat_model_provider or req.model_provider
+    req = req.model_copy(update={"chat_model": req.chat_model or config.get_chat_model(answer_provider)})
     async def event_generator():
         hits = await retrieve_hits(req)
 
@@ -102,7 +108,7 @@ async def query_stream(req: QueryRequest):
             return
 
         if req.use_rerank:
-            hits = await rerank_chunks(req.question, hits, model_provider=req.model_provider, chat_model=req.chat_model)
+            hits = await rerank_chunks(req.question, hits, model_provider=answer_provider, chat_model=req.chat_model)
 
         retrieval = []
         for hit in hits:
@@ -113,7 +119,7 @@ async def query_stream(req: QueryRequest):
             })
 
         contexts = [hit["content"] for hit in hits]
-        gen, prompt = await stream_answer(req.question, contexts, model_provider=req.model_provider, chat_model=req.chat_model)
+        gen, prompt = await stream_answer(req.question, contexts, model_provider=answer_provider, chat_model=req.chat_model)
 
         metadata = {
             "retrieval": retrieval,

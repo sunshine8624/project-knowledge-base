@@ -10,13 +10,15 @@ from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from starlette.concurrency import run_in_threadpool
 from models.schema import DocumentInfo
 import config
+from embedding_models import EmbeddingConfig
 from services.extract_service import extract_text
 from services.clean_service import clean_text
 from services.chunk_service import chunk_text, count_tokens
 from services.embedding_service import generate_embeddings, validate_embedding_provider
 from services.api_error_service import api_error_status, describe_api_error
+from services.upload_progress_service import start_upload, update_upload, get_upload_progress
 from services.qdrant_service import (
-    insert_chunks, get_doc_chunks, get_document, chunk_collection,
+    insert_chunks, get_doc_chunks, get_document, chunk_collection, document_embedding,
     list_documents as list_stored_documents,
     delete_document as delete_stored_document,
 )
@@ -49,9 +51,36 @@ async def upload_document(
     chunk_mode: str = Form("sliding"),
     chunk_size: int = Form(500),
     overlap: int = Form(100),
-    model_provider: str = Form("openai"),
+    model_provider: str | None = Form(None),
     chat_model: str | None = Form(None, min_length=1, max_length=200),
+    upload_id: uuid.UUID | None = Form(None),
 ):
+    progress_id = str(upload_id) if upload_id else None
+    if progress_id:
+        start_upload(progress_id)
+    try:
+        return await _process_document(file, chunk_mode, chunk_size, overlap, model_provider, chat_model, progress_id)
+    except BaseException:
+        update_upload(progress_id, "error")
+        raise
+
+
+@router.get("/upload-progress/{upload_id}")
+def upload_progress(upload_id: uuid.UUID):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(get_upload_progress(str(upload_id)), headers={"Cache-Control": "no-store"})
+
+
+async def _process_document(
+    file: UploadFile,
+    chunk_mode: str,
+    chunk_size: int,
+    overlap: int,
+    model_provider: str | None,
+    chat_model: str | None,
+    progress_id: str | None,
+):
+    model_provider = model_provider or config.MODEL_PROVIDER
     if chunk_size < 50 or chunk_size > 5000:
         raise HTTPException(status_code=400, detail="chunk_size 应在 50-5000 之间")
     if overlap < 0 or overlap >= chunk_size:
@@ -60,6 +89,8 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="model_provider 仅支持 openai 或 bailian")
     if chunk_mode not in ("sliding", "semantic", "hybrid"):
         raise HTTPException(status_code=400, detail="chunk_mode 仅支持 sliding/semantic/hybrid")
+    embedding_config = config.get_embedding_config(model_provider)
+    chat_model = chat_model or config.get_chat_model(model_provider)
 
     filename = file.filename or "unknown"
     file_ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "txt"
@@ -73,18 +104,21 @@ async def upload_document(
     with open(save_path, "wb") as f:
         f.write(content)
 
+    update_upload(progress_id, "extracting", doc_id=doc_id, model_provider=model_provider)
     async with _processing_stage(doc_id, "提取文本"):
-        raw_text = extract_text(save_path, file_ext)
-        cleaned = clean_text(raw_text)
+        raw_text = await run_in_threadpool(extract_text, save_path, file_ext)
+        cleaned = await run_in_threadpool(clean_text, raw_text)
 
     if not cleaned.strip():
         raise HTTPException(status_code=400, detail="文档内容为空")
 
     # 先确认向量模型可用，避免先花几分钟调用聊天模型，最后才发现无法入库。
+    update_upload(progress_id, "validating")
     async with _processing_stage(doc_id, "向量接口检查"):
-        await validate_embedding_provider(model_provider)
+        await validate_embedding_provider(model_provider, embedding_config=embedding_config)
 
     logger.info("Upload doc_id=%s mode=%s provider=%s chat_model=%s characters=%s", doc_id, chunk_mode, model_provider, chat_model or "provider_default", len(cleaned))
+    update_upload(progress_id, "chunking")
     async with _processing_stage(doc_id, "文档分块"):
         chunks = await chunk_text(
             cleaned,
@@ -98,22 +132,28 @@ async def upload_document(
     if not chunks:
         raise HTTPException(status_code=400, detail="文档内容为空，无法分块")
 
+    update_upload(progress_id, "embedding", completed=0, total=len(chunks))
     async with _processing_stage(doc_id, "生成向量"):
-        vectors = await generate_embeddings(chunks, model_provider=model_provider)
+        progress_options = {"on_progress": lambda completed, total: update_upload(progress_id, "embedding", completed=completed, total=total)} if progress_id else {}
+        vectors = await generate_embeddings(chunks, model_provider=model_provider, embedding_config=embedding_config, **progress_options)
     doc_info = DocumentInfo(
         doc_id=doc_id,
         filename=filename,
         chunk_count=len(chunks),
         status="completed",
         model_provider=model_provider,
+        embedding_model=embedding_config.model,
+        embedding_dim=embedding_config.dimension,
         chunk_mode=chunk_mode,
         chunk_size=chunk_size,
         overlap=overlap,
     )
+    update_upload(progress_id, "storing", completed=len(chunks), total=len(chunks))
     async with _processing_stage(doc_id, "写入知识库"):
         await run_in_threadpool(insert_chunks, doc_id, chunks, vectors, model_provider=model_provider, document=doc_info)
 
-    _save_chunk_results(
+    update_upload(progress_id, "exporting")
+    await run_in_threadpool(_save_chunk_results,
         doc_id=doc_id,
         filename=filename,
         chunks=chunks,
@@ -123,8 +163,10 @@ async def upload_document(
         overlap=overlap,
         model_provider=model_provider,
         chat_model=(chat_model or (config.BAILIAN_CHAT_MODEL if model_provider == "bailian" else config.OPENAI_CHAT_MODEL)) if chunk_mode != "sliding" else None,
+        embedding_config=embedding_config,
     )
 
+    update_upload(progress_id, "completed")
     return {
         "doc_id": doc_id,
         "filename": filename,
@@ -156,8 +198,9 @@ def get_vector_data(doc_id: str):
     if document is None:
         raise HTTPException(status_code=404, detail="文档不存在")
     provider = document.model_provider
-    rows = get_doc_chunks(doc_id, model_provider=provider)
-    dim = config.EMBEDDING_DIM[provider]
+    embedding_config = document_embedding(document)
+    rows = get_doc_chunks(doc_id, model_provider=provider, embedding_config=embedding_config)
+    dim = embedding_config.dimension
     records = []
     for row in rows:
         vec = row.get("vector", [])
@@ -175,7 +218,7 @@ def get_vector_data(doc_id: str):
         })
     return {
         "database": "Qdrant",
-        "collection": chunk_collection(provider),
+        "collection": chunk_collection(provider, embedding_config),
         "schema": {
             "fields": [
                 {"name": "id", "type": "UUID", "primary_key": True},
@@ -221,8 +264,10 @@ def _save_chunk_results(
     overlap: int,
     model_provider: str,
     chat_model: str | None = None,
+    embedding_config: EmbeddingConfig | None = None,
 ):
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    embedding_config = embedding_config or config.get_embedding_config(model_provider)
 
     json_data = {
         "doc_id": doc_id,
@@ -233,6 +278,8 @@ def _save_chunk_results(
             "chunk_size": chunk_size,
             "overlap": overlap,
             "model_provider": model_provider,
+            "embedding_model": embedding_config.model,
+            "embedding_dim": embedding_config.dimension,
             "chat_model": chat_model,
         },
         "total_chunks": len(chunks),

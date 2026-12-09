@@ -19,7 +19,7 @@ const pipeline = [
   { title: '文档上传', detail: 'PDF · DOCX · TXT · MD', Icon: ArrowUpTrayIcon, href: '/' },
   { title: '解析与清洗', detail: '提取可检索文本', Icon: DocumentTextIcon, href: '/guide/ingestion' },
   { title: '文本分块', detail: '窗口 / 语义策略', Icon: DocumentDuplicateIcon, href: '/guide/ingestion', accent: true },
-  { title: 'Embedding', detail: '1536 / 768 维', Icon: CpuChipIcon, href: '/guide/rag-concepts' },
+  { title: 'Embedding', detail: '1536 / 1024 维', Icon: CpuChipIcon, href: '/guide/rag-concepts' },
   { title: 'Qdrant', detail: 'HNSW · COSINE', Icon: CircleStackIcon, href: '/guide/storage' },
   { title: '语义召回', detail: 'Top K 候选片段', Icon: MagnifyingGlassIcon, href: '/guide/retrieval' },
   { title: '可选重排', detail: 'LLM 相关性评分', Icon: FunnelIcon, href: '/guide/retrieval', accent: true },

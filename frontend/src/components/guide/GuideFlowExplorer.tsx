@@ -13,7 +13,7 @@ const flows: { id: string; label: string; status: string; route: string; steps: 
       { title: '解析与清洗', subtitle: '让不同文件变成纯文本', detail: '按文件格式提取文本，清理多余空白和噪音。当前 PDF 解析不包含 OCR，扫描件需要先确认能否提取文字。', input: '原始文档', output: '清洗后的文本' },
       { title: '向量接口预检', subtitle: '先检查权限与维度', detail: '用短文本调用 Embedding，确认接口可用且返回正确维度，避免完成耗时语义分析后才发现无法入库。', input: '服务商配置 + 短测试文本', output: '接口可用与维度校验' },
       { title: '文本分块', subtitle: '滑动窗口 / 语义策略', detail: '把文本组织成可检索片段。滑动窗口使用 token 计数和 overlap；语义模式目前有 8000 字符截断限制，混合模式仍待补齐。', input: '文本 + 分块策略', output: '有序文本片段' },
-      { title: '生成 Embedding', subtitle: '默认每批 32 个片段', detail: '将分块批量转换为向量，并检查接口结果数量与顺序。文档和问题需要使用同一向量空间才能正确比较。', input: '文本片段列表', output: '1536 / 768 维向量' },
+      { title: '生成 Embedding', subtitle: 'OpenAI 每批 32 个 · 百炼最多 10 个', detail: '将分块批量转换为向量，并检查接口结果数量与顺序。文档和问题需要使用同一向量空间才能正确比较。', input: '文本片段列表', output: '1536 / 1024 维向量' },
       { title: '写入并发布', subtitle: 'Qdrant', detail: '先分批写入 Qdrant 分块，完成后发布文档记录。写入失败时尽力清理，未发布分块不会被召回；导出文件独立生成。', input: '文档信息 + 片段 + 向量', output: '可查询的文档与向量索引' },
     ],
   },

@@ -18,6 +18,8 @@ export interface DocumentInfo {
   chunk_count: number
   status: string
   model_provider: string
+  embedding_model?: string
+  embedding_dim?: number
   chunk_mode: string
   chunk_size: number
   overlap: number
@@ -38,27 +40,54 @@ export interface QueryResponse {
   prompt?: string
 }
 
+export interface UploadProcessingProgress {
+  stage: 'extracting' | 'validating' | 'chunking' | 'embedding' | 'storing' | 'exporting' | 'completed' | 'error'
+  completed: number
+  total: number
+  doc_id?: string
+  model_provider?: string
+}
+
 export async function uploadDocument(
   file: File,
   options: {
     chunk_mode: string
     chunk_size: number
     overlap: number
-    model_provider: string
-    chat_model?: string
   },
   onUploadProgress?: (progress: { loaded: number; total?: number; complete: boolean }) => void,
+  onProcessingProgress?: (progress: UploadProcessingProgress) => void,
 ) {
   const formData = new FormData()
   formData.append('file', file)
   formData.append('chunk_mode', options.chunk_mode)
   formData.append('chunk_size', String(options.chunk_size))
   formData.append('overlap', String(options.overlap))
-  formData.append('model_provider', options.model_provider)
-  if (options.chat_model) formData.append('chat_model', options.chat_model)
 
-  const res = await api.post('/document/upload', formData, { onUploadProgress: event => onUploadProgress?.({ loaded: event.loaded, total: event.total, complete: event.progress === 1 || (event.total !== undefined && event.loaded >= event.total) }) })
-  return res.data
+  const uploadId = crypto.randomUUID()
+  formData.append('upload_id', uploadId)
+  const controller = new AbortController()
+  let polling = true
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const poll = async () => {
+    try {
+      const response = await api.get<UploadProcessingProgress>(`/document/upload-progress/${uploadId}`, { signal: controller.signal, timeout: 5000 })
+      if (polling) onProcessingProgress?.(response.data)
+    } catch {
+      // 文件尚未到达时可能返回 404；上传结果始终以主请求为准。
+    } finally {
+      if (polling) timer = setTimeout(() => void poll(), 700)
+    }
+  }
+  if (onProcessingProgress) void poll()
+  try {
+    const res = await api.post('/document/upload', formData, { onUploadProgress: event => onUploadProgress?.({ loaded: event.loaded, total: event.total, complete: event.progress === 1 || (event.total !== undefined && event.loaded >= event.total) }) })
+    return res.data
+  } finally {
+    polling = false
+    clearTimeout(timer)
+    controller.abort()
+  }
 }
 
 export async function getDocumentList(): Promise<DocumentInfo[]> {
@@ -85,6 +114,8 @@ export interface ChunkResults {
     overlap: number
     model_provider: string
     chat_model?: string | null
+    embedding_model?: string
+    embedding_dim?: number
   }
   total_chunks: number
   chunks: ChunkDetail[]
@@ -114,32 +145,57 @@ export async function deleteDocument(docId: string) {
 }
 
 export interface AppSettings {
+  default_model_provider: 'openai' | 'bailian'
   openai_api_key: string
   openai_base_url: string
   openai_chat_model: string
+  openai_embedding_model: string
+  openai_embedding_dimension: number
   bailian_api_key: string
+  bailian_base_url: string
   bailian_chat_model: string
+  bailian_embedding_model: string
+  bailian_embedding_dimension: number
 }
 
 export async function getSettings(): Promise<AppSettings> {
   const res = await api.get('/settings')
+  if (!['openai', 'bailian'].includes(res.data?.default_model_provider)) {
+    throw new Error('后端尚未提供默认服务配置，请更新后端服务后重试')
+  }
   return res.data
 }
 
-export async function saveSettings(settings: Partial<AppSettings>): Promise<{ message: string }> {
-  const res = await api.post('/settings', settings)
+export type EmbeddingChangeConfirmation = Partial<Record<'openai' | 'bailian', { model: string; dimension: number }>>
+
+export async function saveSettings(settings: Partial<AppSettings>, confirmation?: EmbeddingChangeConfirmation): Promise<{ message: string }> {
+  const res = await api.post('/settings', { ...settings, ...(confirmation ? { embedding_change_confirmation: confirmation } : {}) })
   return res.data
+}
+
+export interface EmbeddingModelOption { id: string; dimension: number }
+
+export async function getEmbeddingModels(provider: string): Promise<{ models: EmbeddingModelOption[] }> {
+  const res = await api.get('/settings/embedding-models', { params: { model_provider: provider } })
+  const models: unknown = res.data?.models
+  if (!Array.isArray(models) || !models.every(model => model && typeof model.id === 'string' && Number.isInteger(model.dimension) && model.dimension > 0)) {
+    throw new Error('后端暂未提供有效的向量模型目录，请更新后端服务后重试')
+  }
+  return { models }
 }
 
 export async function getAvailableModels(modelProvider: string): Promise<{ models: string[]; chat_model: string }> {
   const res = await api.get('/settings/models', { params: { model_provider: modelProvider } })
-  return res.data
+  if (!Array.isArray(res.data?.models) || !res.data.models.every((model: unknown) => typeof model === 'string')) {
+    throw new Error('模型接口未返回有效列表，请检查服务地址后重试')
+  }
+  return { models: res.data.models, chat_model: typeof res.data.chat_model === 'string' ? res.data.chat_model : '' }
 }
 
 export async function queryKnowledge(
   question: string,
   options: {
-    model_provider: string
+    chat_model_provider?: string
     chat_model?: string
     top_k: number
     use_rerank: boolean
@@ -168,7 +224,7 @@ export interface StreamCallbacks {
 export async function queryKnowledgeStream(
   question: string,
   options: {
-    model_provider: string
+    chat_model_provider?: string
     chat_model?: string
     top_k: number
     use_rerank: boolean

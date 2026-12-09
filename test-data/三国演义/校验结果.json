@@ -1,0 +1,22 @@
+{
+  "三国演义_完整版120回_简体_UTF-8.txt": {
+    "bytes": 1787183,
+    "characters_excluding_whitespace": 593525,
+    "chapter_count": 120,
+    "shortest_chapter_characters": 2755,
+    "longest_chapter_characters": 7278,
+    "first_chapter": "第一回：宴桃园豪杰三结义，斩黄巾英雄首立功",
+    "last_chapter": "第一二○回：荐杜预老将献新谋，降孙皓三分归一统",
+    "sha256": "faebd9734b3123a757b63166d2c58dc4bcf327cfdc582f3b7cfb5cb8969894f2"
+  },
+  "三国演义_完整版120回_繁体_UTF-8.txt": {
+    "bytes": 1787118,
+    "characters_excluding_whitespace": 593525,
+    "chapter_count": 120,
+    "shortest_chapter_characters": 2755,
+    "longest_chapter_characters": 7278,
+    "first_chapter": "第一回：宴桃園豪傑三結義，斬黃巾英雄首立功",
+    "last_chapter": "第一二○回：薦杜預老將獻新謀，降孫皓三分歸一統",
+    "sha256": "2ba10c31785b81d65e53bb5ae8868649cdac2a3e937d22f2eeaae30bbc42cbe1"
+  }
+}

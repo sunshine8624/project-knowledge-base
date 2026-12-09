@@ -24,7 +24,7 @@
 | 部分 | 回答什么 | 本项目示例 |
 | --- | --- | --- |
 | `id` | 这是哪一个点 | 根据文档 ID 与分块顺序生成的 UUIDv5 |
-| `vector` | 文本在语义空间中的坐标 | OpenAI 1536 维或百炼 768 维 |
+| `vector` | 文本在语义空间中的坐标 | OpenAI 1536 维或百炼 1024 维 |
 | `payload` | 这个向量属于谁、原文是什么 | `doc_id`、`chunk_index`、`content` |
 
 ```mermaid
@@ -122,7 +122,7 @@ finally:
 
 图中顶部是集合 `quickstart_demo`，每个卡片对应一个 point；卡片的 payload 包含 `name`、`type`，Vectors 区域的 Length 为 4。它把代码里的 `collection`、`PointStruct` 和 `VectorParams(size=4)` 对应到了可见页面。
 
-在当前项目里打开 [本机 Dashboard](http://localhost:6333/dashboard)，应检查 `rag_documents`、`rag_chunks_openai`、`rag_chunks_bailian`。分块点应该有 UUID、正确维度和 `doc_id / chunk_index / content`；文档目录没有向量，不能把它当成语义检索集合。集合为空时先检查是否真正上传成功，以及选择了哪个服务商。
+在当前项目里打开 [本机 Dashboard](http://localhost:6333/dashboard)，应检查 `rag_documents`、`rag_chunks_openai`、`rag_chunks_bailian_v4`。分块点应该有 UUID、正确维度和 `doc_id / chunk_index / content`；文档目录没有向量，不能把它当成语义检索集合。集合为空时先检查是否真正上传成功，以及选择了哪个服务商。
 
 ## Qdrant 保存文档与向量
 
@@ -132,7 +132,7 @@ finally:
 %% title: Qdrant 的文档记录与分块集合
 flowchart TB
   D["rag_documents<br/>无向量 · 文档 payload"] --> O["rag_chunks_openai<br/>1536 维 · COSINE"]
-  D --> B["rag_chunks_bailian<br/>768 维 · COSINE"]
+  D --> B["rag_chunks_bailian_v4<br/>1024 维 · COSINE"]
   O --> P["payload: doc_id / chunk_index / content"]
   B --> P
 ```
@@ -141,13 +141,13 @@ flowchart TB
 | --- | --- | --- |
 | `rag_documents` | 文件名、分块数、模式、参数、服务商、时间、状态 | 已发布文档目录 |
 | `rag_chunks_openai` | 分块文本、顺序、`doc_id`、1536 维向量 | OpenAI 语义检索 |
-| `rag_chunks_bailian` | 分块文本、顺序、`doc_id`、768 维向量 | 百炼语义检索 |
+| `rag_chunks_bailian_v4` | 分块文本、顺序、`doc_id`、1024 维向量 | 百炼语义检索 |
 
 集合名默认以 `rag` 开头，可通过 `QDRANT_COLLECTION_PREFIX` 隔离环境。点 ID 使用根据文档 ID 和分块序号生成的 UUIDv5，重试会写入同一个点。`doc_id` 是 payload 的 keyword 字段，并建立过滤索引；它不是关系数据库外键。
 
 ## 向量空间与 HNSW
 
-OpenAI 当前模型输出 1536 维，百炼输出 768 维，查询只选择对应服务商的集合。应用启动时校验已有集合的维度和距离类型，避免把向量写入错误空间。
+OpenAI 当前模型输出 1536 维，百炼输出 1024 维，查询只选择对应服务商的集合。应用启动时校验已有集合的维度和距离类型，避免把向量写入错误空间。
 
 HNSW 用分层近邻图减少比较次数。默认 `m=16`、`ef_construct=200`，查询使用 `hnsw_ef=max(64, top_k)`。小集合可能直接扫描，索引实际构建由 Qdrant 优化器管理。
 
@@ -189,7 +189,7 @@ flowchart TB
   K --> R["可选 LLM 重排"] --> A["参考片段进入回答 Prompt"]
 ```
 
-上方二维实验使用明确设定的单位向量，实时计算余弦并排序，用来观察方向、Top K、过滤对候选的影响。真实模型输出 768 或 1536 维，二维图并非真实 Embedding 的投影。HNSW 是近似搜索；实验中的全量排序不用于证明索引召回率或性能。
+上方二维实验使用明确设定的单位向量，实时计算余弦并排序，用来观察方向、Top K、过滤对候选的影响。真实模型输出 1024 或 1536 维，二维图并非真实 Embedding 的投影。HNSW 是近似搜索；实验中的全量排序不用于证明索引召回率或性能。
 
 `Top K` 是候选数量，`hnsw_ef` 是近似搜索的候选探索宽度。增大探索宽度通常会增加计算成本，是否提高实际召回率需要评测；HNSW 的 `m` 和 `ef_construct` 则影响图的构建。当前产品未开放最低分阈值，也未提供按文档类型筛选的查询接口，上方类型过滤属于教学实验。
 

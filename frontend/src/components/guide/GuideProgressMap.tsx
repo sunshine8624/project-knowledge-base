@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRightIcon, CheckIcon, CheckCircleIcon, CodeBracketIcon, CubeTransparentIcon, DocumentTextIcon, FlagIcon, PauseIcon, PlayIcon, RectangleGroupIcon, ShareIcon, ShieldCheckIcon } from '../icons'
+import { ArrowRightIcon, CheckIcon, CheckCircleIcon, CodeBracketIcon, CubeTransparentIcon, FlagIcon, PauseIcon, PlayIcon, RectangleGroupIcon } from '../icons'
 import { milestoneStatus, progressCounts, progressReviewedAt, projectMilestones } from '../../content/guide/progress'
 import '../../styles/guide-progress-banner.css'
 
@@ -21,13 +21,7 @@ export default function GuideProgressMap() {
   const [selectedIndex, setSelectedIndex] = useState(initialIndex >= 0 ? initialIndex : 0)
   const [playing, setPlaying] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
-  const [bannerAnimation, setBannerAnimation] = useState(true)
-  const [bannerVisible, setBannerVisible] = useState(false)
-  const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || !document.hidden)
-  const bannerRef = useRef<HTMLDivElement>(null)
   const selected = projectMilestones[selectedIndex]
-  const bannerStages = ['P0', 'P1', 'P4'].map(id => projectMilestones.findIndex(item => item.id === id)).filter(index => index >= 0)
-  const bannerIcons = [DocumentTextIcon, ShieldCheckIcon, ShareIcon]
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -43,16 +37,6 @@ export default function GuideProgressMap() {
   }, [location.hash])
 
   useEffect(() => {
-    const banner = bannerRef.current
-    if (!banner) return
-    const observer = new IntersectionObserver(entries => setBannerVisible(entries.some(entry => entry.isIntersecting)), { threshold: .08 })
-    observer.observe(banner)
-    const visibility = () => setPageVisible(!document.hidden)
-    document.addEventListener('visibilitychange', visibility)
-    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', visibility) }
-  }, [])
-
-  useEffect(() => {
     if (!playing) return
     const timer = window.setTimeout(() => {
       if (selectedIndex === projectMilestones.length - 1) setPlaying(false)
@@ -64,14 +48,6 @@ export default function GuideProgressMap() {
   const select = (index: number) => { setPlaying(false); setSelectedIndex(index) }
 
   return <section className={`guide-progress ${playing ? 'is-playing' : ''}`} aria-label="交互式项目进展图">
-    <div ref={bannerRef} className="progress-banner-shell" style={{ '--progress-banner-play-state': bannerAnimation && bannerVisible && pageVisible && !reducedMotion ? 'running' : 'paused' } as CSSProperties}>
-      <div className="progress-banner-layout"><div className="progress-banner-copy"><span className="progress-banner-eyebrow">项目建设路线</span><h2>从 RAG 起步，<br />把每一步做扎实。</h2><p>先修可靠性与证据，再逐步加入知识管理、Agent 和智能问数。</p><span className="progress-banner-copy-hint"><ArrowRightIcon />点击阶段，查看交付与验收</span></div>
-      <div className="progress-banner-route"><div className="progress-banner-route-heading"><span>建设路线示意</span><button type="button" aria-pressed={bannerAnimation && !reducedMotion} disabled={reducedMotion} aria-label={bannerAnimation ? '暂停路线示意动画' : '播放路线示意动画'} title={reducedMotion ? '已遵循系统减少动态效果设置，节点仍可手动选择' : '仅控制示意连线，不切换当前选中阶段'} onClick={() => setBannerAnimation(value => !value)}>{bannerAnimation && !reducedMotion ? <PauseIcon /> : <PlayIcon />}{bannerAnimation && !reducedMotion ? '暂停动画' : '播放动画'}</button></div><div className="progress-banner-mini-route">{bannerStages.map((index, order) => {
-        const item = projectMilestones[index]
-        const Icon = bannerIcons[order]
-        return <button type="button" key={item.id} className={`progress-banner-mini-node is-${item.status}`} aria-pressed={selectedIndex === index} aria-controls="guide-milestone-detail" onClick={() => select(index)} style={{ '--progress-banner-step': order } as CSSProperties}><span className="progress-banner-mini-top"><span className="progress-banner-mini-icon"><Icon /></span><span className="progress-banner-mini-id">{item.id}</span></span><strong>{item.title}</strong><span className="progress-banner-mini-subtitle">{item.subtitle}</span><span className="progress-banner-mini-status">{milestoneStatus[item.status].label}</span></button>
-      })}</div><p className="progress-banner-route-note">连线动画用于讲解建设顺序，非实时任务进度。</p></div></div>
-    </div>
     <div className="guide-progress-metrics"><div><strong>{String(progressCounts.completed).padStart(2, '0')}</strong><span>已完成的基线</span></div><div><strong>{String(progressCounts.next).padStart(2, '0')}</strong><span>下一步优先阶段</span></div><div><strong>{String(progressCounts.planned).padStart(2, '0')}</strong><span>后续规划阶段</span></div><p>状态核对于 {progressReviewedAt}<br /><span>按阶段计数，非工作量完成率</span></p></div>
     <div className="guide-progress-map-heading"><div><h3>项目演进地图</h3><p>主线按顺序推进，权限与评测贯穿建设过程。</p></div><button type="button" className="guide-progress-play" aria-pressed={playing} aria-controls="guide-milestone-detail" disabled={reducedMotion} title={reducedMotion ? '已按系统减少动态效果设置关闭自动播放，可手动选择节点' : undefined} onClick={() => { if (!playing) setSelectedIndex(0); setPlaying(!playing) }}>{playing ? <PauseIcon /> : <PlayIcon />}{playing ? '暂停导览' : '播放路线导览'}</button></div>
     <div className="guide-progress-map">

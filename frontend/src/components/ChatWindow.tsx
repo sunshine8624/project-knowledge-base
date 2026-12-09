@@ -40,8 +40,7 @@ function RetrievalScores({ hits, messageIndex }: { hits: RetrievalHit[]; message
   }}><span>片段 {String(index + 1).padStart(2, '0')}</span><span className="knowledge-evidence-track"><i style={{ '--evidence-ratio': Math.max(0, Math.min(1, hit.score)), '--evidence-delay': `${index * 65}ms` } as CSSProperties} /></span><strong>{hit.score.toFixed(4)}</strong></button>)}</div>
 }
 
-export default function ChatWindow() {
-  const [input, setInput] = useState('')
+export default function ChatWindow({ sessionId: requestedSessionId }: { sessionId?: string }) {
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState<number | null>(null)
   const [copyError, setCopyError] = useState('')
@@ -50,7 +49,12 @@ export default function ChatWindow() {
   const [followTail, setFollowTail] = useState(true)
   const [selectedSuggestion, setSelectedSuggestion] = useState('')
   const store = useAppStore()
-  const messages = store.chatMessages
+  const sessions = Array.isArray(store.chatSessions) ? store.chatSessions : []
+  const session = sessions.find(item => item.id === (requestedSessionId || store.activeChatId)) || sessions[0]
+  const sessionId = session?.id || requestedSessionId || store.activeChatId
+  const messages = Array.isArray(session?.messages) ? session.messages : []
+  const input = typeof session?.draft === 'string' ? session.draft : ''
+  const setInput = (value: string) => store.setChatDraft(sessionId, value)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const conversationRef = useRef<HTMLDivElement>(null)
@@ -60,10 +64,21 @@ export default function ChatWindow() {
   const mountedRef = useRef(true)
   const reducedMotion = useReducedMotion()
 
+  const stopResponse = () => {
+    const controller = abortRef.current
+    if (!controller || controller.signal.aborted) return
+    controller.abort()
+    const state = useAppStore.getState()
+    const currentSession = state.chatSessions.find(item => item.id === sessionId)
+    const currentMessages = Array.isArray(currentSession?.messages) ? currentSession.messages : []
+    const last = currentMessages[currentMessages.length - 1]
+    if (last && ['retrieving', 'generating'].includes(last.status ?? '')) state.updateLastMessage(sessionId, { status: 'stopped' })
+  }
+
   useEffect(() => {
     mountedRef.current = true
-    return () => { mountedRef.current = false; abortRef.current?.abort() }
-  }, [])
+    return () => { mountedRef.current = false; stopResponse() }
+  }, [sessionId])
   useEffect(() => {
     if (!messages.length || !followTailRef.current) return
     const frame = requestAnimationFrame(() => {
@@ -94,13 +109,16 @@ export default function ChatWindow() {
   const handleSend = async (questionOverride?: string, retryIndex?: number) => {
     const question = (questionOverride ?? input).trim()
     if (!question || busyRef.current) return
+    const current = useAppStore.getState()
+    const currentSession = current.chatSessions.find(item => item.id === sessionId)
+    if (!currentSession) return
+    const currentMessages = Array.isArray(currentSession.messages) ? currentSession.messages : []
     busyRef.current = true
     const controller = new AbortController()
     abortRef.current = controller
-    const current = useAppStore.getState()
-    if (retryIndex === current.chatMessages.length - 1 && current.chatMessages[retryIndex]?.role === 'assistant') {
-      current.updateLastMessage({ content: '', status: 'retrieving', error: undefined, retrieval: undefined, contexts: undefined, prompt: undefined, useRerank: undefined })
-    } else current.setChatMessages([...current.chatMessages, { role: 'user', content: question }, { role: 'assistant', content: '', status: 'retrieving' }])
+    if (retryIndex === currentMessages.length - 1 && currentMessages[retryIndex]?.role === 'assistant') {
+      current.updateLastMessage(sessionId, { content: '', status: 'retrieving', error: undefined, retrieval: undefined, contexts: undefined, prompt: undefined, useRerank: undefined })
+    } else current.setChatMessages(sessionId, [...currentMessages, { role: 'user', content: question }, { role: 'assistant', content: '', status: 'retrieving' }])
     if (questionOverride === undefined) { setInput(''); setSelectedSuggestion('') }
     followTailRef.current = true
     setFollowTail(true)
@@ -108,33 +126,32 @@ export default function ChatWindow() {
     setLoading(true)
     try {
       await queryKnowledgeStream(question, {
-        model_provider: current.modelProvider,
-        chat_model: current.chatModels[current.modelProvider],
+        chat_model_provider: currentSession.chatModel?.provider,
+        chat_model: currentSession.chatModel?.model,
         top_k: current.topK,
         use_rerank: current.useRerank,
       }, {
         onMetadata: data => {
           if (!controller.signal.aborted) {
             if (data.status !== 'empty_knowledge_base') setResponsePhase('generating')
-            useAppStore.getState().updateLastMessage({ status: data.status === 'empty_knowledge_base' ? 'empty' : 'generating', retrieval: data.retrieval, contexts: data.contexts, useRerank: data.use_rerank, prompt: data.prompt })
+            useAppStore.getState().updateLastMessage(sessionId, { status: data.status === 'empty_knowledge_base' ? 'empty' : 'generating', retrieval: data.retrieval, contexts: data.contexts, useRerank: data.use_rerank, prompt: data.prompt })
           }
         },
-        onDelta: content => { if (!controller.signal.aborted) { setResponsePhase('generating'); useAppStore.getState().appendToLastMessage(content) } },
+        onDelta: content => { if (!controller.signal.aborted) { setResponsePhase('generating'); useAppStore.getState().appendToLastMessage(sessionId, content) } },
         onDone: () => {
           if (controller.signal.aborted) return
           const state = useAppStore.getState()
-          const last = state.chatMessages[state.chatMessages.length - 1]
+          const chat = state.chatSessions.find(item => item.id === sessionId)
+          const chatMessages = Array.isArray(chat?.messages) ? chat.messages : []
+          const last = chatMessages[chatMessages.length - 1]
           if (last?.status === 'empty') return
           const answer = last?.content.trim()
-          state.updateLastMessage(answer ? { status: 'completed' } : { status: 'error', error: '模型接口结束了响应，但没有返回回答内容。请重新提问或检查模型配置。' })
+          state.updateLastMessage(sessionId, answer ? { status: 'completed' } : { status: 'error', error: '模型接口结束了响应，但没有返回回答内容。请重新提问或检查模型配置。' })
         },
-        onError: error => { if (!controller.signal.aborted) useAppStore.getState().updateLastMessage({ status: 'error', error: error.message }) },
+        onError: error => { if (!controller.signal.aborted) useAppStore.getState().updateLastMessage(sessionId, { status: 'error', error: error.message }) },
       }, controller.signal)
-      if (controller.signal.aborted) {
-        useAppStore.getState().updateLastMessage({ status: 'stopped' })
-      }
     } catch (error) {
-      useAppStore.getState().updateLastMessage({ status: 'error', error: error instanceof Error ? error.message : '请求发生错误，请重试。' })
+      if (!controller.signal.aborted) useAppStore.getState().updateLastMessage(sessionId, { status: 'error', error: error instanceof Error ? error.message : '请求发生错误，请重试。' })
     } finally {
       busyRef.current = false
       abortRef.current = null
@@ -149,7 +166,7 @@ export default function ChatWindow() {
   }
 
   return <section className={`workspace-card knowledge-chat-window ${messages.length ? 'has-messages' : ''}`} aria-label="知识库问答">
-    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><AssistantIcon /></span>知识助手 <small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空聊天记录" title="清空聊天记录" onClick={() => { if (window.confirm('确定清空当前浏览器中保存的聊天记录？')) store.clearChatMessages() }}><TrashIcon /></button>}</div></div>
+    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><AssistantIcon /></span><span className="knowledge-chat-current-title" title={session?.title}>{session?.title || '新对话'}</span><small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空当前对话消息" title="清空当前对话消息" onClick={() => { if (window.confirm('确定清空当前对话的所有消息？其他历史对话会保留。')) store.clearChatMessages(sessionId) }}><TrashIcon /></button>}</div></div>
     <div ref={conversationRef} className="knowledge-chat-conversation" aria-label="问答记录" onScroll={() => {
       const element = conversationRef.current
       if (!element) return
@@ -184,7 +201,7 @@ export default function ChatWindow() {
     </div>
     <div className="knowledge-chat-compose-area">
       {!followTail && messages.length > 0 && <button type="button" className="knowledge-jump-latest" onClick={() => { followTailRef.current = true; setFollowTail(true); const element = conversationRef.current; if (element) element.scrollTo({ top: element.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' }) }}><ArrowDownIcon />回到最新消息</button>}
-      <div className={`knowledge-chat-composer ${loading ? 'is-busy' : ''} ${input.trim() ? 'has-input' : ''}`}><textarea ref={inputRef} rows={2} value={input} onChange={event => { setInput(event.target.value); setSelectedSuggestion('') }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend() } }} placeholder="关于你的资料，你想了解什么？" aria-label="输入问题" aria-describedby="knowledge-chat-input-help" /><div className="knowledge-composer-bottom"><span className="knowledge-composer-context" title="基于已上传资料回答"><BookOpenIcon /><span>基于已上传资料回答</span></span><div className="knowledge-composer-actions"><ModelSelector usage="chat" variant="composer" disabled={loading} />{loading ? <button type="button" className="knowledge-stop-button" onClick={() => abortRef.current?.abort()} aria-label="停止回答" title="停止回答"><StopIcon /></button> : <button type="button" className="knowledge-send-button" onClick={() => void handleSend()} disabled={!input.trim()} aria-label="发送消息" title="发送消息"><ArrowUpIcon /></button>}</div></div></div>
+      <div className={`knowledge-chat-composer ${loading ? 'is-busy' : ''} ${input.trim() ? 'has-input' : ''}`}><textarea ref={inputRef} rows={2} value={input} onChange={event => { setInput(event.target.value); setSelectedSuggestion('') }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend() } }} placeholder="关于你的资料，你想了解什么？" aria-label="输入问题" aria-describedby="knowledge-chat-input-help" /><div className="knowledge-composer-bottom"><span className="knowledge-composer-context" title="基于已上传资料回答"><BookOpenIcon /><span>基于已上传资料回答</span></span><div className="knowledge-composer-actions"><ModelSelector sessionId={sessionId} disabled={loading} />{loading ? <button type="button" className="knowledge-stop-button" onClick={stopResponse} aria-label="停止回答" title="停止回答"><StopIcon /></button> : <button type="button" className="knowledge-send-button" onClick={() => void handleSend()} disabled={!input.trim()} aria-label="发送消息" title="发送消息"><ArrowUpIcon /></button>}</div></div></div>
       <div className="knowledge-chat-footnote"><span>记录仅保存在当前浏览器，每次提问独立检索；历史消息暂不作为模型上下文。</span><span id="knowledge-chat-input-help" className="knowledge-chat-shortcut">Enter 发送 · Shift + Enter 换行</span></div>
       {copyError && <p className="knowledge-copy-error" role="status">{copyError}</p>}
     </div>

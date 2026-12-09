@@ -14,7 +14,7 @@ from openai import APITimeoutError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config
 from main import app
-from services.embedding_service import generate_embeddings, validate_embedding_provider
+from services.embedding_service import generate_embedding, generate_embeddings, validate_embedding_provider
 from services.llm_service import call_llm
 
 
@@ -103,6 +103,41 @@ class RequestDeadlineTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as error:
                 await validate_embedding_provider()
         self.assertIn("1536", error.exception.detail)
+
+
+class BailianEmbeddingTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.requests = []
+
+    def make_http_client(self):
+        def handler(request):
+            body = json.loads(request.content)
+            self.requests.append((request, body))
+            inputs = body["input"] if isinstance(body["input"], list) else [body["input"]]
+            return httpx.Response(200, json={"data": [{"index": index, "embedding": [float(text)] + [0.0] * 1023} for index, text in reversed(list(enumerate(inputs)))], "model": body["model"], "object": "list", "usage": {"prompt_tokens": 0, "total_tokens": 0}})
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+    async def test_query_and_preflight_use_v4_dimensions_and_configured_endpoint(self):
+        with patch("config.BAILIAN_API_KEY", "dummy-bailian-key"), \
+                patch("config.BAILIAN_BASE_URL", "https://workspace.example/compatible-mode/v1"), \
+                patch("services.embedding_service._make_http_client", side_effect=self.make_http_client):
+            vector = await generate_embedding("1", "bailian")
+        self.assertEqual(len(vector), 1024)
+        request, body = self.requests[0]
+        self.assertEqual(str(request.url), "https://workspace.example/compatible-mode/v1/embeddings")
+        self.assertEqual(request.headers["authorization"], "Bearer dummy-bailian-key")
+        self.assertEqual(body["model"], "text-embedding-v4")
+        self.assertEqual(body["dimensions"], 1024)
+
+    async def test_document_batches_respect_v4_limit_and_keep_result_order(self):
+        with patch("config.BAILIAN_API_KEY", "dummy-bailian-key"), \
+                patch("config.EMBEDDING_BATCH_SIZE", 32), \
+                patch("services.embedding_service._make_http_client", side_effect=self.make_http_client):
+            vectors = await generate_embeddings([str(i) for i in range(23)], "bailian")
+        self.assertEqual([len(body["input"]) for _, body in self.requests], [10, 10, 3])
+        self.assertEqual([vector[0] for vector in vectors], list(range(23)))
+        self.assertTrue(all(len(vector) == 1024 for vector in vectors))
+        self.assertTrue(all(body["model"] == "text-embedding-v4" and body["dimensions"] == 1024 for _, body in self.requests))
 
 
 if __name__ == "__main__":

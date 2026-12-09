@@ -23,6 +23,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy backend source
 COPY backend/ ./
 
+# 构建时断网验证词表完整性，避免首次上传才发现需要下载。
+RUN --network=none python -c "import config, tiktoken; tiktoken.get_encoding('cl100k_base')"
+
 # Copy frontend build output
 COPY --from=frontend-build /app/frontend/dist ./static
 
