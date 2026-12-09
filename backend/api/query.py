@@ -6,10 +6,24 @@ from openai import APIError
 from services.api_error_service import describe_api_error
 from models.schema import QueryRequest, QueryResponse, RetrievalHit
 from services.embedding_service import generate_embedding
-from services.pgvector_service import search_chunks, VectorStoreUnavailable
+from services.pgvector_service import has_chunks, search_chunks, VectorStoreUnavailable
 from services.llm_service import generate_answer, stream_answer
 
 router = APIRouter(prefix="/api", tags=["query"])
+
+
+def empty_knowledge_message(model_provider: str) -> str:
+    provider = "百炼" if model_provider == "bailian" else "OpenAI / 兼容接口"
+    return f"当前选择的「{provider}」知识库暂无可检索片段，请先上传文档，并使用与文档入库一致的模型服务商。"
+
+
+async def retrieve_hits(req: QueryRequest) -> list[dict]:
+    # 文档总数不能代表当前服务商的向量空间；直接检查对应分块表。
+    # 查询失败应继续抛出数据库错误，而不是被当作空知识库处理。
+    if not await run_in_threadpool(has_chunks, model_provider=req.model_provider):
+        return []
+    query_vector = await generate_embedding(req.question, model_provider=req.model_provider)
+    return await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k)
 
 
 async def rerank_chunks(question: str, chunks: list[dict], model_provider: str = "openai", chat_model: str | None = None) -> list[dict]:
@@ -48,11 +62,10 @@ async def rerank_chunks(question: str, chunks: list[dict], model_provider: str =
 
 @router.post("/query", response_model=QueryResponse)
 async def query(req: QueryRequest):
-    query_vector = await generate_embedding(req.question, model_provider=req.model_provider)
-    hits = await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k)
+    hits = await retrieve_hits(req)
 
     if not hits:
-        return QueryResponse(answer="未找到相关文档内容，请先上传文档。", contexts=[])
+        return QueryResponse(answer=empty_knowledge_message(req.model_provider), contexts=[], retrieval=[], status="empty_knowledge_base")
 
     if req.use_rerank:
         hits = await rerank_chunks(req.question, hits, model_provider=req.model_provider, chat_model=req.chat_model)
@@ -80,12 +93,11 @@ async def query(req: QueryRequest):
 @router.post("/query/stream")
 async def query_stream(req: QueryRequest):
     async def event_generator():
-        query_vector = await generate_embedding(req.question, model_provider=req.model_provider)
-        hits = await run_in_threadpool(search_chunks, query_vector, model_provider=req.model_provider, top_k=req.top_k)
+        hits = await retrieve_hits(req)
 
         if not hits:
-            yield f"event: metadata\ndata: {json.dumps({'retrieval': [], 'contexts': [], 'use_rerank': False, 'prompt': ''})}\n\n"
-            yield f"event: delta\ndata: {json.dumps({'content': '未找到相关文档内容，请先上传文档。'})}\n\n"
+            yield f"event: metadata\ndata: {json.dumps({'retrieval': [], 'contexts': [], 'use_rerank': False, 'prompt': '', 'status': 'empty_knowledge_base'})}\n\n"
+            yield f"event: delta\ndata: {json.dumps({'content': empty_knowledge_message(req.model_provider)}, ensure_ascii=False)}\n\n"
             yield "event: done\ndata: {}\n\n"
             return
 

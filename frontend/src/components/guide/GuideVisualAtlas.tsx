@@ -128,7 +128,7 @@ export default function GuideVisualAtlas() {
       positions.sse = [4, 81]
     }
     return {
-      animation: false, textStyle,
+      animation: !reducedMotion, animationDuration: 750, animationDurationUpdate: 650, textStyle,
       grid: { left: 89, right: 89, top: includePlanned ? 78 : 66, bottom: includePlanned ? 70 : 85 },
       xAxis: { type: 'value', min: 0, max: 4, interval: 1, position: 'top', axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { margin: 27, color: '#8590a5', fontSize: 12, fontWeight: 500, formatter: (value: number) => {
         const labels = includePlanned ? ['交互与治理', '服务与状态', '知识与编排', '模型与研究', '存储与交付'] : ['前端入口', '后端服务', '知识加工', '模型服务', '存储与交付']
@@ -146,7 +146,7 @@ export default function GuideVisualAtlas() {
       }, backgroundColor: '#fff', borderColor: '#e4e7ec', textStyle: { color: '#344054', fontSize: 13, lineHeight: 23 }, padding: [12, 15] },
       aria: { enabled: true, description: `固定分层的系统架构图，展示 ${availableNodes.length} 个模块。点击节点高亮自身与直连关系，位置保持不变。虚线为规划；下方选择框提供同等说明。` },
       series: [{
-        type: 'graph', layout: 'none', coordinateSystem: 'cartesian2d', roam: false, draggable: false,
+        id: 'atlas-system-relationships', type: 'graph', layout: 'none', coordinateSystem: 'cartesian2d', roam: false, draggable: false,
         edgeSymbol: ['none', 'arrow'], edgeSymbolSize: [0, 6], symbolKeepAspect: true,
         label: { show: true, position: 'inside', fontSize: 14, lineHeight: 23, color: '#344054',
           rich: { title: { fontSize: 14, fontWeight: 600, lineHeight: 24 }, description: { fontSize: 12, fontWeight: 400, lineHeight: 22, color: '#667085' } },
@@ -176,7 +176,7 @@ export default function GuideVisualAtlas() {
           const planned = [edge.source, edge.target].some(id => getAtlasAvailability(systemNodes.find(node => node.id === id)!) !== 'current')
           const connected = edge.source === systemSelected || edge.target === systemSelected
           const returning = edge.source === 'sse' && edge.target === 'react'
-          return { source: edge.source, target: edge.target, value: edge.label, lineStyle: {
+          return { id: `${edge.source}-${edge.target}`, source: edge.source, target: edge.target, value: edge.label, lineStyle: {
             color: connected ? '#6879cf' : planned ? '#a5aec7' : '#b3bdcf', width: connected ? 1.9 : 1.25, type: planned ? 'dashed' : 'solid',
             curveness: returning ? .20 : edge.source === 'knowledge' && edge.target === 'parsing' ? -.20 : edge.source === 'knowledge' && edge.target === 'pgvector' ? -.18 : edge.source === 'api' && edge.target === 'pgvector' ? -.15 : 0,
             opacity: connected ? .95 : includePlanned ? .40 : .72,
@@ -184,7 +184,7 @@ export default function GuideVisualAtlas() {
         }),
       }],
     }
-  }, [availableNodes, includePlanned, systemFlow, systemSelected, flow])
+  }, [availableNodes, includePlanned, systemFlow, systemSelected, flow, reducedMotion])
 
   const knowledgeOption = useMemo<EChartsCoreOption>(() => {
     const toTreeData = (node: AtlasNode): Record<string, unknown> => {

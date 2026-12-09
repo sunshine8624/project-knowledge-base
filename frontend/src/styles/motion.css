@@ -1,0 +1,58 @@
+.animated-number { font-variant-numeric: tabular-nums; }
+.workspace-shell button, .guide-app button { -webkit-tap-highlight-color: transparent; }
+.workspace-content-width > .workspace-page, .workspace-content-width > .dashboard-page, .guide-chapter-heading { animation: motion-page-arrive .4s cubic-bezier(.2,.7,.3,1) both; }
+[data-motion-reveal=visible] { animation: motion-reveal .55s cubic-bezier(.2,.7,.3,1) both; }
+.workspace-primary-button, .workspace-secondary-button, .configuration-save, .guide-lab-playback button, .theme-switcher-trigger { transition: background .18s, color .18s, border-color .18s, box-shadow .18s, transform .18s; }
+.workspace-primary-button:active:not(:disabled), .workspace-secondary-button:active:not(:disabled), .configuration-save:active:not(:disabled), .theme-switcher-trigger:active { transform: scale(.97); }
+.workspace-shell .workspace-primary-button:disabled { color: var(--app-muted); background: var(--app-surface-3); border-color: var(--app-border); box-shadow: none; transform: none; }
+.workspace-card { transition: border-color .2s, box-shadow .2s; }
+.dashboard-capability:hover .dashboard-capability-icon > svg, .knowledge-chat-suggestions button:hover > span > svg:first-child { transform: translateY(-2px) rotate(-5deg); }
+.dashboard-capability-icon > svg, .knowledge-chat-suggestions button > span > svg, .workspace-nav-item > svg { transition: transform .25s; }
+.workspace-nav-item:hover > svg:first-child { transform: translateX(2px); }
+.workspace-command-trigger:hover { border-color: var(--app-accent-border); }
+.configuration-field > input, .configuration-field > select, .configuration-secret, .knowledge-search { transition: border-color .2s, box-shadow .2s, background .2s; }
+.configuration-modes > button { transition: background .25s, border-color .25s, transform .2s; }
+.configuration-modes > button:active:not(:disabled) { transform: scale(.985); }
+.knowledge-document-table tbody tr { transition: background .2s; }
+.knowledge-document-table tbody tr:hover { background: var(--app-surface-2); }
+.knowledge-document-table tbody tr { animation: motion-row-arrive .35s ease both; }
+.knowledge-document-table tbody tr:nth-child(2) { animation-delay: .035s; }
+.knowledge-document-table tbody tr:nth-child(3) { animation-delay: .07s; }
+.knowledge-document-table tbody tr:nth-child(4) { animation-delay: .105s; }
+.knowledge-detail-dialog[open], .guide-figure-dialog[open], .workspace-command-dialog[open] { animation: motion-dialog-arrive .23s cubic-bezier(.2,.7,.3,1) both; }
+.knowledge-detail-dialog::backdrop, .guide-figure-dialog::backdrop, .workspace-command-dialog::backdrop { animation: motion-backdrop-arrive .2s ease both; }
+.knowledge-chunk-card, .knowledge-vector-card, .configuration-notice { animation: motion-row-arrive .3s ease both; }
+.guide-page-pagination a { transition: background .2s, border-color .2s; }
+.guide-page-pagination a > svg { transition: transform .2s; }
+.guide-page-pagination a:first-child:hover > svg { transform: translateX(-3px); }
+.guide-page-pagination a:last-child:hover > svg { transform: translateX(3px); }
+.guide-toc nav a { transition: color .2s, border-color .2s, background .2s; }
+.guide-reading-progress { position: fixed; z-index: 50; left: 0; top: 71px; width: 100%; height: 2px; background: transparent; pointer-events: none; }
+.guide-reading-progress > span { display: block; height: 100%; width: 100%; transform-origin: left; background: var(--app-teal); transition: transform .12s linear; }
+.dashboard-pipeline-player .dashboard-pipeline-step { border: 0; background: transparent; cursor: pointer; }
+.dashboard-pipeline-player .dashboard-pipeline-step[aria-pressed=true] .dashboard-pipeline-icon { color: var(--app-on-accent); background: var(--app-accent); border-color: var(--app-accent); transform: translateY(-3px); }
+.dashboard-pipeline-player .dashboard-pipeline-icon { transition: transform .4s, color .4s, background .4s; }
+.dashboard-pipeline-player .dashboard-pipeline-step[aria-pressed=true] .dashboard-pipeline-arrow { color: var(--app-teal); animation: motion-arrow-travel 1.25s ease-in-out infinite; animation-play-state: var(--pipeline-play-state); }
+.dashboard-pipeline-player-controls { display: inline-flex; align-items: center; gap: 8px; }
+.dashboard-pipeline-player-controls > small { color: var(--app-muted); font-size: 10px; }
+.dashboard-pipeline-player-controls > button { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 6px 9px; background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 6px; color: var(--app-text-2); }
+.dashboard-pipeline-player-controls svg { width: 12px; height: 12px; }
+.dashboard-pipeline-narrative { display: flex; align-items: center; gap: 20px; padding: 17px 22px; border-top: 1px solid var(--app-border); }
+.dashboard-pipeline-narrative > div { min-width: 0; animation: motion-row-arrive .4s ease both; flex: 1; }
+.dashboard-pipeline-narrative span { display: block; font-size: 10px; color: var(--app-muted); margin-bottom: 5px; }
+.dashboard-pipeline-narrative strong { font-size: 13px; font-weight: 550; color: var(--app-text); }
+.dashboard-pipeline-narrative p { color: var(--app-muted); font-size: 12px; line-height: 1.8; margin-top: 5px; }
+.dashboard-pipeline-narrative > a { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--app-text-2); white-space: nowrap; }
+.dashboard-pipeline-narrative > a > svg { width: 12px; height: 12px; }
+.dashboard-pipeline-sample { display: flex; align-items: center; gap: 8px; min-width: 140px; max-width: 230px; color: var(--app-text-2); padding: 10px 12px; border-radius: 7px; background: var(--app-surface-2); font: 10px ui-monospace,monospace; }
+.dashboard-pipeline-sample > i { display: inline-block; width: 4px; height: 4px; flex-shrink: 0; background: var(--app-teal); border-radius: 50%; }
+@keyframes motion-page-arrive { from { opacity: .4; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes motion-reveal { from { opacity: .25; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes motion-row-arrive { from { opacity: .25; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes motion-dialog-arrive { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes motion-backdrop-arrive { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-arrow-travel { 50% { transform: translateX(5px); } }
+@media (max-width: 650px) { .dashboard-pipeline-narrative { flex-wrap: wrap; gap: 12px; padding: 17px; } .dashboard-pipeline-sample { order: 3; max-width: none; width: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-motion-reveal], .workspace-shell *, .guide-app *, .guide-figure-dialog *, .knowledge-detail-dialog * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

@@ -26,6 +26,7 @@ class RetrievalHit(BaseModel):
 class QueryResponse(BaseModel):
     answer: str
     contexts: list[str]
+    status: Literal["answered", "empty_knowledge_base"] = "answered"
     retrieval: Optional[list[RetrievalHit]] = None
     use_rerank: bool = False
     prompt: Optional[str] = None

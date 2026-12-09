@@ -74,6 +74,8 @@ docker compose up -d --build
 
 Compose 使用 `pgvector/pgvector:0.8.0-pg16`，只启动 PostgreSQL 和应用两个服务。向量和文档信息保存在 `postgres_data` 数据卷；文件、分块导出和 API 配置分别保存在原有应用数据卷中。
 
+模型缓存卷 `app_models` 挂载到 `/app/model_cache`，与 Python 源码包 `/app/models` 分开。旧配置把缓存卷挂在源码目录，会遮住镜像中的新 `models/schema.py`，导致重建后仍加载旧响应结构。升级时保持原 Compose 项目名和 `app_models` 卷名，仅更新挂载目标后重新创建应用容器；卷内容原样保留，无需删除或迁移。不要使用 `docker compose down -v`，该命令会删除持久化数据卷。
+
 `deploy/docker-compose.yml` 同样从当前仓库构建应用；安装脚本下载本仓库源码后构建，确保数据库配置与应用版本匹配。已有 Milvus 数据请先按下方“旧 Milvus 数据迁移”操作。
 
 启动完成后：

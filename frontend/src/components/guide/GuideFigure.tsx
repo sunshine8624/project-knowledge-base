@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowsPointingOutIcon, MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 
-function FigureDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+function FigureDialog({ title, children, toolbar, onClose }: { title: string; children: ReactNode; toolbar?: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [scale, setScale] = useState(1)
   const titleId = useId()
@@ -23,6 +23,7 @@ function FigureDialog({ title, children, onClose }: { title: string; children: R
           <button type="button" aria-label="关闭图表" onClick={onClose}><XMarkIcon /></button>
         </div>
       </header>
+      {toolbar}
       <div className="guide-figure-dialog-scroll">
         <div className="guide-figure-dialog-content" style={{ width: `${scale * 100}%` }}>{children}</div>
       </div>
@@ -32,13 +33,14 @@ function FigureDialog({ title, children, onClose }: { title: string; children: R
   )
 }
 
-export default function GuideFigure({ title, children, kind = 'diagram' }: { title: string; children: ReactNode; kind?: 'diagram' | 'image' }) {
+export default function GuideFigure({ title, children, kind = 'diagram', toolbar }: { title: string; children: ReactNode; kind?: 'diagram' | 'image'; toolbar?: ReactNode }) {
   const [expanded, setExpanded] = useState(false)
   return (
     <div className={`guide-figure guide-figure-${kind}`}>
       <div className="guide-figure-heading"><span><small>{kind === 'diagram' ? 'DIAGRAM' : 'ILLUSTRATION'}</small>{title}</span><button type="button" onClick={() => setExpanded(true)} aria-label={`放大图表：${title}`}><ArrowsPointingOutIcon />放大查看</button></div>
+      {toolbar}
       <button type="button" className="guide-figure-preview" onClick={() => setExpanded(true)} aria-label={`打开图表：${title}`}>{children}</button>
-      {expanded && <FigureDialog title={title} onClose={() => setExpanded(false)}>{children}</FigureDialog>}
+      {expanded && <FigureDialog title={title} toolbar={toolbar} onClose={() => setExpanded(false)}>{children}</FigureDialog>}
     </div>
   )
 }

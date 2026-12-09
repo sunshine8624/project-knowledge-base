@@ -1,0 +1,42 @@
+.guide-animated-diagram { min-width: 0; }
+.guide-diagram-tour { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 11px 17px 0; background: var(--app-surface); color: var(--app-text-2); border-bottom: 1px solid var(--app-border); }
+.guide-diagram-tour-label { display: flex; align-items: center; gap: 7px; font-size: 12px; white-space: nowrap; }
+.guide-diagram-tour-label > span { width: 5px; height: 5px; border-radius: 50%; background: var(--app-muted); }
+.guide-diagram-tour-label > span.is-playing { background: var(--app-teal); }
+.guide-diagram-tour-label small { font-size: 10px; color: var(--app-muted); margin-left: 3px; }
+.guide-diagram-tour-actions { display: flex; align-items: center; gap: 5px; min-width: 0; margin-left: auto; }
+.guide-diagram-tour-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 29px; min-width: 29px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-surface-2); color: var(--app-text-2); font: inherit; font-size: 11px; cursor: pointer; }
+.guide-diagram-tour-actions button > svg { width: 12px; height: 12px; }
+.guide-diagram-tour-actions button:hover:not(:disabled) { color: var(--app-accent); border-color: var(--app-accent-border); }
+.guide-diagram-tour-actions button:disabled { opacity: .45; cursor: default; }
+.guide-diagram-tour-actions .guide-diagram-tour-play { padding: 0 9px; white-space: nowrap; }
+.guide-diagram-tour-actions select { max-width: 200px; min-width: 100px; height: 29px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-surface); color: var(--app-text-2); font: inherit; font-size: 11px; padding: 0 6px; text-overflow: ellipsis; }
+.guide-diagram-tour-actions button:focus-visible, .guide-diagram-tour-actions select:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
+.guide-diagram-tour-progress { display: flex; flex: 0 0 100%; gap: 3px; height: 2px; margin-top: 1px; }
+.guide-diagram-tour-progress i { flex: 1; background: var(--app-surface-3); transition: background .3s; }
+.guide-diagram-tour-progress i.is-read { background: var(--app-accent-border); }
+.guide-diagram-tour-progress i.is-current { background: var(--app-teal); }
+.guide-mermaid-motion .node, .guide-mermaid-motion .stateGroup, .guide-mermaid-motion .mindmap-node { transition: opacity .35s; }
+.guide-mermaid-motion [data-guide-active="false"] { opacity: .72; }
+.guide-mermaid-motion [data-guide-active="true"] { opacity: 1; }
+.guide-mermaid-motion [data-guide-active="true"] > rect, .guide-mermaid-motion [data-guide-active="true"] > polygon, .guide-mermaid-motion [data-guide-active="true"] > circle, .guide-mermaid-motion [data-guide-active="true"] > path { stroke: var(--app-teal) !important; stroke-width: 2.5px !important; fill: var(--app-teal-soft) !important; transition: fill .35s, stroke .35s; }
+.guide-mermaid-motion text.messageText[data-guide-active="true"] { fill: var(--app-teal) !important; font-weight: 650 !important; }
+.guide-mermaid-motion [data-guide-line-active="true"] { stroke: var(--app-teal) !important; stroke-width: 2.3px !important; }
+.guide-mermaid-motion.is-playing [data-guide-line-active="true"] { stroke-dasharray: 7 5; animation: guide-diagram-flow 1.4s linear infinite; }
+.guide-mermaid-motion.is-playing path.flowchart-link, .guide-mermaid-motion.is-playing .edgePath path { stroke-dasharray: 7 5; animation: guide-diagram-flow 1.4s linear infinite; }
+.guide-article .guide-diagram-tour-caption { display: flex; align-items: baseline; gap: 9px; color: var(--app-text-2); font-size: 11px; line-height: 1.8; margin: 0 3px 24px; }
+.guide-diagram-tour-caption > span { font-variant-numeric: tabular-nums; color: var(--app-muted); white-space: nowrap; }
+.guide-figure-dialog .guide-diagram-tour { flex-shrink: 0; padding-bottom: 0; }
+.guide-figure-dialog .guide-diagram-tour-actions select { max-width: 280px; }
+@keyframes guide-diagram-flow { to { stroke-dashoffset: -24; } }
+@media (max-width: 600px) {
+  .guide-diagram-tour { padding: 10px 12px 0; gap: 9px; }
+  .guide-diagram-tour-label { flex: 1 1 100%; }
+  .guide-diagram-tour-actions { width: 100%; margin: 0; }
+  .guide-diagram-tour-actions select { flex: 1; max-width: none; width: 0; }
+  .guide-diagram-tour-actions button { height: 34px; min-width: 34px; }
+  .guide-figure-dialog .guide-diagram-tour-actions select { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-mermaid-motion *, .guide-diagram-tour * { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,186 @@
+"""空知识库短路与服务商隔离：不访问真实数据库或任何上游模型。"""
+import json
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import AsyncMock, patch
+
+import httpx
+from fastapi.testclient import TestClient
+from openai import NotFoundError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from main import app
+from services import pgvector_service as store
+
+
+def stream_events(text):
+    events = []
+    for block in text.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
+        if "event" in fields and "data" in fields:
+            events.append((fields["event"], json.loads(fields["data"])))
+    return events
+
+
+async def answer_chunks():
+    yield "真实"
+    yield "回答"
+
+
+class EmptyKnowledgeQueryTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(app, raise_server_exceptions=False)
+
+    def test_empty_selected_provider_skips_all_model_calls_in_json_and_stream(self):
+        for provider in ("openai", "bailian"):
+            for route in ("/api/query", "/api/query/stream"):
+                with self.subTest(provider=provider, route=route), \
+                        patch("api.query.has_chunks", return_value=False) as available, \
+                        patch("api.query.generate_embedding", new_callable=AsyncMock) as embed, \
+                        patch("api.query.search_chunks") as search, \
+                        patch("api.query.rerank_chunks", new_callable=AsyncMock) as rerank, \
+                        patch("api.query.generate_answer", new_callable=AsyncMock) as answer, \
+                        patch("api.query.stream_answer", new_callable=AsyncMock) as stream:
+                    response = self.client.post(route, json={"question": "测试问题", "model_provider": provider, "use_rerank": True})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    available.assert_called_once_with(model_provider=provider)
+                    embed.assert_not_awaited()
+                    search.assert_not_called()
+                    rerank.assert_not_awaited()
+                    answer.assert_not_awaited()
+                    stream.assert_not_awaited()
+                    if route.endswith("/stream"):
+                        events = stream_events(response.text)
+                        self.assertEqual([name for name, _ in events], ["metadata", "delta", "done"])
+                        self.assertEqual(events[0][1]["contexts"], [])
+                        self.assertEqual(events[0][1]["retrieval"], [])
+                        self.assertFalse(events[0][1]["use_rerank"])
+                        self.assertEqual(events[0][1]["status"], "empty_knowledge_base")
+                        message = events[1][1]["content"]
+                    else:
+                        data = response.json()
+                        self.assertEqual(data["contexts"], [])
+                        self.assertEqual(data["retrieval"], [])
+                        self.assertFalse(data["use_rerank"])
+                        self.assertEqual(data["status"], "empty_knowledge_base")
+                        message = data["answer"]
+                    self.assertIn("请先上传文档", message)
+                    self.assertIn("百炼" if provider == "bailian" else "OpenAI", message)
+
+    def test_nonempty_store_preserves_embedding_retrieval_rerank_and_answer(self):
+        for route in ("/api/query", "/api/query/stream"):
+            stages = []
+
+            def available(**kwargs):
+                stages.append("preflight")
+                return True
+
+            async def embedding(*args, **kwargs):
+                stages.append("embedding")
+                return [0.1]
+
+            def retrieval(*args, **kwargs):
+                stages.append("retrieval")
+                return [{"content": "已入库内容", "score": 0.8}]
+
+            async def reranking(question, hits, **kwargs):
+                stages.append("rerank")
+                return [{**hits[0], "rerank_score": 9.0}]
+
+            with self.subTest(route=route), \
+                    patch("api.query.has_chunks", side_effect=available), \
+                    patch("api.query.generate_embedding", new=AsyncMock(side_effect=embedding)) as embed, \
+                    patch("api.query.search_chunks", side_effect=retrieval) as search, \
+                    patch("api.query.rerank_chunks", new=AsyncMock(side_effect=reranking)) as rerank, \
+                    patch("api.query.generate_answer", new=AsyncMock(return_value=("真实回答", "prompt"))) as answer, \
+                    patch("api.query.stream_answer", new=AsyncMock(return_value=(answer_chunks(), "prompt"))) as stream:
+                response = self.client.post(route, json={"question": "问题", "model_provider": "bailian", "chat_model": "selected-chat", "top_k": 3, "use_rerank": True})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(stages, ["preflight", "embedding", "retrieval", "rerank"])
+                embed.assert_awaited_once_with("问题", model_provider="bailian")
+                search.assert_called_once_with([0.1], model_provider="bailian", top_k=3)
+                rerank.assert_awaited_once()
+                if route.endswith("/stream"):
+                    stream.assert_awaited_once_with("问题", ["已入库内容"], model_provider="bailian", chat_model="selected-chat")
+                    events = stream_events(response.text)
+                    self.assertEqual("".join(data["content"] for name, data in events if name == "delta"), "真实回答")
+                    self.assertEqual(events[0][1]["retrieval"][0]["rerank_score"], 9.0)
+                    self.assertEqual(events[-1][0], "done")
+                    answer.assert_not_awaited()
+                else:
+                    answer.assert_awaited_once_with("问题", ["已入库内容"], model_provider="bailian", chat_model="selected-chat")
+                    self.assertEqual(response.json()["answer"], "真实回答")
+                    self.assertEqual(response.json()["retrieval"][0]["rerank_score"], 9.0)
+                    stream.assert_not_awaited()
+
+    def test_other_provider_data_does_not_make_the_selected_store_nonempty(self):
+        for route in ("/api/query", "/api/query/stream"):
+            with self.subTest(route=route), \
+                    patch("api.query.has_chunks", side_effect=lambda model_provider: model_provider == "bailian") as available, \
+                    patch("api.query.generate_embedding", new=AsyncMock(return_value=[0.1])) as embed, \
+                    patch("api.query.search_chunks", return_value=[]):
+                self.client.post(route, json={"question": "问题", "model_provider": "openai"})
+                embed.assert_not_awaited()
+                self.client.post(route, json={"question": "问题", "model_provider": "bailian"})
+                embed.assert_awaited_once_with("问题", model_provider="bailian")
+                self.assertEqual([call.kwargs["model_provider"] for call in available.call_args_list], ["openai", "bailian"])
+
+    def test_database_failure_is_not_misreported_as_empty_knowledge(self):
+        for route in ("/api/query", "/api/query/stream"):
+            with self.subTest(route=route), \
+                    patch("api.query.has_chunks", side_effect=store.VectorStoreUnavailable("向量库不可用")), \
+                    patch("api.query.generate_embedding", new_callable=AsyncMock) as embed:
+                response = self.client.post(route, json={"question": "问题"})
+                embed.assert_not_awaited()
+                self.assertNotIn("请先上传文档", response.text)
+                if route.endswith("/stream"):
+                    self.assertEqual(stream_events(response.text), [("error", {"detail": "向量库不可用"})])
+                else:
+                    self.assertEqual(response.status_code, 503)
+                    self.assertEqual(response.json()["detail"], "向量库不可用")
+
+    def test_nonempty_store_keeps_real_embedding_model_errors(self):
+        error = NotFoundError(
+            'Model "text-embedding-3-small" is not available for this group',
+            response=httpx.Response(404, request=httpx.Request("POST", "https://models.example/v1/embeddings")),
+            body={"error": {"code": "model_not_found"}},
+        )
+        for route in ("/api/query", "/api/query/stream"):
+            with self.subTest(route=route), \
+                    patch("api.query.has_chunks", return_value=True), \
+                    patch("api.query.generate_embedding", new=AsyncMock(side_effect=error)) as embed, \
+                    patch("api.query.search_chunks") as search:
+                response = self.client.post(route, json={"question": "问题"})
+                embed.assert_awaited_once()
+                search.assert_not_called()
+                self.assertNotIn("请先上传文档", response.text)
+                if route.endswith("/stream"):
+                    events = stream_events(response.text)
+                    self.assertEqual([name for name, _ in events], ["error"])
+                    self.assertIn("text-embedding-3-small", events[0][1]["detail"])
+                else:
+                    self.assertEqual(response.status_code, 502)
+                    self.assertIn("text-embedding-3-small", response.json()["detail"])
+
+
+class ChunkAvailabilityTests(unittest.TestCase):
+    def test_availability_checks_only_the_requested_provider_table(self):
+        for provider in ("openai", "bailian"):
+            for present in (False, True):
+                with self.subTest(provider=provider, present=present), patch.object(store, "_connection") as get_connection:
+                    connection = get_connection.return_value.__enter__.return_value
+                    connection.execute.return_value.fetchone.return_value = {"has_chunks": present}
+                    self.assertIs(store.has_chunks(provider), present)
+                    statement = connection.execute.call_args.args[0].as_string()
+                    self.assertEqual(statement, f'SELECT EXISTS (SELECT 1 FROM "rag_chunks_{provider}") AS has_chunks')
+
+    def test_invalid_provider_is_rejected_before_database_access(self):
+        with patch.object(store, "_connection") as get_connection:
+            with self.assertRaises(ValueError):
+                store.has_chunks("unknown")
+            get_connection.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

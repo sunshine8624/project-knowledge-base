@@ -34,13 +34,13 @@ services:
       LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-120}"
       EMBEDDING_TIMEOUT_SECONDS: "${EMBEDDING_TIMEOUT_SECONDS:-30}"
       EMBEDDING_BATCH_SIZE: "${EMBEDDING_BATCH_SIZE:-32}"
-      LOCAL_EMBEDDING_CACHE: /app/models
+      LOCAL_EMBEDDING_CACHE: /app/model_cache
       LOCAL_EMBEDDING_THREADS: "${LOCAL_EMBEDDING_THREADS:-2}"
     volumes:
       - app_uploads:/app/uploads
       - app_chunks:/app/chunk_results
       - app_settings:/app/config
-      - app_models:/app/models
+      - app_models:/app/model_cache
     depends_on:
       postgres:
         condition: service_healthy

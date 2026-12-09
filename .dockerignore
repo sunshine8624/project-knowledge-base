@@ -12,3 +12,4 @@ backend/model_cache/
 volumes/
 docs/
 *.md
+!frontend/src/content/guide/*.md

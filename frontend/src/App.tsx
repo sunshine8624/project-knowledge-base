@@ -13,6 +13,7 @@ import SettingsPage from './pages/SettingsPage'
 import DashboardPage from './pages/DashboardPage'
 import ThemeSwitcher from './components/theme/ThemeSwitcher'
 import ServiceStatus from './components/ServiceStatus'
+import MotionEffects from './components/motion/MotionEffects'
 import './styles/workspace.css'
 
 const GuidePage = lazy(() => import('./pages/GuidePage'))
@@ -35,6 +36,7 @@ const demoUser = { displayName: '开发者', avatar: 'XZ', description: '演示�
 
 function App() {
   return <BrowserRouter>
+    <MotionEffects />
     <Suspense fallback={<div className="workspace-app-loading"><CubeTransparentIcon /><p>正在打开项目文档…</p></div>}>
       <Routes><Route path="/guide/*" element={<GuidePage />} /><Route path="*" element={<Workspace />} /></Routes>
     </Suspense>

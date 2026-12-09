@@ -9,6 +9,15 @@
 .document-insights-heading > button:hover { background: var(--app-surface-2); border-color: var(--app-accent-border); color: var(--app-accent); }
 .document-insights-heading > button svg { width: 13px; height: 13px; transition: transform .18s; }
 .document-insights-heading > button[aria-expanded=true] svg { transform: rotate(180deg); }
+.document-insights-heading .document-insights-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.document-insights-actions > button { display: inline-flex; align-items: center; gap: 7px; height: 33px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-surface); color: var(--app-muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.document-insights-actions > button:hover:not(:disabled) { background: var(--app-surface-2); color: var(--app-accent); border-color: var(--app-accent-border); }
+.document-insights-actions > button:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
+.document-insights-actions > button:disabled { opacity: .5; cursor: default; }
+.document-insights-actions svg { width: 13px; height: 13px; transition: transform .2s; }
+.document-insights-actions > button[aria-expanded=true] svg { transform: rotate(180deg); }
+.document-insights-actions .is-replaying { animation: document-insights-spin .6s ease-out; }
+.document-insights-chart-block > .document-insights-switch { margin-bottom: 8px; }
 .document-insights-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); border-top: 1px solid var(--app-border); }
 .document-insights-chart-block { min-width: 0; padding: 23px 26px 18px; }
 .document-insights-chart-block + .document-insights-chart-block { border-left: 1px solid var(--app-border); }
@@ -34,3 +43,5 @@
 @keyframes document-insights-spin { to { transform: rotate(360deg); } }
 @media (max-width: 1100px) { .document-insights-grid { grid-template-columns: 1fr; } .document-insights-chart-block + .document-insights-chart-block { border-left: 0; border-top: 1px solid var(--app-border); } .document-insights-donut { max-width: 460px; margin: 0 auto; height: 220px; } .document-insights-bar { height: 250px; } }
 @media (max-width: 600px) { .document-insights-heading { padding: 19px 18px; align-items: flex-start; gap: 12px; } .document-insights-heading > div { gap: 10px; align-items: flex-start; } .document-insights-heading-icon { width: 31px; height: 31px; border-radius: 7px; } .document-insights-heading-icon svg { width: 18px; height: 18px; } .document-insights-heading h2 { font-size: 15px; } .document-insights-heading p { font-size: 12px; } .document-insights-heading > button { padding: 7px; margin-top: 2px; } .document-insights-heading > button > span { display: none; } .document-insights-heading > button { min-width: 31px; justify-content: center; } .document-insights-chart-block { padding: 20px 17px 17px; } .document-insights-chart-title { margin-bottom: 14px; } .document-insights-bar { height: 255px; } .document-insights-donut { height: 220px; } .document-insights-chart-hint { font-size: 12px; } .document-insights-footnote { padding: 13px 18px; } .document-insights-state { padding: 25px 20px; align-items: flex-start; gap: 12px; } .document-insights-state > svg { width: 27px; height: 27px; margin-top: 3px; } .document-insights-state p { font-size: 12px; } }
+@media (max-width: 600px) { .document-insights-actions > button { min-width: 33px; padding: 0 8px; justify-content: center; } .document-insights-actions > button > span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .document-insights-actions svg { animation: none; transition: none; } }

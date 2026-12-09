@@ -11,6 +11,8 @@ import GuideMarkdown from '../components/guide/GuideMarkdown'
 import GuideHero from '../components/guide/GuideHero'
 import ThemeSwitcher from '../components/theme/ThemeSwitcher'
 import GuideFlowExplorer from '../components/guide/GuideFlowExplorer'
+import KnowledgeLab from '../components/guide/KnowledgeLab'
+import GuideReadingProgress from '../components/guide/GuideReadingProgress'
 import GuideProgressMap, { GuideProgressSummary } from '../components/guide/GuideProgressMap'
 import '../styles/guide.css'
 import '../styles/guide-reading-theme.css'
@@ -99,6 +101,7 @@ export default function GuidePage() {
   const next = guideChapters[index + 1]
 
   return <div className="guide-app">
+    <GuideReadingProgress chapter={slug} />
     <a className="guide-skip-link" href="#guide-content">跳转到正文</a>
     <header className="guide-topbar">
       <Link to="/guide" className="guide-brand" aria-label="RAG 知识库 · 项目文档"><span className="guide-brand-symbol"><CubeTransparentIcon /></span><span><strong>RAG 知识库</strong><small>项目说明与实践指南</small></span></Link>
@@ -130,6 +133,7 @@ export default function GuidePage() {
         <div className="guide-breadcrumb"><Link to="/guide">项目文档</Link><ChevronRightIcon /><span>{chapter.group}</span></div>
         {slug === 'overview' ? <GuideHero /> : <div className="guide-chapter-heading"><div className={`guide-status-badge ${chapter.status === 'planned' ? 'is-planned' : ''}`}>{chapter.status === 'planned' ? <RocketLaunchIcon /> : <CheckCircleIcon />}{chapter.status === 'planned' ? '后续规划 · 尚未实现' : chapter.status === 'tracking' ? '项目状态 · 含后续规划' : chapter.status === 'reference' ? '实践与复盘指南' : '当前实现'}</div><h1>{chapter.title}</h1><p>{chapter.description}</p></div>}
         <div className="guide-article-meta"><span><DocumentTextIcon />{slug === 'overview' ? '项目总览' : `第 ${String(index).padStart(2, '0')} 章`}</span><span>更新于 {guideUpdatedAt}</span><span>约 {Math.max(2, Math.ceil(chapter.content.length / 600))} 分钟阅读</span></div>
+        <KnowledgeLab key={`lab-${slug}`} chapter={slug} />
         {['overview', 'roadmap'].includes(slug) && <GuideProgressSummary />}
         {slug === 'overview' && <Link to="/guide/visual-atlas" className="guide-atlas-entry"><ShareIcon /><div><strong>打开系统可视化图谱</strong><span>探索模块关系、AI 能力树与建设阶段，点击节点查看说明。</span></div><ArrowRightIcon /></Link>}
         {slug === 'visual-atlas' && <Suspense fallback={<div className="guide-diagram-loading" role="status">正在加载可视化图谱…</div>}><GuideVisualAtlas /></Suspense>}

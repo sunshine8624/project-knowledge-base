@@ -32,6 +32,7 @@ export interface RetrievalHit {
 export interface QueryResponse {
   answer: string
   contexts: string[]
+  status?: 'answered' | 'empty_knowledge_base'
   retrieval?: RetrievalHit[]
   use_rerank?: boolean
   prompt?: string
@@ -45,7 +46,8 @@ export async function uploadDocument(
     overlap: number
     model_provider: string
     chat_model?: string
-  }
+  },
+  onUploadProgress?: (progress: { loaded: number; total?: number; complete: boolean }) => void,
 ) {
   const formData = new FormData()
   formData.append('file', file)
@@ -55,7 +57,7 @@ export async function uploadDocument(
   formData.append('model_provider', options.model_provider)
   if (options.chat_model) formData.append('chat_model', options.chat_model)
 
-  const res = await api.post('/document/upload', formData)
+  const res = await api.post('/document/upload', formData, { onUploadProgress: event => onUploadProgress?.({ loaded: event.loaded, total: event.total, complete: event.progress === 1 || (event.total !== undefined && event.loaded >= event.total) }) })
   return res.data
 }
 
@@ -148,6 +150,7 @@ export interface StreamCallbacks {
     contexts: string[]
     use_rerank: boolean
     prompt: string
+    status?: 'answered' | 'empty_knowledge_base'
   }) => void
   onDelta: (content: string) => void
   onDone: () => void

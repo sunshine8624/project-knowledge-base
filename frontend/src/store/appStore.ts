@@ -5,6 +5,8 @@ import type { RetrievalHit } from '../api/ragApi'
 export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
+  status?: 'retrieving' | 'generating' | 'completed' | 'error' | 'stopped' | 'empty'
+  error?: string
   contexts?: string[]
   retrieval?: RetrievalHit[]
   useRerank?: boolean

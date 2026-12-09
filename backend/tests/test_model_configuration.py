@@ -61,6 +61,7 @@ class ModelConfigurationTests(unittest.TestCase):
         return httpx.Response(200, json={"id": "test", "object": "chat.completion", "created": 0, "model": body["model"], "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}]})
 
     def prepare_query(self):
+        self._patch("api.query.has_chunks", return_value=True)
         self._patch("api.query.generate_embedding", AsyncMock(return_value=[0.1]))
         self._patch("api.query.search_chunks", return_value=[{"content": "参考内容", "score": 0.8}])
 

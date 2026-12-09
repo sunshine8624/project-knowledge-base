@@ -64,7 +64,9 @@ export function buildGuideFlowOption(flowId: string, width: number, selectedStep
   const layout = getGuideFlowLayout(Math.max(220, width))
   const color = (role: string, fallback = 'currentColor') => tokens[role] || fallback
   return {
-    animation: false,
+    animation: true,
+    animationDuration: 650,
+    animationDurationUpdate: 420,
     textStyle: { fontFamily: 'system-ui, -apple-system, "PingFang SC", sans-serif', color: color('text-2'), fontSize: 13 },
     tooltip: { trigger: 'item', confine: true, backgroundColor: color('surface', 'transparent'), borderColor: color('border'), padding: [11, 14], textStyle: { fontSize: 13, color: color('text-2'), lineHeight: 23 }, formatter: (params: unknown) => {
       if (!params || typeof params !== 'object' || !('data' in params)) return ''
@@ -75,7 +77,7 @@ export function buildGuideFlowOption(flowId: string, width: number, selectedStep
     } },
     aria: { enabled: true, label: { description: `${flow.label}六步示意。当前选择第${selectedStep + 1}步，${flow.steps[selectedStep].title}。下方按钮提供相同的节点选择功能。` } },
     series: [{
-      type: 'graph', layout: 'none', roam: false, draggable: false, preserveAspect: 'contain', nodeScaleRatio: 0,
+      id: `guide-flow-${flow.id}`, type: 'graph', layout: 'none', roam: false, draggable: false, preserveAspect: 'contain', nodeScaleRatio: 0,
       left: layout.padding + layout.nodeWidth / 2, right: layout.padding + layout.nodeWidth / 2,
       top: 24 + layout.nodeHeight / 2, bottom: 24 + layout.nodeHeight / 2,
       edgeSymbol: ['none', 'arrow'], edgeSymbolSize: [0, 7],
@@ -90,7 +92,7 @@ export function buildGuideFlowOption(flowId: string, width: number, selectedStep
           title: { color: color(selectedStep === index ? 'accent' : 'text-2'), fontSize: 13, fontWeight: 550, lineHeight: 23 },
         } },
       })),
-      links: flow.steps.slice(0, -1).map((_, index) => ({ source: `step-${index}`, target: `step-${index + 1}`, lineStyle: { color: color(index < selectedStep ? 'accent-border' : 'border') } })),
+      links: flow.steps.slice(0, -1).map((_, index) => ({ id: `flow-link-${index}`, source: `step-${index}`, target: `step-${index + 1}`, lineStyle: { color: color(index < selectedStep ? 'accent-border' : 'border') } })),
     }],
   }
 }
@@ -111,6 +113,15 @@ export default function GuideFlowExplorer({ initialFlow = 'ingestion' }: { initi
   const flow = flows.find(item => item.id === flowId) || flows[0]
   const step = flow.steps[stepIndex]
   const layout = getGuideFlowLayout(canvasWidth)
+  const activeLink = stepIndex > 0 ? stepIndex - 1 : -1
+  const flowPaths = layout.points.slice(0, -1).map((point, index) => {
+    const next = layout.points[index + 1]
+    if (Math.abs(point.y - next.y) < 1) {
+      const direction = Math.sign(next.x - point.x)
+      return `M ${point.x + direction * (layout.nodeWidth / 2 + 3)} ${point.y} L ${next.x - direction * (layout.nodeWidth / 2 + 8)} ${next.y}`
+    }
+    return `M ${point.x} ${point.y + layout.nodeHeight / 2 + 3} L ${next.x} ${next.y - layout.nodeHeight / 2 - 8}`
+  })
   const wantsPlayback = playPreference === 'playing' || (playPreference === 'auto' && canvasMeasured && canvasWidth > 720)
   const playing = wantsPlayback && !reducedMotion && inView && pageVisible
   const option = useMemo(() => buildGuideFlowOption(flow.id, canvasWidth, stepIndex, chartTokens), [flow.id, canvasWidth, stepIndex, chartTokens])
@@ -165,13 +176,13 @@ export default function GuideFlowExplorer({ initialFlow = 'ingestion' }: { initi
     <div id={`${prefix}-panel`} role="tabpanel" aria-labelledby={`${prefix}-tab-${flow.id}`} className="guide-flow-panel">
       <div className="guide-flow-canvas" ref={canvasRef}>
         <div className="guide-flow-canvas-label"><span className={`guide-flow-status-dot ${flow.status === '规划中' ? 'is-planned' : ''}`} />{flow.status === '规划中' ? '规划示意 · 尚未实现' : '当前实现 · 流程示意'}<div className="guide-flow-playback"><span>{playing ? `正在讲解 ${String(stepIndex + 1).padStart(2, '0')} / ${flow.steps.length}` : `${flow.steps.length} 个步骤`}</span><button type="button" aria-pressed={wantsPlayback && !reducedMotion} aria-controls={`${prefix}-details`} disabled={reducedMotion} title={reducedMotion ? '已遵循系统减少动态效果设置，可手动选择步骤' : '按步骤循环讲解，仅为流程示意'} onClick={() => setPlayPreference(wantsPlayback ? 'paused' : 'playing')}>{wantsPlayback && !reducedMotion ? <PauseIcon /> : <PlayIcon />}{wantsPlayback && !reducedMotion ? '暂停' : '播放流程'}</button></div></div>
-        <div className="guide-flow-chart-wrap" style={{ height: layout.height }}><EChartCanvas option={option} ariaLabel={`${flow.label}六步流程。可点击节点或使用下方步骤按钮查看说明。`} className="guide-flow-chart" onClick={event => {
+        <div className={`guide-flow-chart-wrap ${playing ? 'is-playing' : ''}`} style={{ height: layout.height }}><EChartCanvas option={option} ariaLabel={`${flow.label}六步流程。可点击节点或使用下方步骤按钮查看说明。`} className="guide-flow-chart" onClick={event => {
           const data = event.data
           if (data && typeof data === 'object' && 'stepIndex' in data && typeof data.stepIndex === 'number' && flow.steps[data.stepIndex]) selectStep(data.stepIndex)
-        }} /></div>
+        }} /><svg className="guide-flow-motion-layer" viewBox={`0 0 ${canvasWidth} ${layout.height}`} aria-hidden="true">{flowPaths.map((path, index) => <g key={`${flow.id}-${index}`} className={index === activeLink ? 'is-active' : ''}><path d={path} /><circle r="3" style={{ offsetPath: `path('${path}')` }} /></g>)}</svg></div>
       </div>
       <div className="guide-flow-sequence" role="group" aria-label="选择流程步骤">{flow.steps.map((item, index) => <button type="button" key={item.title} aria-pressed={stepIndex === index} aria-controls={`${prefix}-details`} onClick={() => selectStep(index)}><span>{String(index + 1).padStart(2, '0')}</span>{item.title}</button>)}</div>
-      <div id={`${prefix}-details`} className="guide-flow-details" aria-live={playing ? 'off' : 'polite'}><div className="guide-flow-detail-title"><span>步骤 {String(stepIndex + 1).padStart(2, '0')} / {flow.steps.length}</span><div className="guide-flow-detail-heading"><h3>{step.title}</h3><Link to={flow.route}>阅读章节 <ArrowRightIcon /></Link></div><p className="guide-flow-step-subtitle">{step.subtitle}</p><p>{step.detail}</p></div><div className="guide-flow-io"><div><span>输入</span><p>{step.input}</p></div><ArrowRightIcon /><div><span>输出</span><p>{step.output}</p></div></div></div>
+      <div id={`${prefix}-details`} className="guide-flow-details" aria-live={playing ? 'off' : 'polite'}><div key={`${flow.id}-${stepIndex}`} className="guide-flow-detail-title"><span>步骤 {String(stepIndex + 1).padStart(2, '0')} / {flow.steps.length}</span><div className="guide-flow-detail-heading"><h3>{step.title}</h3><Link to={flow.route}>阅读章节 <ArrowRightIcon /></Link></div><p className="guide-flow-step-subtitle">{step.subtitle}</p><p>{step.detail}</p></div><div className="guide-flow-io"><div key={`${flow.id}-${stepIndex}-input`}><span>输入</span><p>{step.input}</p></div><ArrowRightIcon /><div key={`${flow.id}-${stepIndex}-output`}><span>输出</span><p>{step.output}</p></div></div></div>
     </div>
     <div className="guide-flow-caption"><CheckIcon />流程示意可循环讲解，手动选择步骤即暂停；不代表实时任务或建设状态变化。</div>
   </section>

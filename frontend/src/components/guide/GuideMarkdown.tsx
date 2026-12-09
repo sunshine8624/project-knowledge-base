@@ -6,6 +6,7 @@ import { CheckIcon, ClipboardDocumentIcon } from '@heroicons/react/24/outline'
 import { headingId } from '../../content/guide'
 import GuideFigure from './GuideFigure'
 import { useTheme } from '../theme/ThemeProvider'
+import AnimatedMermaid from './AnimatedMermaid'
 
 let mermaidQueue = Promise.resolve('')
 let mermaidModule: ReturnType<typeof importMermaid> | undefined
@@ -64,7 +65,7 @@ function Diagram({ source }: { source: string }) {
   if (failed) return <div className="guide-diagram-error">图表暂时无法渲染，流程定义如下：<pre>{source}</pre></div>
   if (!svg) return <div className="guide-diagram-loading" role="status">正在绘制流程图…</div>
   const title = source.match(/^%% title: (.+)$/m)?.[1] || '项目流程与结构图'
-  return <GuideFigure title={title}><div className="guide-mermaid" dangerouslySetInnerHTML={{ __html: svg }} /></GuideFigure>
+  return <AnimatedMermaid svg={svg} title={title} />
 }
 
 function textContent(children: ReactNode): string {

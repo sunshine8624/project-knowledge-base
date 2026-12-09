@@ -181,6 +181,16 @@ def get_document(doc_id: str) -> DocumentInfo | None:
     return DocumentInfo.model_validate(row) if row else None
 
 
+def has_chunks(model_provider: str = "openai") -> bool:
+    """检查当前向量空间是否有内容，避免空库仍调用收费的模型接口。"""
+    table = chunk_table(model_provider)
+    with _connection() as connection:
+        row = connection.execute(sql.SQL(
+            "SELECT EXISTS (SELECT 1 FROM {}) AS has_chunks"
+        ).format(sql.Identifier(table))).fetchone()
+    return bool(row["has_chunks"])
+
+
 def search_chunks(query_vector: list[float], model_provider: str = "openai", top_k: int = 5) -> list[dict]:
     _validate_vector(query_vector, model_provider)
     if not 1 <= top_k <= 100:

@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { AdjustmentsHorizontalIcon, CheckIcon, InformationCircleIcon, Squares2X2Icon, SparklesIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
 import { useAppStore } from '../store/appStore'
+import ChunkingPreview from './ChunkingPreview'
 import '../styles/configuration.css'
 
 const chunkModes = [
@@ -15,7 +16,9 @@ export default function SettingPanel({ usage = 'all' }: { usage?: 'upload' | 'ch
   const prefix = useId()
   const showUpload = usage !== 'chat'
   const showQuery = usage !== 'upload'
-  const hideSizeOverlap = store.chunkMode === 'semantic'
+  const parametersValid = Number.isInteger(store.chunkSize) && store.chunkSize >= 50 && store.chunkSize <= 5000 && Number.isInteger(store.overlap) && store.overlap >= 0 && store.overlap < store.chunkSize
+  // The API validates these parameters even in semantic mode; keep invalid values editable.
+  const hideSizeOverlap = store.chunkMode === 'semantic' && parametersValid
 
   return <div className={`configuration-panel configuration-panel-${usage}`}>
     {showUpload && <div className="configuration-group">
@@ -26,9 +29,10 @@ export default function SettingPanel({ usage = 'all' }: { usage?: 'upload' | 'ch
       })}</div>
       {store.chunkMode !== 'sliding' && <div className="configuration-inline-note"><InformationCircleIcon /><p>当前语义处理仅覆盖前 8000 个字符。{store.chunkMode === 'hybrid' && '混合模式尚未执行第二次裁剪。'}<Link to="/guide/ingestion#当前分块边界">查看边界</Link></p></div>}
       {!hideSizeOverlap && <div className="configuration-number-grid">
-        <div className="configuration-field"><label htmlFor={`${prefix}-chunk-size`}>分块长度 <span>tokens</span></label><input id={`${prefix}-chunk-size`} type="number" min={1} value={store.chunkSize} onChange={event => store.setChunkSize(Number(event.target.value))} /><p>每个文本片段的目标长度</p></div>
-        <div className="configuration-field"><label htmlFor={`${prefix}-overlap`}>重叠长度 <span>tokens</span></label><input id={`${prefix}-overlap`} type="number" min={0} max={Math.max(0, store.chunkSize - 1)} value={store.overlap} onChange={event => store.setOverlap(Number(event.target.value))} /><p>需小于分块长度，保留相邻上下文</p></div>
+        <div className="configuration-field"><label htmlFor={`${prefix}-chunk-size`}>分块长度 <span>tokens</span></label><input id={`${prefix}-chunk-size`} type="number" min={50} max={5000} step={1} aria-invalid={!Number.isInteger(store.chunkSize) || store.chunkSize < 50 || store.chunkSize > 5000} value={store.chunkSize} onChange={event => store.setChunkSize(Number(event.target.value))} /><p>每个片段 50–5000 tokens</p></div>
+        <div className="configuration-field"><label htmlFor={`${prefix}-overlap`}>重叠长度 <span>tokens</span></label><input id={`${prefix}-overlap`} type="number" min={0} step={1} max={Math.max(0, store.chunkSize - 1)} aria-invalid={!Number.isInteger(store.overlap) || store.overlap < 0 || store.overlap >= store.chunkSize} value={store.overlap} onChange={event => store.setOverlap(Number(event.target.value))} /><p>需小于分块长度，保留相邻上下文</p></div>
       </div>}
+      <ChunkingPreview mode={store.chunkMode} size={store.chunkSize} overlap={store.overlap} />
     </div>}
     {showQuery && <div className="configuration-group configuration-query-group">
       <div className="configuration-group-heading"><span><AdjustmentsHorizontalIcon />检索设置</span><span>RETRIEVAL</span></div>

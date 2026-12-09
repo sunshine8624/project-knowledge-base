@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowPathIcon, ArrowUpRightIcon, ArrowUpTrayIcon, CircleStackIcon, DocumentDuplicateIcon, DocumentTextIcon, EyeIcon, MagnifyingGlassIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { getDocumentList, deleteDocument, getChunkResults, getVectorData, getErrorMessage, type DocumentInfo, type ChunkResults } from '../api/ragApi'
 import DocumentInsights from '../components/visualization/DocumentInsights'
+import AnimatedNumber from '../components/motion/AnimatedNumber'
 import '../styles/knowledge-workspace.css'
 
 type TabKey = 'chunks' | 'vectors'
@@ -108,7 +109,7 @@ export default function DocumentListPage() {
     </div>
 
     <div className="knowledge-library-stats" aria-label="当前文档统计">
-      {[{ label: '知识文档', value: docs.length, unit: '份', icon: DocumentDuplicateIcon, desc: '已存储的文档' }, { label: '文本分块', value: chunkCount, unit: '个', icon: CircleStackIcon, desc: '文档中的检索单元' }, { label: '入库完成', value: completedCount, unit: '份', icon: DocumentTextIcon, desc: '已完成入库' }].map(item => <div className="workspace-card knowledge-library-stat" key={item.label}><span className="knowledge-stat-icon"><item.icon /></span><div><span>{item.label}</span><strong>{loading && docs.length === 0 ? '—' : item.value.toLocaleString()}<small>{item.unit}</small></strong><p>{item.desc}</p></div></div>)}
+      {[{ label: '知识文档', value: docs.length, unit: '份', icon: DocumentDuplicateIcon, desc: '已存储的文档' }, { label: '文本分块', value: chunkCount, unit: '个', icon: CircleStackIcon, desc: '文档中的检索单元' }, { label: '入库完成', value: completedCount, unit: '份', icon: DocumentTextIcon, desc: '已完成入库' }].map(item => <div className="workspace-card knowledge-library-stat" key={item.label}><span className="knowledge-stat-icon"><item.icon /></span><div><span>{item.label}</span><strong>{loading && docs.length === 0 ? '—' : <AnimatedNumber value={item.value} />}<small>{item.unit}</small></strong><p>{item.desc}</p></div></div>)}
     </div>
 
     <section className="workspace-card knowledge-library-panel" aria-labelledby="document-library-title">

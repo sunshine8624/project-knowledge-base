@@ -38,6 +38,7 @@ class VectorValidationTests(unittest.TestCase):
             self.assertEqual(response.status_code, 503)
             self.assertNotIn("traceback", response.json())
         with patch("api.query.generate_embedding", new=AsyncMock(return_value=[1.0])), \
+                patch("api.query.has_chunks", return_value=True), \
                 patch("api.query.search_chunks", side_effect=store.VectorStoreUnavailable("向量库不可用")):
             response = client.post("/api/query/stream", json={"question": "test"})
         self.assertIn("event: error", response.text)
