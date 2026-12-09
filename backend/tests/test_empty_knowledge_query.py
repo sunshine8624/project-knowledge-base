@@ -11,7 +11,7 @@ from openai import NotFoundError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from main import app
-from services import pgvector_service as store
+from services import qdrant_service as store
 
 
 def stream_events(text):
@@ -165,15 +165,15 @@ class EmptyKnowledgeQueryTests(unittest.TestCase):
 
 
 class ChunkAvailabilityTests(unittest.TestCase):
-    def test_availability_checks_only_the_requested_provider_table(self):
+    def test_availability_checks_only_the_requested_provider_collection(self):
         for provider in ("openai", "bailian"):
             for present in (False, True):
-                with self.subTest(provider=provider, present=present), patch.object(store, "_connection") as get_connection:
+                with self.subTest(provider=provider, present=present), patch.object(store, "_connection") as get_connection, patch.object(store, "_visible_filter", return_value="visible"):
                     connection = get_connection.return_value.__enter__.return_value
-                    connection.execute.return_value.fetchone.return_value = {"has_chunks": present}
+                    connection.scroll.return_value = ([object()] if present else [], None)
                     self.assertIs(store.has_chunks(provider), present)
-                    statement = connection.execute.call_args.args[0].as_string()
-                    self.assertEqual(statement, f'SELECT EXISTS (SELECT 1 FROM "rag_chunks_{provider}") AS has_chunks')
+                    self.assertEqual(connection.scroll.call_args.args[0], f"rag_chunks_{provider}")
+                    self.assertEqual(connection.scroll.call_args.kwargs["scroll_filter"], "visible")
 
     def test_invalid_provider_is_rejected_before_database_access(self):
         with patch.object(store, "_connection") as get_connection:

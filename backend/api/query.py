@@ -6,7 +6,7 @@ from openai import APIError
 from services.api_error_service import describe_api_error
 from models.schema import QueryRequest, QueryResponse, RetrievalHit
 from services.embedding_service import generate_embedding
-from services.pgvector_service import has_chunks, search_chunks, VectorStoreUnavailable
+from services.qdrant_service import has_chunks, search_chunks, VectorStoreUnavailable
 from services.llm_service import generate_answer, stream_answer
 
 router = APIRouter(prefix="/api", tags=["query"])
@@ -18,7 +18,7 @@ def empty_knowledge_message(model_provider: str) -> str:
 
 
 async def retrieve_hits(req: QueryRequest) -> list[dict]:
-    # 文档总数不能代表当前服务商的向量空间；直接检查对应分块表。
+    # 文档总数不能代表当前服务商的向量空间；检查对应集合中已发布的分块。
     # 查询失败应继续抛出数据库错误，而不是被当作空知识库处理。
     if not await run_in_threadpool(has_chunks, model_provider=req.model_provider):
         return []

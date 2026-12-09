@@ -4,11 +4,12 @@ import {
   ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, Bars3Icon, BookOpenIcon,
   CheckCircleIcon, ChevronRightIcon, CodeBracketIcon,
   CommandLineIcon, CubeTransparentIcon, DocumentTextIcon, MagnifyingGlassIcon,
-  RocketLaunchIcon, ShareIcon, XMarkIcon,
-} from '@heroicons/react/24/outline'
+  RocketLaunchIcon, ShareIcon, XMarkIcon, KBaseIcon, FlatIconProvider,
+} from '../components/icons'
 import { chapterHeadings, guideChapters, guideGroups, guideUpdatedAt } from '../content/guide'
 import GuideMarkdown from '../components/guide/GuideMarkdown'
 import GuideHero from '../components/guide/GuideHero'
+import ProjectOverview from '../components/guide/ProjectOverview'
 import ThemeSwitcher from '../components/theme/ThemeSwitcher'
 import GuideFlowExplorer from '../components/guide/GuideFlowExplorer'
 import KnowledgeLab from '../components/guide/KnowledgeLab'
@@ -16,6 +17,10 @@ import GuideReadingProgress from '../components/guide/GuideReadingProgress'
 import GuideProgressMap, { GuideProgressSummary } from '../components/guide/GuideProgressMap'
 import '../styles/guide.css'
 import '../styles/guide-reading-theme.css'
+
+const InterviewPractice = lazy(() => import('../components/guide/InterviewPractice'))
+
+const QdrantExplorer = lazy(() => import('../components/guide/QdrantExplorer'))
 
 const GuideVisualAtlas = lazy(() => import('../components/guide/GuideVisualAtlas'))
 
@@ -30,7 +35,10 @@ export default function GuidePage() {
   const searchRef = useRef<HTMLInputElement>(null)
   const articleRef = useRef<HTMLElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
-  const headings = useMemo(() => chapterHeadings(chapter?.content || ''), [chapter])
+  const headings = useMemo(() => [
+    ...(slug === 'overview' ? [{ title: '已实现的功能', id: 'overview-current-title', level: 2 }, { title: '规划中的能力', id: 'overview-planned-title', level: 2 }] : []),
+    ...chapterHeadings(chapter?.content || ''),
+  ], [chapter, slug])
   const matches = useMemo(() => {
     const needle = search.trim().toLowerCase()
     if (!needle) return []
@@ -72,9 +80,7 @@ export default function GuidePage() {
   useEffect(() => {
     setMobileNav(false)
     setActiveHeading('')
-    const previousTitle = document.title
-    document.title = `${chapter?.title || '项目文档'} · RAG 知识库`
-    return () => { document.title = previousTitle }
+    document.title = `${chapter?.title || '项目文档'} · KBase 知识库`
   }, [chapter])
 
   useEffect(() => {
@@ -91,7 +97,7 @@ export default function GuidePage() {
       const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
       if (visible[0]) setActiveHeading(visible[0].target.id)
     }, { rootMargin: '-90px 0px -60% 0px', threshold: 0 })
-    articleRef.current?.querySelectorAll('h2[id], h3[id]').forEach(element => observer.observe(element))
+    document.querySelectorAll('#guide-content h2[id], #guide-content h3[id]').forEach(element => observer.observe(element))
     return () => observer.disconnect()
   }, [chapter])
 
@@ -103,8 +109,8 @@ export default function GuidePage() {
   return <div className="guide-app">
     <GuideReadingProgress chapter={slug} />
     <a className="guide-skip-link" href="#guide-content">跳转到正文</a>
-    <header className="guide-topbar">
-      <Link to="/guide" className="guide-brand" aria-label="RAG 知识库 · 项目文档"><span className="guide-brand-symbol"><CubeTransparentIcon /></span><span><strong>RAG 知识库</strong><small>项目说明与实践指南</small></span></Link>
+    <FlatIconProvider><header className="guide-topbar">
+      <Link to="/guide" className="guide-brand" aria-label="KBase 知识库 · 项目文档"><span className="guide-brand-symbol"><KBaseIcon /></span><span><strong>KBase 知识库</strong><small>项目说明与实践指南</small></span></Link>
       <div className="guide-topbar-divider" /><span className="guide-topbar-label">文档中心</span>
       <div className="guide-search-wrap">
         <MagnifyingGlassIcon />
@@ -118,30 +124,30 @@ export default function GuidePage() {
       <a className="guide-repo-link" href="https://github.com/sunshine8624/project-knowledge-base" target="_blank" rel="noopener noreferrer"><CodeBracketIcon /><span>源码</span><ArrowUpRightIcon /></a>
       <Link to="/" className="guide-back-app" aria-label="返回应用"><ArrowLeftIcon /><span>返回应用</span></Link>
       <button type="button" className="guide-mobile-menu" aria-label={mobileNav ? '关闭章节目录' : '打开章节目录'} aria-expanded={mobileNav} aria-controls="guide-sidebar" onClick={() => setMobileNav(!mobileNav)}>{mobileNav ? <XMarkIcon /> : <Bars3Icon />}</button>
-    </header>
+    </header></FlatIconProvider>
 
     {mobileNav && <button type="button" className="guide-nav-backdrop" aria-label="关闭章节目录" onClick={() => setMobileNav(false)} />}
-    <aside ref={sidebarRef} id="guide-sidebar" className={`guide-sidebar ${mobileNav ? 'is-open' : ''}`} aria-label="项目文档章节" role={mobileNav ? 'dialog' : undefined} aria-modal={mobileNav ? true : undefined}>
+    <FlatIconProvider><aside ref={sidebarRef} id="guide-sidebar" className={`guide-sidebar ${mobileNav ? 'is-open' : ''}`} aria-label="项目文档章节" role={mobileNav ? 'dialog' : undefined} aria-modal={mobileNav ? true : undefined}>
       <div className="guide-sidebar-intro"><BookOpenIcon /><span>探索项目</span><span className="guide-sidebar-version">指南</span></div>
       <Link to="/guide/progress" className={`guide-sidebar-progress ${slug === 'progress' ? 'is-active' : ''}`}><CubeTransparentIcon /><div><strong>项目进展图</strong><small>当前基线 → 企业 AI 蓝图</small></div><ArrowUpRightIcon /></Link>
       <nav>{guideGroups.map((group, groupIndex) => <div className="guide-nav-group" key={group}><h2><span>0{groupIndex + 1}</span>{group}</h2>{guideChapters.filter(item => item.group === group).map(item => <Link key={item.slug} to={item.slug === 'overview' ? '/guide' : `/guide/${item.slug}`} className={item.slug === slug ? 'is-active' : ''} aria-current={item.slug === slug ? 'page' : undefined}><span className="guide-nav-indicator" /><span>{item.title}</span>{item.status === 'planned' && <small>规划</small>}{item.slug === slug && <ChevronRightIcon />}</Link>)}</div>)}</nav>
       <div className="guide-sidebar-bottom"><span className="guide-status-dot" /><div><strong>与项目一起生长</strong><p>当前实现 · 已知边界 · 后续规划</p></div></div>
-    </aside>
+    </aside></FlatIconProvider>
 
     <div className="guide-page-layout">
       <main id="guide-content" className="guide-main" tabIndex={-1}>
         <div className="guide-breadcrumb"><Link to="/guide">项目文档</Link><ChevronRightIcon /><span>{chapter.group}</span></div>
         {slug === 'overview' ? <GuideHero /> : <div className="guide-chapter-heading"><div className={`guide-status-badge ${chapter.status === 'planned' ? 'is-planned' : ''}`}>{chapter.status === 'planned' ? <RocketLaunchIcon /> : <CheckCircleIcon />}{chapter.status === 'planned' ? '后续规划 · 尚未实现' : chapter.status === 'tracking' ? '项目状态 · 含后续规划' : chapter.status === 'reference' ? '实践与复盘指南' : '当前实现'}</div><h1>{chapter.title}</h1><p>{chapter.description}</p></div>}
         <div className="guide-article-meta"><span><DocumentTextIcon />{slug === 'overview' ? '项目总览' : `第 ${String(index).padStart(2, '0')} 章`}</span><span>更新于 {guideUpdatedAt}</span><span>约 {Math.max(2, Math.ceil(chapter.content.length / 600))} 分钟阅读</span></div>
-        <KnowledgeLab key={`lab-${slug}`} chapter={slug} />
-        {['overview', 'roadmap'].includes(slug) && <GuideProgressSummary />}
-        {slug === 'overview' && <Link to="/guide/visual-atlas" className="guide-atlas-entry"><ShareIcon /><div><strong>打开系统可视化图谱</strong><span>探索模块关系、AI 能力树与建设阶段，点击节点查看说明。</span></div><ArrowRightIcon /></Link>}
+        {slug === 'project-story' ? <Suspense fallback={<div className="guide-diagram-loading" role="status">正在加载项目面试演练…</div>}><InterviewPractice content={chapter.content} /></Suspense> : slug === 'storage' ? <Suspense fallback={<div className="guide-diagram-loading" role="status">正在加载 Qdrant 交互图解…</div>}><QdrantExplorer /></Suspense> : slug !== 'overview' && <KnowledgeLab key={`lab-${slug}`} chapter={slug} />}
+        {slug === 'overview' && <ProjectOverview />}
+        {slug === 'roadmap' && <GuideProgressSummary />}
         {slug === 'visual-atlas' && <Suspense fallback={<div className="guide-diagram-loading" role="status">正在加载可视化图谱…</div>}><GuideVisualAtlas /></Suspense>}
         {slug === 'progress' && <GuideProgressMap />}
-        {['overview', 'ingestion', 'retrieval', 'langgraph'].includes(slug) && <GuideFlowExplorer key={`flow-${slug}`} initialFlow={slug === 'langgraph' ? 'agent' : slug === 'retrieval' ? 'retrieval' : 'ingestion'} />}
+        {['ingestion', 'retrieval', 'langgraph'].includes(slug) && <GuideFlowExplorer key={`flow-${slug}`} initialFlow={slug === 'langgraph' ? 'agent' : slug === 'retrieval' ? 'retrieval' : 'ingestion'} />}
         <article ref={articleRef} className="guide-article" key={`article-${chapter.slug}`}><GuideMarkdown content={chapter.content} /></article>
         <div className="guide-page-pagination">{previous ? <Link to={previous.slug === 'overview' ? '/guide' : `/guide/${previous.slug}`}><ArrowLeftIcon /><div><small>上一章</small><strong>{previous.title}</strong></div></Link> : <div />}{next && <Link to={`/guide/${next.slug}`}><div><small>下一章</small><strong>{next.title}</strong></div><ArrowRightIcon /></Link>}</div>
-        <footer className="guide-page-footer"><span>RAG 知识库 · 从可运行到可理解</span><span>文档随仓库维护</span></footer>
+        <footer className="guide-page-footer"><span>KBase 知识库 · 从可运行到可理解</span><span>文档随仓库维护</span></footer>
       </main>
       <aside className="guide-toc" aria-label="本页目录"><h2>本页导航</h2><nav>{headings.map(heading => <Link className={`${activeHeading === heading.id ? 'is-active' : ''} ${heading.level === 3 ? 'is-subheading' : ''}`} key={heading.id} to={`${location.pathname}#${heading.id}`}>{heading.title}</Link>)}</nav><div className="guide-toc-card"><CommandLineIcon /><strong>边读边实践</strong><p>回到应用，上传一份文档，观察完整检索过程。</p><Link to="/">打开应用 <ArrowUpRightIcon /></Link></div></aside>
     </div>

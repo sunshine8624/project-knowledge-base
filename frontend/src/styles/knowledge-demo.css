@@ -1,0 +1,28 @@
+/* One material palette for the workspace hero and documentation demonstrations. */
+.knowledge-demo-theme {
+  --app-surface: #242421;
+  --app-surface-2: #2b2b27;
+  --app-surface-3: #393933;
+  --app-text: #f0f0e9;
+  --app-text-2: #c3c3b8;
+  --app-muted: #a1a195;
+  --app-border: #3c3c35;
+  --app-accent: #e6e6dc;
+  --app-accent-soft: #34342e;
+  --app-accent-border: #57574b;
+  --app-on-accent: #262620;
+  --app-teal: #a0c7b4;
+  --app-teal-soft: #2e3b33;
+  --app-purple: #c3b5d6;
+  --app-purple-soft: #39333f;
+  --app-green: #a0c7b4;
+  --app-amber: #d2be96;
+  --app-amber-soft: #3c372c;
+  --demo-grid: #ffffff04;
+  color-scheme: dark;
+  color: var(--app-text);
+  background-color: #20201d;
+  background-image: linear-gradient(var(--demo-grid) 1px,transparent 1px),linear-gradient(90deg,var(--demo-grid) 1px,transparent 1px);
+  background-size: 30px 30px;
+}
+.knowledge-demo-theme :is(button,a,input):focus-visible { outline: 2px solid #c7d6ba; outline-offset: 4px; }

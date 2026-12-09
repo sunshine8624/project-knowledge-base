@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { ArrowLeftIcon, ArrowRightIcon, PauseIcon, PlayIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, ArrowRightIcon, PauseIcon, PlayIcon } from '../icons'
 import { useMotionPlayback } from '../../hooks/useMotionPlayback'
 import GuideFigure from './GuideFigure'
 import '../../styles/diagram-motion.css'

@@ -11,7 +11,7 @@
 | 前端        | React 18 + TypeScript + Vite + Tailwind CSS              |
 | 状态管理      | Zustand                                                  |
 | 后端        | Python FastAPI                                           |
-| 向量数据库     | PostgreSQL 16 + pgvector (HNSW 索引)                                         |
+| 向量数据库     | Qdrant (HNSW 索引)                                         |
 | Embedding | OpenAI `text-embedding-3-small` / 百炼 `text-embedding-v1` |
 | LLM       | OpenAI `gpt-4o` / 百炼 `qwen-plus`                         |
 | 文档解析      | pdfplumber / python-docx                                 |
@@ -32,7 +32,7 @@ Frontend (React SPA)
  Pipeline   Pipeline
     |         |
     v         v
-  PostgreSQL + pgvector (文档与向量存储、检索)
+  Qdrant (文档与向量存储、检索)
 ```
 
 ### 文档处理流程
@@ -43,7 +43,7 @@ Frontend (React SPA)
     → 文本清洗 (去页码、噪音字符、多余换行)
     → 智能分块 (滑动窗口 / LLM 语义分块 / 混合模式)
     → 生成 Embedding
-    → 在 PostgreSQL 事务中写入文档信息及向量
+    → 分批写入 Qdrant 分块，完成后发布文档元数据
 ```
 
 ### 查询问答流程
@@ -51,7 +51,7 @@ Frontend (React SPA)
 ```
 用户提问
     → 生成 Query Embedding
-    → pgvector 向量检索 (HNSW, COSINE, top_k)
+    → qdrant 向量检索 (HNSW, COSINE, top_k)
     → Rerank 重排序 (可选, LLM 打分 0-10)
     → 拼接上下文 + Prompt
     → LLM 流式生成回答 (SSE)
@@ -68,15 +68,15 @@ Frontend (React SPA)
 git clone https://github.com/sunshine8624/project-knowledge-base.git
 cd project-knowledge-base
 
-# 在项目根目录构建当前代码并启动全部服务（PostgreSQL + pgvector + 应用）
+# 在项目根目录构建当前代码并启动全部服务（Qdrant + 应用）
 docker compose up -d --build
 ```
 
-Compose 使用 `pgvector/pgvector:0.8.0-pg16`，只启动 PostgreSQL 和应用两个服务。向量和文档信息保存在 `postgres_data` 数据卷；文件、分块导出和 API 配置分别保存在原有应用数据卷中。
+Compose 默认复用 `qdrant/qdrant:latest`，只启动 Qdrant 和应用两个服务；可通过 `QDRANT_IMAGE` 固定版本或指定镜像仓库。向量和文档信息保存在 `qdrant_data` 数据卷；文件、分块导出和 API 配置分别保存在原有应用数据卷中。
 
 模型缓存卷 `app_models` 挂载到 `/app/model_cache`，与 Python 源码包 `/app/models` 分开。旧配置把缓存卷挂在源码目录，会遮住镜像中的新 `models/schema.py`，导致重建后仍加载旧响应结构。升级时保持原 Compose 项目名和 `app_models` 卷名，仅更新挂载目标后重新创建应用容器；卷内容原样保留，无需删除或迁移。不要使用 `docker compose down -v`，该命令会删除持久化数据卷。
 
-`deploy/docker-compose.yml` 同样从当前仓库构建应用；安装脚本下载本仓库源码后构建，确保数据库配置与应用版本匹配。已有 Milvus 数据请先按下方“旧 Milvus 数据迁移”操作。
+`deploy/docker-compose.yml` 同样从当前仓库构建应用；安装脚本下载本仓库源码后构建，确保数据库配置与应用版本匹配。已有旧库数据请先按下方“旧库数据迁移”操作。
 
 启动完成后：
 
@@ -98,16 +98,16 @@ docker compose up -d         # 重新启动
 - Python >= 3.10
 - Node.js >= 18
 - pnpm（当前仓库保留 `frontend/pnpm-lock.yaml`）
-- PostgreSQL 16 + pgvector >= 0.8.0（可用下方 Docker 命令启动）
+- Qdrant（本次使用 1.20.3 验证，可用下方 Docker 命令启动）
 
-#### 启动 PostgreSQL + pgvector
+#### 启动 Qdrant
 
 ```bash
 # 在项目根目录只启动向量数据库及其依赖
-docker compose up -d postgres
+docker compose up -d qdrant
 ```
 
-PostgreSQL 默认只映射本机 `127.0.0.1:5432`。后端首次启动自动启用 `vector` 扩展、创建文档表及两张向量表，并建立 HNSW 索引。
+Qdrant 默认映射本机 `127.0.0.1:6333`，管理界面为 <http://localhost:6333/dashboard>。后端启动自动创建文档 payload 集合和两个不同维度的向量集合，并校验集合结构。
 
 #### 启动后端
 
@@ -147,7 +147,15 @@ BAILIAN_CHAT_MODEL=qwen-plus
 
 点击应用左上角「RAG 知识库」可进入独立的**项目文档中心**，也可直接访问 `/guide`。文档包含当前实现、RAG 图解、交互式入库与检索流程、数据库结构、排错流程及 LangGraph 演进规划；规划章节明确标注尚未实现。
 
+「LangGraph 接入设计」补充 LangChain 模型配置与 HelloWorld、Model I/O、多模型工厂、异常与超时、异步流式及 SSE 适配，并提供不依赖模型 API 的最小条件图实验。框架示例用于独立学习与接入设计，当前业务仍使用原有 SDK 和服务函数。
+
+「Qdrant 与向量存储」结合参考教程原图、可运行入门代码、集合 / payload 说明、余弦交互实验、发布动画和 ES mapping / 查询案例；ES 部分明确标注为参考与规划。
+
+「项目讲解与面试复盘」提供 90 秒 / 三分钟介绍稿、24 道技术追问、四个工程复盘、现场演示与评测 / 简历证据；演练区与正文使用同一题库。「深度研搜与多智能体」按 KBase 当前架构梳理规划、委派、证据、上下文、任务事件与报告交付，保留原理图并使用本项目页面截图，研究执行能力仍为规划。
+
 正文保存在 `frontend/src/content/guide/*.md`，目录和更新日期在同目录的 `index.ts` 中维护。开发模式下修改正文会热更新，Docker 部署需要重新构建应用。参考教程原图存放在 `frontend/public/guide/reference/`，来源和许可随图片一同保留。
+
+手册另补充了 66 幅跨模块原理图，覆盖模型输入输出、上下文、工具协议、LangGraph、元数据问数、微调与工程部署等 16 个章节。每组图解结合 KBase 当前代码或后续方案说明；[知识点覆盖记录](docs/guide-knowledge-coverage.md) 维护教程模块的对应关系，素材目录保存源版本和逐文件校验值。阅读页不跳转到参考教程。
 
 应用菜单的「项目进展」指向 `/guide/progress`，提供可点击里程碑、路线导览、全栈交付和验收说明。唯一进度数据源为 `frontend/src/content/guide/progress.ts`；已完成基线、下一步优先和后续规划分别显示，动画不代表后台执行。长期章节覆盖企业蓝图、知识工程、元数据问数、核心开发框架、深度研搜、模型调试与微调，以及项目面试复盘。
 
@@ -159,7 +167,7 @@ BAILIAN_CHAT_MODEL=qwen-plus
 4. **查看文档** — 在「文档列表」页面查看已上传的文档及其分块信息，支持删除
 5. **问答检索** — 进入「知识问答」页面，输入问题，系统自动检索相关文档并以流式方式生成回答。展开「检索过程」可查看每条结果的相似度分数和 Rerank 分数
 
-文档列表从 PostgreSQL 读取，后端重启后仍可查看和删除。删除文档时，数据库通过外键级联删除向量分块，并清理对应的上传文件和分块导出。
+文档列表从 Qdrant 读取，后端重启后仍可查看和删除。删除文档时，应用先撤下发布状态，再按 `doc_id` 删除分块、元数据、上传文件和分块导出；中断后可重试清理。
 
 ## 项目结构
 
@@ -178,7 +186,7 @@ project-knowledge-base/
 │   │   ├── clean_service.py          # 文本清洗
 │   │   ├── chunk_service.py          # 分块策略 (滑动窗口/语义/混合)
 │   │   ├── embedding_service.py      # Embedding 生成 (OpenAI/百炼)
-│   │   ├── pgvector_service.py       # PostgreSQL 文档/向量事务、HNSW 检索
+│   │   ├── qdrant_service.py       # Qdrant 文档 payload、分块发布与 HNSW 检索
 │   │   └── llm_service.py            # LLM 调用 (普通 + 流式)
 │   ├── models/
 │   │   └── schema.py                 # Pydantic 数据模型
@@ -224,61 +232,49 @@ project-knowledge-base/
 
 上传会先用固定短文本检查向量接口的权限和维度，通过后再分块，避免语义分析结束后才发现无法入库。向量按每批 32 个分块提交。单次聊天请求总等待上限为 120 秒，单次向量请求为 30 秒，禁用 SDK 自动重试；超时返回 504，并显示失败阶段。Docker Compose 可通过根目录 `.env` 中的 `LLM_TIMEOUT_SECONDS`、`EMBEDDING_TIMEOUT_SECONDS` 和 `EMBEDDING_BATCH_SIZE` 调整这些限制。应用日志记录各处理阶段的耗时，不记录文档内容和 API Key。
 
-### PostgreSQL 连接与数据结构
+### Qdrant 连接与数据结构
 
 本地开发可将根目录 `.env.example` 复制为 `.env`，或在 `backend/.env` 设置：
 
 ```dotenv
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_DB=rag_knowledge_base
-POSTGRES_USER=rag
-POSTGRES_PASSWORD=rag_local_dev
-POSTGRES_POOL_SIZE=8
+QDRANT_URL=http://localhost:6333
+QDRANT_API_KEY=
+QDRANT_COLLECTION_PREFIX=rag
+QDRANT_TIMEOUT_SECONDS=30
+QDRANT_BATCH_SIZE=64
 ```
 
-也支持 `DATABASE_URL=postgresql://user:password@host:5432/database`，其优先级高于独立连接参数。连接已有 PostgreSQL 时，需要先安装 pgvector 扩展文件，并由管理员执行 `CREATE EXTENSION IF NOT EXISTS vector;`，或授予应用账号启用扩展的权限。Compose 已包含扩展文件。外部部署请设置自己的数据库密码；已有数据卷的账号密码需在 PostgreSQL 中修改，单改环境变量不会修改已初始化账号。
+Compose 自动设置容器内部地址 `http://qdrant:6333`，不受本地 `QDRANT_URL` 影响。连接外部服务时设置 `QDRANT_DOCKER_URL`；服务与客户端共用 `QDRANT_API_KEY`，数据库端口默认只绑定本机。宿主机端口可用 `QDRANT_PORT` 修改。
 
-- `rag_documents`：文档名称、服务商、分块参数、分块数、创建时间。
-- `rag_chunks_openai`：文本、文档外键、分块顺序及 `vector(1536)`。
-- `rag_chunks_bailian`：同上，使用 `vector(768)`。
+- `rag_documents`：无向量集合；payload 保存文档信息、分块参数、创建时间和发布状态。
+- `rag_chunks_openai`：1536 维 COSINE 向量；payload 包含 `doc_id`、`chunk_index`、`content`。
+- `rag_chunks_bailian`：768 维 COSINE 向量；payload 字段相同。
 
-文档信息与分块在同一事务中写入；分块错误会整体回滚。不同服务商分表，检索时按服务商选择表。余弦距离通过 `<=>` 计算，接口返回 `score = 1 - distance`，分数越大越相似，理论范围为 `[-1, 1]`。
+点 ID 为确定性 UUIDv5。先分批写分块，完成后发布文档记录；分块失败时尽力清理，未发布文档的孤立点不会进入检索。Qdrant 不提供跨集合事务。检索按服务商选集合，并限制为已发布文档；删除采用撤下状态、清理分块、删除记录的顺序。
 
-如果 Docker Hub 的 pgvector 镜像不可达，可从官方 PostgreSQL 镜像和 pgvector 官方源码自行构建：
+COSINE 集合会归一化向量，查询直接返回相似度 `score`，越大越相似，理论范围为 `[-1, 1]`。详情页展示归一化后的数据库向量。当前每次检索会读取已发布文档 ID 作为过滤条件，大型知识库需评估这一开销。
 
-```bash
-docker build -f deploy/Dockerfile.pgvector -t project-knowledge-base-pgvector:0.8.0-pg16 .
-# 在根目录 .env 增加以下配置，再按正常 Compose 命令启动
-# POSTGRES_IMAGE=project-knowledge-base-pgvector:0.8.0-pg16
-```
+### 旧库数据迁移
 
-### 旧 Milvus 数据迁移
-
-首次切换前保留旧容器和数据卷，暂停上传、删除，避免迁移期间源数据变化。迁移脚本直接复制已有向量，无需再次调用模型。
+保留旧库和数据卷，迁移期间暂停上传与删除。迁移工具只读源数据、复制已有向量，不会再次调用模型。正常运行无需安装历史数据库驱动。
 
 ```bash
-# 同时保留旧库并启动新库（从仓库根目录运行）
-docker compose -f docker-compose.yml -f deploy/docker-compose.milvus.yml up -d postgres milvus
-
-# Docker 部署的分块元数据先复制到本地，保留文档名和分块参数
-docker compose cp app:/app/chunk_results/. backend/chunk_results/
-
-# 安装仅迁移所需的旧 SDK
 backend/venv/bin/python -m pip install -r backend/requirements-migration.txt
+docker compose up -d qdrant
+
+# PostgreSQL / pgvector → Qdrant；连接串按旧库实际配置填写
+backend/venv/bin/python backend/scripts/migrate_pgvector.py \
+  --source-url postgresql://rag:rag_local_dev@localhost:5432/rag_knowledge_base --dry-run
+backend/venv/bin/python backend/scripts/migrate_pgvector.py \
+  --source-url postgresql://rag:rag_local_dev@localhost:5432/rag_knowledge_base
+
+# 历史 Milvus → Qdrant
+# 可用 deploy/docker-compose.milvus.yml 启动只供迁移的旧服务
 backend/venv/bin/python backend/scripts/migrate_milvus.py --dry-run
 backend/venv/bin/python backend/scripts/migrate_milvus.py
-
-# 将详情导出同步回应用卷，再构建切换
-# （使用本地后端时无需此复制命令）
-docker compose cp backend/chunk_results/. app:/app/chunk_results/
-docker compose up -d --build app
-
-# 确认文档列表、检索正常后停止旧服务，保留旧卷用于回退
-docker compose -f docker-compose.yml -f deploy/docker-compose.milvus.yml stop milvus etcd minio
 ```
 
-如果旧后端从本地运行，直接使用本地 `backend/chunk_results/` 即可。也可通过 `--chunk-results` 指定元数据目录，通过 `--milvus-host`、`--milvus-port`、`--collection-prefix` 指定旧库。缺失元数据时会使用文档 ID 作为名称并重建分块详情。脚本按文档事务写入，重复执行会核对已有数据后跳过；发现冲突会停止，不覆盖目标数据。迁移工具会按服务商读取全部源分块，大型知识库需要预留相应内存。确认完成前请保留旧数据卷。
+Docker 部署可在切换前用 `docker cp <旧应用容器>:/app/chunk_results/. backend/chunk_results/` 备份导出。保持原 Compose 项目名及 `app_uploads`、`app_chunks`、`app_settings`、`app_models` 卷名，应用重建后继续使用原文件与设置。PostgreSQL 迁移复用原导出；Milvus 工具缺失导出时会重建。工具重复执行会核对元数据、文本与归一化向量后跳过；发现冲突会停止。确认迁移及检索正常后再停止旧服务，旧卷留作回退。
 
 ### 分块策略
 
@@ -288,14 +284,14 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.milvus.yml stop mi
 | `semantic` | LLM 语义分块，调用 LLM 按语义段落切分                                |
 | `hybrid`   | 当前复用语义分块；语义分块后裁剪超长块的完整混合流程尚待实现             |
 
-### pgvector 索引参数
+### Qdrant 索引参数
 
 | 参数             | 默认值    | 说明         |
 | -------------- | ------ | ---------- |
 | 索引类型           | HNSW   | 近似最近邻索引    |
 | M              | 16     | 每层最大连接数    |
-| ef_construction | 200    | 构建索引时的搜索宽度 |
-| ef_search      | 64     | 查询时的搜索宽度   |
+| ef_construct | 200    | 构建索引时的搜索宽度 |
+| hnsw_ef      | 64     | 查询时的搜索宽度   |
 | metric         | COSINE | 相似度度量方式    |
 
 ## API 接口
@@ -357,13 +353,14 @@ backend/venv/bin/python -m unittest discover -s backend/tests -v
 pnpm --dir frontend build
 ```
 
-真实数据库测试需要专用测试库。设置 `TEST_DATABASE_URL` 后运行同一测试命令，可验证两种维度、余弦分数、HNSW 索引、事务回滚、级联删除，以及上传后重启仍可读取文档。模型接口使用模拟响应，不消耗 API 额度。
+默认测试使用 Qdrant 客户端的本地持久化引擎，不需要 Docker。设置 `TEST_QDRANT_URL` 后，还会在真实服务上运行相同用例：两个维度、余弦分数、服务商隔离、失败批次不可见、分页、删除、API 上传/检索和重连持久化。测试集合使用随机前缀，结束后清理；模型接口使用模拟响应，不消耗 API 额度。
 
 ```bash
-docker compose exec postgres createdb -U rag rag_knowledge_base_test
-TEST_DATABASE_URL=postgresql://rag:rag_local_dev@localhost:5432/rag_knowledge_base_test \
+TEST_QDRANT_URL=http://localhost:6333 \
   backend/venv/bin/python -m unittest discover -s backend/tests -v
 ```
+
+服务开启认证时追加 `TEST_QDRANT_API_KEY`。
 
 ## 教学文档
 

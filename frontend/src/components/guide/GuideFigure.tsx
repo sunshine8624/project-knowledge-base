@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowsPointingOutIcon, MinusIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowsPointingOutIcon, MinusIcon, PlusIcon, XMarkIcon } from '../icons'
 
 function FigureDialog({ title, children, toolbar, onClose }: { title: string; children: ReactNode; toolbar?: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)

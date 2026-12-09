@@ -1,0 +1,86 @@
+.ip-icon {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  vertical-align: middle;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px var(--ip-shadow, rgba(24, 24, 20, .28)));
+  transition: transform .2s ease, filter .2s ease;
+}
+
+/* 项目 index.css 里 svg[data-slot="icon"] 会锁定为 1.25rem，这里提高特异性略微放大 */
+svg[data-slot="icon"].ip-icon {
+  width: 1.42rem;
+  height: 1.42rem;
+}
+
+.ip-icon-body,
+.ip-icon-tile { transform-origin: 12px 12px; }
+
+button:hover > .ip-icon,
+button:focus-visible > .ip-icon,
+a:hover > .ip-icon {
+  transform: translateY(-1px) scale(1.05);
+  filter: drop-shadow(0 3px 3px var(--ip-shadow, rgba(24, 24, 20, .32)));
+}
+
+:root {
+  --ip-tile-1: #fffdf7;
+  --ip-tile-2: #f1efe7;
+  --ip-tile-3: #d9d6cb;
+  --ip-tile-side-1: #a2a499;
+  --ip-tile-side-2: #676a5f;
+  --ip-face-1: #ffffff;
+  --ip-face-2: #f7f4ea;
+  --ip-face-3: #e2ded1;
+  --ip-face-4: #b9b6a8;
+  --ip-side-1: #9b9c8c;
+  --ip-side-2: #666a5b;
+  --ip-side-3: #3f4338;
+  --ip-accent-1: #dce2d4;
+  --ip-accent-2: #93a189;
+  --ip-edge-1: rgba(255, 255, 255, .92);
+  --ip-edge-2: rgba(72, 72, 62, .38);
+  --ip-glyph: #3f4239;
+  --ip-glyph-side: #20221d;
+  --ip-glyph-accent: #5f6f57;
+  --ip-glyph-edge: rgba(255,255,255,.5);
+  --ip-inset: #4c4e47;
+  --ip-shadow: rgba(24, 24, 20, .32);
+  --ip-hi: rgba(255, 255, 255, .95);
+}
+
+/* 覆盖项目主题：主区暖灰更有层次，减少大面积发白；卡片略带灰阶 */
+:root[data-theme="light"] {
+  --app-bg: #E9E8E1;
+  --app-surface: #F7F6F0;
+  --app-surface-2: #F2F1EA;
+  --app-surface-3: #E8E6DE;
+}
+
+[data-theme="dark"] {
+  --ip-tile-1: #4b4d45;
+  --ip-tile-2: #343730;
+  --ip-tile-3: #22251f;
+  --ip-tile-side-1: #1c1f19;
+  --ip-tile-side-2: #10130e;
+  --ip-face-1: #f6f4ec;
+  --ip-face-2: #dcd9cd;
+  --ip-face-3: #b9b6a9;
+  --ip-face-4: #949186;
+  --ip-side-1: #7e8174;
+  --ip-side-2: #55594d;
+  --ip-side-3: #34382f;
+  --ip-accent-1: #c8d1c0;
+  --ip-accent-2: #7d8b74;
+  --ip-edge-1: rgba(255, 255, 255, .55);
+  --ip-edge-2: rgba(8, 8, 6, .55);
+  --ip-glyph: #f2efe4;
+  --ip-glyph-side: #a8a69a;
+  --ip-glyph-accent: #b7c7ad;
+  --ip-glyph-edge: rgba(0,0,0,.35);
+  --ip-inset: #22241f;
+  --ip-shadow: rgba(0, 0, 0, .5);
+  --ip-hi: rgba(255, 255, 255, .72);
+}

@@ -2,12 +2,12 @@
 
 这张学习地图覆盖大模型核心开发框架、RAG / Agent 工程实践、深度研搜与模型微调，把概念、代码实验和产品交付连起来。
 
-**当前已完成的是文档 RAG 基础与 PostgreSQL + pgvector 存储。以下框架接入、深度研搜、微调、本地推理与治理能力均属于学习和建设计划。** 阅读过一个概念、跑通过独立示例、已经集成产品，是三种不同进度，应分别留证。
+**当前已完成的是文档 RAG 基础与 Qdrant 存储。以下框架接入、深度研搜、微调、本地推理与治理能力均属于学习和建设计划。** 阅读过一个概念、跑通过独立示例、已经集成产品，是三种不同进度，应分别留证。
 
 ```mermaid
 %% title: 学习依赖：从已有 RAG 到框架、研究与模型优化
 flowchart TB
-  A["当前基线<br/>文档 RAG + pgvector"] --> B["模型输入输出<br/>Prompt / Schema / 工具参数"]
+  A["当前基线<br/>文档 RAG + Qdrant"] --> B["模型输入输出<br/>Prompt / Schema / 工具参数"]
   B --> C["LangChain 小实验<br/>Runnable / LCEL / 流式"]
   C --> D["LangGraph<br/>状态 / 分支 / 恢复"]
   D --> E["元数据知识库<br/>受控问数"]
@@ -31,6 +31,14 @@ flowchart TB
 
 **前提与后续**：先冻结模型、样本和基线；业务知识不足交给 RAG，输出习惯不稳定再评估 [模型微调](/guide/model-tuning)。
 
+### 从文本回答到结构化输出
+
+![模型输出从普通文本、解析器到 JSON、结构约束与 Pydantic 校验逐步增强](/guide/reference/foundations/structured-output.svg)
+
+沿图逐层区分“能读取”与“符合业务要求”。去掉 Markdown 围栏只能清理文本，JSON 解析只能确认语法，Schema 可以检查必填字段与类型，业务校验还要核对 ID、范围和事实依据。服务商原生结构化输出的支持程度也需按模型验证。
+
+当前语义分块与重排会解析模型返回值。未来的关键词、引用和 SQL 计划对象可统一定义 Schema，再记录调用失败、格式失败与语义失败，避免把所有异常都归成“模型不好用”。
+
 ## LangChain 把调用组织成可组合单元
 
 **知识点**：Model I/O、消息模板、Output Parser、Tool / Function Calling，以及 Runnable 的 `invoke`、`batch`、`stream`、异步调用和 LCEL 串并行组合。框架版本演进较快，应锁定依赖并对照当前 API，核对不同版本的接口差异。
@@ -40,6 +48,14 @@ flowchart TB
 **小实验与验收**：复现串行解析与并行字段、指标检索；注入解析错误和超时，检查取消、异常与返回结构。对照直接 SDK 的答案、延迟和依赖成本，不把链能运行当作效果提升。
 
 **前提与后续**：先确定输入输出契约；固定链无法清楚表达循环、恢复和人工介入时，再交给 LangGraph。
+
+从配置三项、HelloWorld、多模型工厂到异步流式、SSE 适配和最小条件图，可按 [模型调用与图编排实验](/guide/langgraph#先跑通一次模型调用) 连续练习，再回到现有 SDK 链路做行为对照。
+
+![RunnableParallel 将同一输入交给多条支路，并以命名结果字典交给下游](/guide/reference/foundations/parallel-chain.svg)
+
+图中并行分支共享输入，各自返回一个命名结果，后续单元再读取这些字段。可以用它实验字段与指标的独立召回。并行要求两支之间没有前后依赖；若指标召回必须先看字段结果，就应分阶段执行。
+
+框架组合不替代超时与失败策略。实验时分别让一支超时、返回空结果或抛错，观察整体结果，明确何时等待、何时降级。当前 KBase 尚未使用 LCEL，此图用于理解组合与数据形态。
 
 ## LangGraph 让执行状态有边界
 
@@ -61,6 +77,46 @@ flowchart TB
 | Skills | 按需加载研究流程、模板和资源 | 将报告模板封装为可复用能力包并比较加载前后输出 | 能力包需要版本、资源范围与回归样本 |
 
 协议解决连接与协作，具体访问范围、执行许可和失败治理仍由项目实现。可以先比较同进程工具与 MCP 的接入成本，避免为每个函数都新增服务。
+
+### 工具调用包含模型决策与程序执行
+
+![工具调用由程序提供工具定义、模型返回调用参数、程序执行并回传观察结果](/guide/reference/foundations/tool-cycle.jpeg)
+
+按泳道阅读：模型提出工具名称与参数，宿主程序校验后执行真实函数，把结果写回消息，模型再组织回答。工具结果需要关联对应的调用 ID；多个调用应分别保存成功、失败和取消状态。
+
+![bind_tools 提供工具 Schema，执行循环负责真正调用工具并继续对话](/guide/reference/foundations/bind-tools.svg)
+
+`bind_tools` 只让模型知道有哪些工具。若没有执行器，模型返回调用请求后流程就停在那里。对 KBase，可先把现有检索封装成参数明确的只读函数，再在小实验里验证错误参数、空结果和超时。工具描述有助于选择，但数据库权限和参数检查仍由程序落实。
+
+![Agent 根据目标决定下一步，执行工具后依据观察结果继续或结束](/guide/reference/foundations/agent-loop.png)
+
+Agent 循环中的观察是工具真实返回的结果。任务需要设置最大轮次、耗时和调用预算，并定义达到目标、证据不足和工具失败的退出条件。当前 KBase 的上传和问答是程序规定的流程，尚没有由模型自由选择工具的循环。
+
+### MCP 接入连接谁与谁
+
+![MCP Host 内的 Client 与 Server 建立会话，Server 再访问工具和资源](/guide/reference/foundations/mcp-topology.jpeg)
+
+Host 是使用能力的应用，Client 管理与 Server 的连接，Server 暴露工具、资源和提示模板。若把 KBase 检索开放为 MCP 服务，Server 应调用已有检索服务，返回带来源 ID 的资料；应用内直接调用同进程函数仍是一种更简单的起点。
+
+![MCP 历史 SSE 服务与 stdio 子进程通信拓扑的对照](/guide/reference/foundations/mcp-transports.jpeg)
+
+原图展示 SSE 与 stdio 的历史拓扑；新接入应按 SDK 和服务版本核对 Streamable HTTP。`stdio` 常用于宿主启动本地子进程，Streamable HTTP 面向独立 HTTP 服务，也可以使用 SSE 响应流。这与 KBase 自定义问答事件并非同一契约。普通 `/api/query/stream` 不会因为使用 SSE 就自动成为 MCP Server；还需要能力发现、协议消息与会话处理。
+
+### MCP、A2A 与本地子智能体
+
+![MCP 连接工具与资源，A2A 连接独立智能体之间的任务与产物](/guide/reference/foundations/mcp-a2a.png)
+
+图中的连接对象不同：MCP 关注可调用能力，A2A 关注独立 Agent 服务的任务协作。KBase 同一后端内的子图或专家助手可先直接调用；只有需要跨服务发现、提交任务、查询状态和交换产物时，再验证 A2A。两种协议都需要项目自身的身份与访问控制。
+
+### Skills 怎样减少重复上下文
+
+![Skills 先加载名称和描述，再按任务读取流程正文与所需资源](/guide/reference/foundations/skill-loading.svg)
+
+三级加载把常用目录、具体步骤和较大资源分开。研究报告可以先暴露“适用任务与产物”，匹配后读取报告流程，实际出图或导出时才读取模板与脚本。需要记录使用的版本，才能复现一次报告生成。
+
+![Prompt、规则、记忆、Tool、MCP、Agent 与 Skill 分别承担的职责](/guide/reference/foundations/skill-boundaries.svg)
+
+Skill 沉淀做事方法，Tool 执行动作，Agent 组织决策，Memory 保存交互状态。把“研究报告模板”封装成 Skill，并不会自动创建独立 Agent、联网能力或文件权限。KBase 当前还没有产品内 Skills 加载器，这些图用于规划研究扩展的能力组织。
 
 ## RAG、元数据与深度研搜的连接
 

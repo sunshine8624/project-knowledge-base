@@ -1,5 +1,8 @@
-# 仅旧 Milvus 数据迁移需要，正常运行不安装这些依赖。
+# 仅从旧数据库复制向量时安装，正常运行无需这些依赖。
 -r requirements.txt
+psycopg[binary]==3.2.3
+pgvector==0.3.6
+# migrate_milvus.py 使用的历史 SDK：
 setuptools<71
 marshmallow<4
 pymilvus==2.4.7

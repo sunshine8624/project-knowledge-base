@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from openai import APIError
 from starlette.concurrency import run_in_threadpool
-from services.pgvector_service import initialize_database, close_database, VectorStoreUnavailable
+from services.qdrant_service import initialize_database, close_database, VectorStoreUnavailable
 from services.api_error_service import api_error_status, describe_api_error
 from api.document import router as document_router
 from api.query import router as query_router

@@ -3,7 +3,7 @@
 开发环境前端默认在 `http://localhost:3050`，通过 Vite 代理调用 `http://localhost:8000` 的后端。Docker 部署则由 FastAPI 在 8000 端口同时提供 API 和编译后的前端。
 
 ```bash
-# 仓库根目录：构建并启动应用与 PostgreSQL
+# 仓库根目录：构建并启动应用与 Qdrant
 docker compose up -d --build
 
 # 查看服务状态与日志
@@ -11,24 +11,36 @@ docker compose ps
 docker compose logs -f app
 ```
 
-数据库端口默认只绑定本机 `127.0.0.1:5432`。PostgreSQL 镜像包含 pgvector 扩展；应用在启动时初始化扩展、表和索引。
+数据库 HTTP 端口默认只绑定本机 `127.0.0.1:6333`，Dashboard 位于 `http://localhost:6333/dashboard`。应用启动自动创建和校验集合，配置 HNSW 与 payload 索引；不需要安装 SQL 扩展。
 
 ## 哪些内容需要持久化
+
+### 镜像、容器和卷各自保存什么
+
+![Docker 客户端向 Daemon 发出指令，Daemon 管理镜像与容器并访问 Registry](/guide/reference/engineering/docker-components.png)
+
+图中的客户端是终端里的 `docker` 命令，Daemon 负责实际构建与启动，Registry 分发镜像。`docker compose build app` 把当前前端产物和后端代码放进应用镜像；容器启动后使用该镜像中的文件，因此只修改宿主机 Markdown 不会自动更新已部署页面。
+
+![容器共享宿主机内核与虚拟机各自运行客户操作系统的架构对比](/guide/reference/engineering/container-vm.png)
+
+容器图帮助理解运行隔离与资源开销。Docker Desktop 在 macOS 上还通过 Linux 虚拟机运行 Linux 容器，不能把“共享内核”理解成 Linux 容器直接使用 macOS 内核。对 KBase 来说，更直接的排错点是镜像版本、容器网络、端口和挂载。
+
+应用容器内部通过 `http://qdrant:6333` 访问数据库，宿主机使用映射到本机的 6333 端口；容器里的 `localhost` 指向该容器自身。重建容器更新代码，数据卷则继续保存数据库和资料。这解释了为什么“重建后页面没变”和“重启后资料消失”需要分别检查镜像与挂载。
 
 ```mermaid
 %% title: 应用使用的数据库与文件持久化卷
 flowchart LR
-  A["应用容器"] --> B[("postgres_data<br/>文档元数据 + 向量")]
+  A["应用容器"] --> B[("qdrant_data<br/>文档元数据 + 向量")]
   A --> C["app_uploads<br/>原始文件"]
   A --> D["app_chunks<br/>JSON / Markdown 导出"]
   A --> E["app_settings<br/>模型配置"]
 ```
 
-`docker compose down` 停止服务时保留数据卷。删除数据卷会影响持久化内容，操作前应先备份。备份需要同时考虑 PostgreSQL、上传文件、分块导出和设置，而不能只复制向量。
+`docker compose down` 停止服务时保留数据卷。删除数据卷会影响持久化内容，操作前应先备份。备份需要同时考虑 Qdrant、上传文件、分块导出和设置，而不能只复制向量。
 
 ## 验证方式
 
-仓库有模型配置、上传失败处理和 pgvector 的回归测试。真实数据库测试需显式提供专用 `TEST_DATABASE_URL`，避免测试数据与实际使用混杂。
+仓库有模型配置、上传失败处理和 Qdrant 的回归测试。默认使用本地持久化引擎；设置 `TEST_QDRANT_URL` 可额外运行真实服务测试。测试使用随机集合前缀并在结束后清理。
 
 ```bash
 backend/venv/bin/python -m unittest discover -s backend/tests -v
@@ -36,12 +48,12 @@ pnpm --dir frontend build
 ```
 
 ```bash
-# 使用独立测试库；连接值应按实际环境修改
-TEST_DATABASE_URL=postgresql://user:password@localhost:5432/test_database \
+# 可连接本机 Qdrant；认证时追加 TEST_QDRANT_API_KEY
+TEST_QDRANT_URL=http://localhost:6333 \
   backend/venv/bin/python -m unittest discover -s backend/tests -v
 ```
 
-数据库测试检查两种维度、余弦分数、HNSW 索引、事务回滚、级联删除以及重新连接后的持久化。模型请求使用模拟响应；这些测试验证工程行为，尚不能替代真实问答质量评测。
+数据库测试检查两种维度、余弦分数、集合配置、失败写入隔离、显式删除以及重新连接后的持久化。模型请求使用模拟响应；这些测试验证工程行为，尚不能替代真实问答质量评测。
 
 ## 常见问题
 
@@ -50,7 +62,7 @@ TEST_DATABASE_URL=postgresql://user:password@localhost:5432/test_database \
 | 聊天可用，上传失败 | Key 是否有 Embedding 模型权限；是否支持固定的模型 ID |
 | 提示向量维度不匹配 | 模型是否返回 OpenAI 1536 / 百炼 768 维 |
 | 上传完成但检索不到 | 上传与问答是否选择同一服务商；分块中是否保留了目标信息 |
-| PostgreSQL 初始化失败 | 连接参数、容器健康状态、扩展安装和创建权限 |
+| Qdrant 初始化失败 | QDRANT_URL、API Key、容器 readiness、集合维度和距离类型 |
 | 语义分块遗漏长文后半部分 | 当前只处理前 8000 个字符；先使用滑动窗口 |
 | 首段回答等待较久 | 问题向量化、检索、重排均在首条文本前执行 |
 | 检索分数很高但回答错误 | 分数衡量向量接近程度；检查召回片段和模型回答依据 |

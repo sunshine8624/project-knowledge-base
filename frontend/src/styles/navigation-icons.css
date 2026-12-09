@@ -1,0 +1,57 @@
+/* Flat interface icons share the surrounding text color across every page. */
+.icon-flat {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  color: currentColor;
+  stroke-width: 1.65;
+  filter: none;
+  box-shadow: none;
+}
+
+:is(.workspace-sidebar, .guide-sidebar) .icon-flat { color: #aaa9a3; }
+.workspace-sidebar .workspace-nav-item > .icon-flat:first-child { width: 19px; height: 19px; }
+:is(.workspace-nav-item, .guide-sidebar-progress, .guide-nav-group a):is(.is-active, :hover, :focus-visible) > .icon-flat { color: #deddd7; }
+
+:is(.workspace-topbar, .guide-topbar) .icon-flat { color: var(--app-muted); }
+:is(.workspace-topbar, .guide-topbar) :is(button, a):is(:hover, :focus-visible) .icon-flat { color: var(--app-text-2); }
+.workspace-topbar .workspace-command-trigger > .icon-flat,
+.guide-topbar .guide-search-wrap > .icon-flat { width: 16px; height: 16px; }
+:is(.workspace-topbar, .guide-topbar) .theme-switcher-trigger > .icon-flat { width: 18px; height: 18px; }
+.workspace-topbar .workspace-breadcrumb > .icon-flat { width: 12px; height: 12px; }
+
+:is(.workspace-brand-mark, .workspace-avatar, .guide-brand-symbol):has(> .icon-flat) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+:is(.workspace-brand-mark, .guide-brand-symbol) > .icon-flat { width: 27px; height: 27px; }
+.workspace-sidebar .workspace-brand-mark > .icon-flat { color: #deddd7; }
+.workspace-sidebar .workspace-avatar > .icon-flat { width: 22px; height: 22px; }
+.guide-sidebar .guide-sidebar-intro > .icon-flat { width: 18px; height: 18px; }
+.guide-sidebar .guide-sidebar-progress > .icon-flat:first-child { width: 21px; height: 21px; }
+
+.workspace-command-dialog .icon-flat { width: 19px; height: 19px; color: var(--app-muted); }
+
+/* Static file labels and assistant/provider marks use simple flat surfaces. */
+:is(.workspace-shell, .guide-app) :is(.knowledge-assistant-mark, .knowledge-chat-welcome-mark):has(> .icon-flat) {
+  background: var(--app-accent-soft);
+  color: var(--app-text-2);
+  box-shadow: none;
+}
+.workspace-shell .configuration-provider-symbol:has(> .icon-flat) {
+  background: var(--app-surface-2);
+  color: var(--app-text-2);
+  box-shadow: none;
+}
+.workspace-shell .configuration-provider-symbol:has(> .icon-flat) > span { display: none; }
+.workspace-shell .configuration-provider-symbol > .icon-flat { width: 24px; height: 24px; }
+.workspace-shell :is(.dashboard-file-icon, .knowledge-file-icon):has(> .icon-flat) { position: relative; }
+.workspace-shell :is(.dashboard-file-format, .knowledge-file-format) {
+  background: var(--app-surface-2);
+  color: var(--app-text-2);
+  border-color: var(--app-accent-border);
+  box-shadow: none;
+}

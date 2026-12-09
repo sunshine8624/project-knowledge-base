@@ -15,8 +15,8 @@ from services.clean_service import clean_text
 from services.chunk_service import chunk_text, count_tokens
 from services.embedding_service import generate_embeddings, validate_embedding_provider
 from services.api_error_service import api_error_status, describe_api_error
-from services.pgvector_service import (
-    insert_chunks, get_doc_chunks, get_document, chunk_table,
+from services.qdrant_service import (
+    insert_chunks, get_doc_chunks, get_document, chunk_collection,
     list_documents as list_stored_documents,
     delete_document as delete_stored_document,
 )
@@ -163,7 +163,7 @@ def get_vector_data(doc_id: str):
         vec = row.get("vector", [])
         vec_list = [float(v) for v in vec]
         records.append({
-            "id": int(row.get("id", 0)),
+            "id": str(row["id"]),
             "doc_id": row.get("doc_id"),
             "chunk_index": row.get("chunk_index"),
             "content": row.get("content"),
@@ -174,22 +174,21 @@ def get_vector_data(doc_id: str):
             },
         })
     return {
-        "database": "PostgreSQL + pgvector",
-        "table": chunk_table(provider),
+        "database": "Qdrant",
+        "collection": chunk_collection(provider),
         "schema": {
             "fields": [
-                {"name": "id", "type": "BIGINT", "primary_key": True, "identity": True},
-                {"name": "doc_id", "type": "TEXT", "references": "rag_documents.doc_id", "on_delete": "CASCADE"},
-                {"name": "chunk_index", "type": "INTEGER"},
-                {"name": "content", "type": "TEXT"},
-                {"name": "vector", "type": f"vector({dim})", "dim": dim},
+                {"name": "id", "type": "UUID", "primary_key": True},
+                {"name": "doc_id", "type": "keyword", "storage": "payload"},
+                {"name": "chunk_index", "type": "integer", "storage": "payload"},
+                {"name": "content", "type": "text", "storage": "payload"},
+                {"name": "vector", "type": "dense_vector", "dim": dim},
             ],
             "index": {
                 "field": "vector",
                 "type": "HNSW",
                 "metric": "COSINE",
-                "operator_class": "vector_cosine_ops",
-                "params": {"m": config.HNSW_M, "ef_construction": config.HNSW_EF_CONSTRUCTION, "ef_search": config.HNSW_EF},
+                "params": {"m": config.HNSW_M, "ef_construct": config.HNSW_EF_CONSTRUCTION, "hnsw_ef": config.HNSW_EF},
             },
         },
         "total_records": len(records),
@@ -199,15 +198,15 @@ def get_vector_data(doc_id: str):
 
 @router.delete("/{doc_id}")
 def delete_document(doc_id: str):
-    if delete_stored_document(doc_id):
-        for ext in ("json", "md"):
-            path = os.path.join(CHUNK_RESULTS_DIR, f"{doc_id}.{ext}")
+    deleted = delete_stored_document(doc_id)
+    # 数据库删除结果超时时，重试仍可清理上次尚未删除的文件。
+    for directory, extensions in ((CHUNK_RESULTS_DIR, ("json", "md")), (config.UPLOAD_DIR, ("pdf", "docx", "txt", "md"))):
+        for ext in extensions:
+            path = os.path.join(directory, f"{doc_id}.{ext}")
             if os.path.exists(path):
                 os.remove(path)
-        for ext in ("pdf", "docx", "txt", "md"):
-            path = os.path.join(config.UPLOAD_DIR, f"{doc_id}.{ext}")
-            if os.path.exists(path):
-                os.remove(path)
+                deleted = True
+    if deleted:
         return {"message": "删除成功"}
     raise HTTPException(status_code=404, detail="文档不存在")
 

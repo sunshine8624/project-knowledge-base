@@ -2,7 +2,7 @@
 
 * 前端：React + TypeScript + Vite
 * 后端：Python（FastAPI）
-* 向量数据库：PostgreSQL + pgvector
+* 向量数据库：Qdrant
 * 模型支持：OpenAI + 百炼（兼容 OpenAI API 格式）
 
 不写营销内容，不写多余扩展，只给完整可落地架构。
@@ -43,13 +43,13 @@
 * 文档抽取与清洗
 * 文档分块
 * 生成 embedding
-* 存入 PostgreSQL + pgvector
+* 存入 Qdrant
 
 ### 检索问答
 
 * 用户输入问题
 * 生成 query embedding
-* PostgreSQL + pgvector 检索
+* Qdrant 检索
 * 可选 rerank
 * 拼接上下文
 * 调用 LLM 生成答案
@@ -79,11 +79,11 @@ Document Pipeline
    ├── 清洗
    ├── 分块
    ├── Embedding
-   └── 写入 PostgreSQL + pgvector
+   └── 写入 Qdrant
         ↓
 Query Pipeline
    ├── Query Embedding
-   ├── PostgreSQL + pgvector Search
+   ├── Qdrant Search
    ├── Rerank
    └── LLM 生成
 ```
@@ -158,7 +158,7 @@ POST /api/query
 技术栈：
 
 * FastAPI
-* psycopg + pgvector
+* qdrant-client
 * openai
 * pdfplumber
 * python-docx
@@ -180,7 +180,7 @@ backend/
  │    ├── clean_service.py
  │    ├── chunk_service.py
  │    ├── embedding_service.py
- │    ├── pgvector_service.py
+ │    ├── qdrant_service.py
  │    └── llm_service.py
  └── models/
       └── schema.py
@@ -294,50 +294,34 @@ MODEL_PROVIDER = "openai" | "bailian"
 
 ---
 
-# 八、PostgreSQL + pgvector 设计
+# 八、Qdrant 设计
 
 ---
 
-## 数据表设计
+## 集合设计
 
-文档元数据保存在 `rag_documents`，向量按服务商保存在 `rag_chunks_openai` 和 `rag_chunks_bailian`。文档与分块事务写入，重启后文档列表仍保留。
+文档目录使用无向量集合 `rag_documents`，payload 保存文件名、模型服务商、分块参数、分块数量、创建时间和状态。分块进入 `rag_chunks_openai`（1536 维）或 `rag_chunks_bailian`（768 维），使用 COSINE 距离。
 
-字段：
+每个分块点包含：
 
-* id (bigint identity)
-* doc_id (text, references rag_documents on delete cascade)
-* chunk_index (integer)
-* content (text)
-* vector (vector(1536) / vector(768))
+* id：按文档 ID 与分块序号生成的 UUIDv5
+* vector：稠密向量，COSINE 存储时自动归一化
+* payload.doc_id：文档标识，keyword 索引
+* payload.chunk_index：分块顺序
+* payload.content：原文片段
 
-维度：
+## 索引与发布流程
 
-* 1536（OpenAI）
-* 768（百炼）
+默认 HNSW：`m=16`、`ef_construct=200`；检索：`hnsw_ef=max(64, top_k)`。小数据集合可能直接扫描，由 Qdrant 优化器决定索引构建。
 
----
-
-## 索引类型
-
-HNSW
-
-参数：
-
-```
-M = 16
-ef_construction = 200
-metric = COSINE
+```text
+校验所有分块与向量
+  → 分批 upsert 分块，wait=True
+  → 成功后发布 completed 文档点
+  → 检索按已发布文档 ID 过滤
 ```
 
----
-
-## 写入流程
-
-```
-for chunk in chunks:
-    embedding = generate_embedding(chunk)
-    insert document and chunks in one PostgreSQL transaction
-```
+Qdrant 没有跨集合事务，分块失败时尽力清理；未发布的孤立点不进入检索。删除先改为 deleting，再清理两个服务商集合，最后删除文档记录和应用文件。失败可重试。
 
 ---
 
@@ -353,12 +337,12 @@ vector = generate_embedding(query)
 
 ---
 
-## 2️⃣ PostgreSQL + pgvector 搜索
+## 2️⃣ Qdrant 搜索
 
 参数：
 
 ```
-ef_search = 64
+hnsw_ef = 64
 limit = 5
 ```
 
@@ -410,7 +394,7 @@ xxx
 | --------- | ----------------- |
 | 前端        | React + TS + Vite |
 | 后端        | FastAPI           |
-| 向量数据库     | PostgreSQL + pgvector            |
+| 向量数据库     | Qdrant            |
 | 索引        | HNSW              |
 | Embedding | OpenAI / 百炼       |
 | 分块        | 滑动窗口 + LLM        |
@@ -439,10 +423,10 @@ xxx
 chunk_size: 500
 overlap: 100
 
-PostgreSQL + pgvector:
+Qdrant:
 M=16
-ef_construction=200
-ef_search=64
+ef_construct=200
+hnsw_ef=64
 
 top_k=5
 + rerank
@@ -465,13 +449,13 @@ top_k=5
     ↓
 Embedding
     ↓
-PostgreSQL + pgvector HNSW 存储
+Qdrant HNSW 存储
     ↓
 用户提问
     ↓
 Query Embedding
     ↓
-PostgreSQL + pgvector 检索
+Qdrant 检索
     ↓
 Rerank
     ↓

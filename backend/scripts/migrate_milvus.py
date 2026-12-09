@@ -1,4 +1,4 @@
-"""复制旧 Milvus 集合到 PostgreSQL；保留原库，重复执行会校验并跳过已迁移文档。"""
+"""复制旧 Milvus 集合到 Qdrant；保留原库，重复执行会校验并跳过已迁移文档。"""
 import argparse
 from collections import defaultdict
 import json
@@ -8,7 +8,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config
 from models.schema import DocumentInfo
-from services.pgvector_service import close_database, get_document, get_doc_chunks, insert_chunks
+from migrate_pgvector import same_vectors
+from services.qdrant_service import close_database, get_document, get_doc_chunks, insert_chunks
 
 
 def migrate(args):
@@ -63,8 +64,8 @@ def migrate(args):
                 existing = get_document(doc_id)
                 if existing is not None:
                     saved = get_doc_chunks(doc_id, existing.model_provider)
-                    if existing != document or [row["content"] for row in saved] != chunks or [row["vector"] for row in saved] != vectors:
-                        raise ValueError(f"{doc_id}: PostgreSQL 已有不同内容，已停止迁移；不会覆盖")
+                    if existing != document or [row["content"] for row in saved] != chunks or not same_vectors([row["vector"] for row in saved], vectors):
+                        raise ValueError(f"{doc_id}: Qdrant 已有不同内容，已停止迁移；不会覆盖")
                     skipped += 1
                 else:
                     insert_chunks(doc_id, chunks, vectors, provider, document=document)
@@ -90,5 +91,5 @@ if __name__ == "__main__":
     parser.add_argument("--milvus-port", type=int, default=19530)
     parser.add_argument("--collection-prefix", default="rag_documents")
     parser.add_argument("--chunk-results", type=Path, default=Path(__file__).resolve().parents[1] / "chunk_results")
-    parser.add_argument("--dry-run", action="store_true", help="仅读取源数据并显示待迁移文档，不写 PostgreSQL")
+    parser.add_argument("--dry-run", action="store_true", help="仅读取源数据并显示待迁移文档，不写 Qdrant")
     migrate(parser.parse_args())

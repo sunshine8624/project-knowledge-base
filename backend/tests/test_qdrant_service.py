@@ -1,0 +1,247 @@
+"""真实 Qdrant 客户端测试；默认使用本地持久化引擎，也可连接独立服务集合。"""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, patch
+import uuid
+
+from fastapi.testclient import TestClient
+from qdrant_client import QdrantClient, models
+from qdrant_client.http.exceptions import ResponseHandlingException
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import config
+from main import app
+from models.schema import DocumentInfo
+from services import qdrant_service as store
+
+
+class VectorValidationTests(unittest.TestCase):
+    def test_invalid_vectors_and_provider_are_rejected_before_connecting(self):
+        with patch.object(store, "_connection") as connection:
+            for vector, provider in [([1.0], "openai"), ([1.0], "unknown"), ([0.0] * 768, "bailian"), ([float("nan")] * 768, "bailian"), ([float("inf")] * 768, "bailian")]:
+                with self.subTest(provider=provider, dimension=len(vector)), self.assertRaises(ValueError):
+                    store.search_chunks(vector, provider)
+            for top_k in (0, 101):
+                with self.assertRaises(ValueError):
+                    store.search_chunks([1.0] * 768, "bailian", top_k)
+            connection.assert_not_called()
+
+    def test_query_rejects_invalid_provider_and_top_k(self):
+        client = TestClient(app)
+        for payload in [{"model_provider": "unknown"}, {"top_k": 0}, {"top_k": 101}]:
+            self.assertEqual(client.post("/api/query", json={"question": "test", **payload}).status_code, 422)
+
+    def test_database_outage_is_reported_in_json_and_stream(self):
+        client = TestClient(app)
+        with patch("api.document.list_stored_documents", side_effect=store.VectorStoreUnavailable("向量库不可用")):
+            response = client.get("/api/document/list")
+            self.assertEqual(response.status_code, 503)
+            self.assertNotIn("traceback", response.json())
+        with patch("api.query.generate_embedding", new=AsyncMock(return_value=[1.0])), patch("api.query.has_chunks", return_value=True), patch("api.query.search_chunks", side_effect=store.VectorStoreUnavailable("向量库不可用")):
+            response = client.post("/api/query/stream", json={"question": "test"})
+        self.assertIn("event: error", response.text)
+        self.assertNotIn("event: done", response.text)
+
+    def test_connection_error_does_not_expose_credentials(self):
+        store.close_database()
+        with patch.object(store, "QdrantClient", side_effect=ValueError("secret-token")):
+            with self.assertRaises(store.VectorStoreUnavailable) as error:
+                store.initialize_database()
+        self.assertNotIn("secret-token", str(error.exception))
+
+
+class StoreTests:
+    def setUp(self):
+        store.close_database()
+        prefix = f"test_{uuid.uuid4().hex}"
+        patcher = patch("config.QDRANT_COLLECTION_PREFIX", prefix)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(store.close_database)
+        self.prepare_client()
+        store.initialize_database()
+        self.addCleanup(self.remove_collections)
+
+    def remove_collections(self):
+        client = store.initialize_database()
+        for collection in [store.document_collection(), *map(store.chunk_collection, config.EMBEDDING_DIM)]:
+            client.delete_collection(collection)
+
+    def document(self, provider="openai", count=2):
+        return DocumentInfo(doc_id=str(uuid.uuid4()), filename="测试.txt", chunk_count=count, status="completed", model_provider=provider)
+
+    def vector(self, provider="openai", coordinate=0, scale=1.0):
+        result = [0.0] * config.EMBEDDING_DIM[provider]
+        result[coordinate] = scale
+        return result
+
+    def test_both_dimensions_scores_order_and_metadata_survive_reconnection(self):
+        for provider in config.EMBEDDING_DIM:
+            self.assertFalse(store.has_chunks(provider))
+            document = self.document(provider)
+            vectors = [self.vector(provider), self.vector(provider, 1)]
+            store.insert_chunks(document.doc_id, ["相同方向", "正交方向"], vectors, provider, document=document)
+            store.close_database()
+            self.assertEqual(store.get_document(document.doc_id), document)
+            self.assertIn(document, store.list_documents())
+            self.assertTrue(store.has_chunks(provider))
+            hits = store.search_chunks(vectors[0], provider, top_k=2)
+            self.assertEqual([hit["content"] for hit in hits], ["相同方向", "正交方向"])
+            self.assertAlmostEqual(hits[0]["score"], 1.0)
+            self.assertAlmostEqual(hits[1]["score"], 0.0)
+            rows = store.get_doc_chunks(document.doc_id, provider)
+            self.assertEqual([row["chunk_index"] for row in rows], [0, 1])
+            self.assertEqual([row["vector"] for row in rows], vectors)
+            self.assertEqual(uuid.UUID(rows[0]["id"]).version, 5)
+
+    def test_cosine_vectors_are_normalized_and_providers_are_isolated(self):
+        document = self.document("bailian", 1)
+        store.insert_chunks(document.doc_id, ["百炼内容"], [self.vector("bailian", scale=4.0)], "bailian", document=document)
+        self.assertEqual(store.get_doc_chunks(document.doc_id, "bailian")[0]["vector"], self.vector("bailian"))
+        self.assertFalse(store.has_chunks("openai"))
+        self.assertEqual(store.search_chunks(self.vector()), [])
+
+    def test_failed_batch_is_unpublished_even_if_cleanup_fails(self):
+        client = store.initialize_database()
+        document = self.document(count=3)
+        original = client.upsert
+        calls = 0
+
+        def upsert(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise ResponseHandlingException(OSError("network unavailable"))
+            return original(*args, **kwargs)
+
+        with patch("config.QDRANT_BATCH_SIZE", 1), patch.object(client, "upsert", side_effect=upsert), patch.object(client, "delete", side_effect=OSError("cleanup unavailable")):
+            with self.assertRaises(store.VectorStoreUnavailable):
+                store.insert_chunks(document.doc_id, ["第一块", "第二块", "第三块"], [self.vector()] * 3, document=document)
+        self.assertIsNone(store.get_document(document.doc_id))
+        self.assertEqual(store.list_documents(), [])
+        self.assertEqual(len(store.get_doc_chunks(document.doc_id)), 1)  # 孤立点仍在，但不可召回。
+        self.assertFalse(store.has_chunks())
+        self.assertEqual(store.search_chunks(self.vector()), [])
+        # 同一文档可安全重试，确定性 UUID 不会创建重复分块。
+        store.insert_chunks(document.doc_id, ["第一块", "第二块", "第三块"], [self.vector()] * 3, document=document)
+        self.assertEqual(len(store.get_doc_chunks(document.doc_id)), 3)
+
+    def test_invalid_chunk_never_writes_and_duplicate_document_is_not_overwritten(self):
+        document = self.document()
+        with self.assertRaises(ValueError):
+            store.insert_chunks(document.doc_id, ["内容", None], [self.vector()] * 2, document=document)
+        self.assertIsNone(store.get_document(document.doc_id))
+        store.insert_chunks(document.doc_id, ["第一块", "第二块"], [self.vector()] * 2, document=document)
+        with self.assertRaises(ValueError):
+            store.insert_chunks(document.doc_id, ["不同内容", "第二块"], [self.vector()] * 2, document=document)
+        self.assertEqual(store.get_doc_chunks(document.doc_id)[0]["content"], "第一块")
+
+    def test_delete_cleans_chunks_and_handles_arbitrary_legacy_ids(self):
+        document = self.document("bailian", 1).model_copy(update={"doc_id": "legacy-doc-' OR true --"})
+        store.insert_chunks(document.doc_id, ["内容"], [self.vector("bailian")], "bailian", document=document)
+        self.assertFalse(store.delete_document("' OR true --"))
+        self.assertTrue(store.delete_document(document.doc_id))
+        self.assertIsNone(store.get_document(document.doc_id))
+        self.assertEqual(store.get_doc_chunks(document.doc_id, "bailian"), [])
+        self.assertFalse(store.has_chunks("bailian"))
+
+    def test_failed_delete_is_hidden_and_can_be_retried(self):
+        document = self.document(count=1)
+        store.insert_chunks(document.doc_id, ["待删除内容"], [self.vector()], document=document)
+        client = store.initialize_database()
+        with patch.object(client, "delete", side_effect=OSError("network unavailable")):
+            with self.assertRaises(store.VectorStoreUnavailable):
+                store.delete_document(document.doc_id)
+        self.assertIsNone(store.get_document(document.doc_id))
+        self.assertEqual(store.list_documents(), [])
+        self.assertFalse(store.has_chunks())
+        self.assertEqual(store.search_chunks(self.vector()), [])
+        self.assertTrue(store.delete_document(document.doc_id))
+        self.assertEqual(store.get_doc_chunks(document.doc_id), [])
+
+    def test_publish_timeout_after_success_keeps_complete_chunks(self):
+        document = self.document(count=1)
+        client = store.initialize_database()
+        original = client.upsert
+
+        def upsert(collection, *args, **kwargs):
+            result = original(collection, *args, **kwargs)
+            if collection == store.document_collection():
+                raise OSError("response lost after publication")
+            return result
+
+        with patch.object(client, "upsert", side_effect=upsert):
+            with self.assertRaises(store.VectorStoreUnavailable):
+                store.insert_chunks(document.doc_id, ["完整内容"], [self.vector()], document=document)
+        self.assertEqual(store.get_document(document.doc_id), document)
+        self.assertEqual(len(store.get_doc_chunks(document.doc_id)), 1)
+        self.assertEqual(store.search_chunks(self.vector())[0]["content"], "完整内容")
+
+    def test_scroll_reads_all_pages_and_orders_chunks(self):
+        document = self.document(count=260)
+        chunks = [f"分块 {index}" for index in range(260)]
+        store.insert_chunks(document.doc_id, chunks, [self.vector()] * len(chunks), document=document)
+        self.assertEqual([row["content"] for row in store.get_doc_chunks(document.doc_id)], chunks)
+        client = store.initialize_database()
+        # 文档列表与可检索文档过滤也必须读取完整分页。
+        records = [models.PointStruct(id=str(uuid.uuid4()), vector={}, payload={**self.document().model_dump(), "created_at": str(index)}) for index in range(260)]
+        client.upsert(store.document_collection(), records, wait=True)
+        self.assertEqual(len(store.list_documents()), 261)
+
+    def test_existing_collection_with_wrong_schema_is_rejected(self):
+        client = store.initialize_database()
+        with self.assertRaises(store.VectorStoreUnavailable):
+            store._ensure_collection(client, store.chunk_collection("openai"), 768)
+
+    def test_upload_detail_query_restart_and_delete_through_api(self):
+        with tempfile.TemporaryDirectory() as directory, patch("config.UPLOAD_DIR", directory), patch("api.document.CHUNK_RESULTS_DIR", directory), patch("api.document.validate_embedding_provider", new=AsyncMock()), patch("api.document.chunk_text", new=AsyncMock(return_value=["知识库内容"])), patch("api.document.count_tokens", return_value=5), patch("api.document.generate_embeddings", new=AsyncMock(return_value=[self.vector()])), patch("api.query.generate_embedding", new=AsyncMock(return_value=self.vector())), patch("api.query.generate_answer", new=AsyncMock(return_value=("回答", "prompt"))):
+            with TestClient(app) as client:
+                response = client.post("/api/document/upload", files={"file": ("测试.txt", "知识库内容".encode(), "text/plain")})
+                self.assertEqual(response.status_code, 200, response.text)
+                doc_id = response.json()["doc_id"]
+                details = client.get(f"/api/document/{doc_id}/vectors").json()
+                self.assertEqual(details["database"], "Qdrant")
+                self.assertEqual(details["collection"], store.chunk_collection("openai"))
+                self.assertEqual(details["total_records"], 1)
+                self.assertEqual(details["records"][0]["vector"]["dim"], 1536)
+                self.assertEqual(client.get(f"/api/document/{doc_id}/chunks").status_code, 200)
+                answer = client.post("/api/query", json={"question": "问题", "use_rerank": False})
+                self.assertEqual(answer.status_code, 200, answer.text)
+                self.assertEqual(answer.json()["contexts"], ["知识库内容"])
+            with TestClient(app) as client:
+                self.assertIn(doc_id, [row["doc_id"] for row in client.get("/api/document/list").json()])
+                self.assertEqual(client.delete(f"/api/document/{doc_id}").status_code, 200)
+                self.assertEqual(client.get(f"/api/document/{doc_id}/vectors").status_code, 404)
+                self.assertFalse((Path(directory) / f"{doc_id}.txt").exists())
+                self.assertFalse((Path(directory) / f"{doc_id}.json").exists())
+
+
+class QdrantLocalTests(StoreTests, unittest.TestCase):
+    def remove_collections(self):
+        # 本地集合随临时目录清理，先关闭句柄，避免 SDK 删除集合时遗留 SQLite 连接。
+        store.close_database()
+
+    def prepare_client(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        patcher = patch.object(store, "QdrantClient", side_effect=lambda **kwargs: QdrantClient(path=directory.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        # 在卸载 factory / 删除临时目录前关闭句柄。
+        self.addCleanup(store.close_database)
+
+
+@unittest.skipUnless(os.getenv("TEST_QDRANT_URL"), "设置 TEST_QDRANT_URL 运行真实 Qdrant 服务测试")
+class QdrantServerTests(StoreTests, unittest.TestCase):
+    def prepare_client(self):
+        for setting, value in [("QDRANT_URL", os.environ["TEST_QDRANT_URL"]), ("QDRANT_API_KEY", os.getenv("TEST_QDRANT_API_KEY", ""))]:
+            patcher = patch.object(config, setting, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
+if __name__ == "__main__":
+    unittest.main()

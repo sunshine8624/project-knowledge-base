@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="t">
+<title id="t">KBase 知识库 3D 图标</title>
+<defs>
+<linearGradient id="base" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#3B3A36"/><stop offset=".55" stop-color="#272622"/><stop offset="1" stop-color="#181816"/></linearGradient>
+<linearGradient id="top" x1="20" y1="17" x2="44" y2="35" gradientUnits="userSpaceOnUse"><stop stop-color="#FBF9F1"/><stop offset="1" stop-color="#DCD9CF"/></linearGradient>
+<linearGradient id="mid" x1="18" y1="29" x2="46" y2="44" gradientUnits="userSpaceOnUse"><stop stop-color="#D2CFC4"/><stop offset="1" stop-color="#ABA89D"/></linearGradient>
+<linearGradient id="bot" x1="18" y1="37" x2="46" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#B4B1A6"/><stop offset="1" stop-color="#8E8C82"/></linearGradient>
+<radialGradient id="core" cx="0" cy="0" r="1" gradientTransform="translate(30.5 29.5) rotate(90) scale(5)" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#D3D0C5"/></radialGradient>
+<filter id="sh" x="8" y="8" width="48" height="48" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="2.6"/></filter>
+</defs>
+<rect x="5" y="5" width="54" height="54" rx="15" fill="#000" fill-opacity=".22" filter="url(#sh)"/>
+<rect x="6" y="6" width="52" height="52" rx="14" fill="url(#base)"/>
+<rect x="6.6" y="6.6" width="50.8" height="50.8" rx="13.4" stroke="#FFF" stroke-opacity=".16"/>
+<path d="M14 23.5C14 21.6 15.1 20.3 16.9 19.5L30.5 13.2C31.6 12.7 32.8 12.7 33.9 13.2L47.1 19.5C49 20.3 50 21.6 50 23.5V25.2L32 33.7Z" fill="url(#top)"/>
+<path d="M14 25.2 32 33.7 50 25.2V31.5L32 40 14 31.5Z" fill="url(#mid)"/>
+<path d="M14 33 32 41.5 50 33V39C50 40.8 49 42.2 47.1 43.1L33.9 49.3C32.8 49.8 31.6 49.8 30.5 49.3L16.9 43.1C15.1 42.2 14 40.8 14 39Z" fill="url(#bot)"/>
+<circle cx="32" cy="31.3" r="3.6" fill="url(#core)"/>
+<circle cx="30.9" cy="30.2" r="1" fill="#FFF" fill-opacity=".75"/>
+</svg>

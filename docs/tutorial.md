@@ -54,7 +54,7 @@ RAG 的解决思路：
 project-knowledge-base/
 ├── backend/                     # Python FastAPI 后端
 │   ├── main.py                  # 应用入口
-│   ├── config.py                # 全局配置（API Key、PostgreSQL 连接、模型参数）
+│   ├── config.py                # 全局配置（API Key、Qdrant 连接、模型参数）
 │   ├── settings.json            # 持久化 API Key 配置（运行时生成）
 │   ├── api/
 │   │   ├── document.py          # 文档上传/删除/查看接口
@@ -66,7 +66,7 @@ project-knowledge-base/
 │   │   ├── chunk_service.py     # 文本分块（滑动窗口/语义/混合）
 │   │   ├── embedding_service.py # Embedding 向量生成
 │   │   ├── llm_service.py       # LLM 对话 & 流式回答
-│   │   └── pgvector_service.py    # PostgreSQL 文档与向量操作
+│   │   └── qdrant_service.py    # Qdrant 文档与向量操作
 │   └── models/
 │       └── schema.py            # Pydantic 数据模型
 │
@@ -82,7 +82,7 @@ project-knowledge-base/
 
 | 层级 | 技术 | 用途 |
 |------|------|------|
-| 向量数据库 | **PostgreSQL + pgvector** | 存储文档 Embedding、执行 ANN 近似最近邻检索 |
+| 向量数据库 | **Qdrant** | 存储文档 Embedding、执行 ANN 近似最近邻检索 |
 | Embedding | OpenAI `text-embedding-3-small` / 通义 `text-embedding-v1` | 将文本转换为高维向量 |
 | LLM | OpenAI `gpt-4o` / 通义 `qwen-plus` | 生成最终回答 |
 | 后端框架 | FastAPI + Uvicorn | 异步 API 服务 |
@@ -93,18 +93,18 @@ project-knowledge-base/
 
 ## 3. 环境准备与安装
 
-### 3.1 安装 PostgreSQL + pgvector
+### 3.1 安装 Qdrant
 
-PostgreSQL 通过 pgvector 扩展支持向量类型、距离运算和 ANN 索引。本项目采用 PostgreSQL 16 + pgvector 0.8.0。
+Qdrant 是专用向量数据库，提供集合、点、payload 过滤和近似向量检索。本项目复用本机拉取的镜像，已在 Qdrant 1.20.3 上验证。
 
 ```bash
-docker compose up -d postgres
+docker compose up -d qdrant
 docker compose ps
 ```
 
-数据库映射到 `127.0.0.1:5432`。默认库名 `rag_knowledge_base`、用户 `rag`、密码 `rag_local_dev`，可通过根目录 `.env` 修改。后端启动自动执行扩展、建表和建索引。连接已有 PostgreSQL 时，需确保已安装 pgvector，并具备启用扩展或使用现有扩展的权限。
+HTTP 服务映射到 `127.0.0.1:6333`，可打开 `http://localhost:6333/dashboard` 查看集合。后端自动创建文档 payload 集合和两个不同维度的 COSINE 向量集合，并校验配置。连接参数使用 `QDRANT_URL`、`QDRANT_API_KEY`、`QDRANT_COLLECTION_PREFIX`，无需 SQL 扩展和数据库账号。
 
-已有 Milvus 数据的复制步骤见 [README 的迁移说明](../README.md#旧-milvus-数据迁移)。
+旧 PostgreSQL / pgvector 或 Milvus 的复制步骤见 [README 的迁移说明](../README.md#旧库数据迁移)。
 
 ### 3.2 安装后端依赖
 
@@ -120,9 +120,7 @@ pip install -r requirements.txt
 ```
 fastapi==0.115.0      # Web 框架
 uvicorn==0.30.6       # ASGI 服务器
-psycopg[binary]==3.2.3 # PostgreSQL 驱动
-psycopg-pool==3.2.4   # 连接池
-pgvector==0.3.6       # Python 向量类型适配器
+qdrant-client==1.20.0 # Qdrant 客户端
 openai==1.51.0        # OpenAI SDK（同时兼容通义千问）
 pdfplumber==0.11.4    # PDF 文本抽取
 python-docx==1.1.2    # DOCX 文本抽取
@@ -208,40 +206,34 @@ vectors = [item.embedding for item in response.data]
 
 > 通义千问百炼平台也兼容 OpenAI SDK 的接口格式，只需替换 `base_url` 和 `api_key` 即可。
 
-### 4.2 PostgreSQL + pgvector 向量检索
+### 4.2 Qdrant 向量检索
 
-业务字段和向量可以一起存进 PostgreSQL。普通 B-tree 索引用于文档 ID 等字段，HNSW 索引用于近似向量检索。
+Qdrant 的 **collection** 定义向量空间，**point** 保存向量与 **payload**。payload 是 JSON 元数据，可以存文件标识、分块顺序和文本，并用于过滤。
 
-本项目使用三张表：
-
-| 表 | 内容 |
+| 集合 | 内容 |
 |---|---|
-| `rag_documents` | 文档名称、服务商、分块参数和创建时间 |
-| `rag_chunks_openai` | 文本分块、顺序、文档外键、`vector(1536)` |
-| `rag_chunks_bailian` | 文本分块、顺序、文档外键、`vector(768)` |
+| `rag_documents` | 无向量，payload 保存文档名称、服务商、分块参数、时间与状态 |
+| `rag_chunks_openai` | 1536 维 COSINE 向量；payload 包含 doc_id、chunk_index、content |
+| `rag_chunks_bailian` | 768 维 COSINE 向量；payload 字段相同 |
 
-分块外键设置 `ON DELETE CASCADE`，删除文档即可删除相应向量。文档和全部分块在同一事务写入，失败时一起回滚；文档列表从数据库读取，重启后仍保留。
+点 ID 采用确定性 UUIDv5，便于重试。不同服务商维度不同，不能混用；应用启动会校验集合维度和距离类型。默认 HNSW 参数为 `m=16`、`ef_construct=200`，查询使用 `hnsw_ef=max(64, top_k)`。
 
-HNSW 建索引的 SQL：
+```python
+from qdrant_client import models
 
-```sql
-CREATE INDEX rag_chunks_openai_vector_hnsw
-ON rag_chunks_openai USING hnsw (vector vector_cosine_ops)
-WITH (m = 16, ef_construction = 200);
+result = client.query_points(
+    collection_name="rag_chunks_openai",
+    query=query_vector,
+    query_filter=visible_documents_filter,
+    search_params=models.SearchParams(hnsw_ef=64),
+    limit=5,
+    with_payload=True,
+)
 ```
 
-检索时，`vector <=> query_vector` 表示余弦距离，越小越相似。接口将其换算成 `1 - distance`，理论范围为 `[-1, 1]`，越大越相似。
+COSINE 集合自动归一化向量，直接返回余弦相似度 `score`；无需 SQL 距离运算或 `1 - distance` 换算。Qdrant 没有跨集合事务：先写全部分块，再发布文档记录；检索限定已发布文档，失败遗留的孤立点不会召回。删除由应用按 doc_id 显式清理。
 
-```sql
--- 在当前事务设置检索候选宽度
-SET LOCAL hnsw.ef_search = 64;
-SELECT doc_id, content, 1 - (vector <=> %s) AS score
-FROM rag_chunks_openai
-ORDER BY vector <=> %s
-LIMIT %s;
-```
-
-`%s` 为 psycopg 参数占位符，两处向量参数使用同一个 `Vector(query_vector)`。`ORDER BY` 直接使用距离运算符，使规划器可以使用 HNSW 索引；小数据量时 PostgreSQL 也可能选择顺序扫描。
+[应用内交互图解](/guide/storage) 提供集合结构、点与 payload、可调 Top K 与过滤条件、Qdrant 与 ES 分工的演示。参考 [Qdrant 与 ES 快速入门与接入](https://didilili.github.io/ai-agents-from-zero/#/实战项目-电商问数/5-Qdrant与ES快速入门与接入)，教程中的电商问数与 Elasticsearch 属于参考方案，本项目当前只接入 Qdrant 文档 RAG。
 
 ### 4.3 文本分块 (Chunking)
 
@@ -332,50 +324,48 @@ Rerank 后的效果：
 1. `api/document.py` 保存上传文件，调用解析和清洗服务。
 2. 用短文本检查所选 Embedding 接口权限及返回维度。
 3. 按滑动窗口、语义或混合模式分块，再批量生成 Embedding。
-4. `pgvector_service.insert_chunks()` 在一个事务中写入 `rag_documents` 和对应服务商的分块表。
+4. `qdrant_service.insert_chunks()` 先分批写入服务商分块集合，再发布 `rag_documents` 文档记录。
 5. 导出 JSON、Markdown 分块详情，返回文档 ID 和分块数。
 
-例如上传一篇文档得到 5 个 OpenAI 分块，就会新增 1 条文档记录和 5 条 `vector(1536)` 记录。任一分块写入失败，整个数据库事务回滚。
+例如上传得到 5 个 OpenAI 分块，就会写入 5 个 1536 维向量点和 1 个无向量文档点。分块写入失败时尽力清理；未发布的分块不会召回。发布超时可能已成功，可刷新文档列表确认。
 
 ### 旅程二：用户提问 → 检索 → 回答
 
 1. `embedding_service.generate_embedding()` 将问题转换成所选服务商的向量。
-2. `pgvector_service.search_chunks()` 按服务商选择向量表，使用余弦距离找出 Top K。
+2. `qdrant_service.search_chunks()` 按服务商选择集合，按已发布文档过滤，返回余弦相似度 Top K。
 3. 开启 Rerank 时，聊天模型按问题相关性给候选片段评分、排序。
 4. `llm_service` 将问题和参考片段组成 Prompt，生成回答。
 5. SSE 先输出 `metadata`，再输出 `delta`，最后输出 `done`；模型或数据库故障通过 `error` 事件返回。
 
-数据库操作通过线程池运行，避免同步驱动阻塞 FastAPI 的异步事件循环。分块分析模型与回答模型可分别选择，检索始终使用所选 Embedding 服务商对应的向量表。
+数据库操作通过线程池运行，避免同步驱动阻塞 FastAPI 的异步事件循环。分块分析模型与回答模型可分别选择，检索始终使用所选 Embedding 服务商对应的向量集合。
 
 ---
 
 
 ## 6. 关键代码解读
 
-### 6.1 连接池、事务与文档持久化
+### 6.1 客户端、集合与文档发布
 
-`services/pgvector_service.py` 使用 psycopg 连接池。FastAPI 启动时启用扩展、创建表及索引，关闭时释放连接。初始化通过 PostgreSQL 事务级 advisory lock 串行执行，支持多个 worker 启动。
+`services/qdrant_service.py` 管理 `QdrantClient`。FastAPI 启动时创建和校验集合、建立 doc_id payload 索引，关闭时释放客户端；同步操作由线程池执行。多个 worker 同时创建集合时，只忽略已创建集合的冲突，再校验配置。
 
-连接优先读取 `DATABASE_URL`；未配置时使用 `POSTGRES_HOST`、`POSTGRES_PORT`、`POSTGRES_DB`、`POSTGRES_USER`、`POSTGRES_PASSWORD`。启动时注册 pgvector 类型适配器，使驱动能读写向量。
-
-写入入口：
+读取 `QDRANT_URL`、`QDRANT_API_KEY`、`QDRANT_COLLECTION_PREFIX` 和超时配置；本地默认 `http://localhost:6333`，容器默认 `http://qdrant:6333`。
 
 ```python
 insert_chunks(doc_id, chunks, vectors, model_provider, document=doc_info)
 ```
 
-该函数先校验维度、向量数量与元数据，再在同一事务写入文档和分块。SQL 值通过参数传入，表名通过受限服务商列表和 `sql.Identifier` 构造。
+函数先校验文本、维度、数量、非零有限值和元数据，再分批 upsert。分块完成后发布状态为 completed 的文档点。查询从已发布目录生成 doc_id 过滤条件；大规模场景需评估读取目录和构造过滤的开销。删除采用 deleting 状态、清理分块、删除文档记录的顺序，失败可重试。
 
 ### 6.2 向量检索
 
 ```python
-from services.pgvector_service import search_chunks
+from services.qdrant_service import search_chunks
 
 hits = search_chunks(query_vector, model_provider="openai", top_k=5)
 # [{"doc_id": "...", "content": "...", "score": 0.91}, ...]
 ```
 
-服务端会在事务中设置 `hnsw.ef_search = max(64, top_k)`，按 `<=>` 距离升序取结果。`top_k` 的 API 范围为 1–100。OpenAI 与百炼分别使用 1536 和 768 维，禁止混用。
+请求使用 `SearchParams(hnsw_ef=max(64, top_k))`，API 的 Top K 范围为 1–100。OpenAI 与百炼分别使用 1536 和 768 维。结果按相似度降序返回，不读取或暴露完整向量。
 
 ### 6.3 流式问答 (SSE)
 

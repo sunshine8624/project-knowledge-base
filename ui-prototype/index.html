@@ -468,7 +468,7 @@ tbody tr:last-child td{border-bottom:none}
     <div class="sidebar-foot">
       <div class="project-card">
         <div class="dotbox"><svg class="icon"><use href="#i-cpu"/></svg></div>
-        <div><b>RAG 全栈项目</b><span>FastAPI · pgvector · HNSW</span></div>
+        <div><b>RAG 全栈项目</b><span>FastAPI · Qdrant · HNSW</span></div>
       </div>
       <div class="links"><button data-go="roadmap">项目文档中心</button><button data-go="settings">迁移指南</button></div>
     </div>
@@ -498,7 +498,7 @@ tbody tr:last-child td{border-bottom:none}
           <div class="hero-visual">
             <div class="hero-ring"></div>
             <div class="holo"><svg class="icon"><use href="#i-file"/></svg>PDF / DOCX / MD</div>
-            <div class="holo"><svg class="icon"><use href="#i-db"/></svg>pgvector · HNSW</div>
+            <div class="holo"><svg class="icon"><use href="#i-db"/></svg>Qdrant · HNSW</div>
             <div class="holo"><svg class="icon"><use href="#i-spark"/></svg>LLM 流式生成</div>
             <div class="holo-core"><div><svg class="icon"><use href="#i-logo"/></svg><br/>RAG Core</div></div>
           </div>
@@ -514,7 +514,7 @@ tbody tr:last-child td{border-bottom:none}
         <div class="section-head"><div><h2>高级能力</h2><p>项目已实现的核心链路，来自真实后端实现</p></div><button class="btn btn-ghost btn-sm" data-go="roadmap">查看演进路线<svg class="icon icon-sm"><use href="#i-right"/></svg></button></div>
         <div class="grid cap-grid">
           <div class="card cap"><span class="tag blue">Ingestion</span><div class="ico"><svg class="icon"><use href="#i-layers"/></svg></div><h3>智能分块引擎</h3><p>滑动窗口、LLM 语义分块与混合模式三套策略，按文档结构保留上下文边界。</p></div>
-          <div class="card cap"><span class="tag teal">Retrieval</span><div class="ico"><svg class="icon"><use href="#i-db"/></svg></div><h3>pgvector + HNSW</h3><p>COSINE 距离索引，文档与向量同事务写入，重启后数据不丢失。</p></div>
+          <div class="card cap"><span class="tag teal">Retrieval</span><div class="ico"><svg class="icon"><use href="#i-db"/></svg></div><h3>Qdrant + HNSW</h3><p>COSINE 相似度索引，分块完成后发布文档，重启后数据不丢失。</p></div>
           <div class="card cap"><span class="tag amber">Ranking</span><div class="ico"><svg class="icon"><use href="#i-shuffle"/></svg></div><h3>Rerank 重排序</h3><p>对召回分块做 0–10 分相关性打分，过滤弱相关碎片，答案有据可查。</p></div>
           <div class="card cap"><span class="tag green">Streaming</span><div class="ico"><svg class="icon"><use href="#i-zap"/></svg></div><h3>SSE 流式问答</h3><p>首字即时呈现，检索过程与相似度分数完整暴露，不再黑盒。</p></div>
           <div class="card cap"><span class="tag blue">Models</span><div class="ico"><svg class="icon"><use href="#i-cpu"/></svg></div><h3>双模型生态</h3><p>OpenAI 与百炼兼容接口自由切换，Embedding 与 Chat 模型独立配置。</p></div>
@@ -527,7 +527,7 @@ tbody tr:last-child td{border-bottom:none}
           <div class="pipe-step"><div class="pico"><svg class="icon"><use href="#i-file"/></svg></div><b>抽取清洗</b><small>去页码与噪音</small></div>
           <div class="pipe-step glow"><div class="pico"><svg class="icon"><use href="#i-layers"/></svg></div><b>智能分块</b><small>窗口 / 语义 / 混合</small></div>
           <div class="pipe-step"><div class="pico"><svg class="icon"><use href="#i-cpu"/></svg></div><b>Embedding</b><small>1536 / 768 维</small></div>
-          <div class="pipe-step"><div class="pico"><svg class="icon"><use href="#i-db"/></svg></div><b>pgvector</b><small>HNSW · COSINE</small></div>
+          <div class="pipe-step"><div class="pico"><svg class="icon"><use href="#i-db"/></svg></div><b>Qdrant</b><small>HNSW · COSINE</small></div>
           <div class="pipe-step"><div class="pico"><svg class="icon"><use href="#i-radar"/></svg></div><b>向量召回</b><small>top_k 检索</small></div>
           <div class="pipe-step glow"><div class="pico"><svg class="icon"><use href="#i-shuffle"/></svg></div><b>Rerank</b><small>LLM 相关性打分</small></div>
           <div class="pipe-step"><div class="pico"><svg class="icon"><use href="#i-chat"/></svg></div><b>流式生成</b><small>SSE 回答</small></div>
@@ -569,7 +569,7 @@ tbody tr:last-child td{border-bottom:none}
             </div>
             <div class="field"><label>模型服务商</label><div class="field-row"><select class="select"><option>OpenAI Compatible</option><option>百炼 DashScope</option></select><select class="select"><option>text-embedding-3-small · 1536 维</option><option>text-embedding-v1 · 768 维</option></select></div></div>
             <div class="field"><label>分块分析模型（语义 / 混合模式使用）</label><select class="select"><option>gpt-4o · OpenAI</option><option>qwen-plus · 百炼</option></select></div>
-            <div class="info-box"><svg class="icon icon-sm"><use href="#i-info"/></svg><div>上传前会用固定短文本探测向量接口权限与维度，避免语义分析完成后才发现无法入库。文档与分块在同一事务中写入，失败自动回滚。</div></div>
+            <div class="info-box"><svg class="icon icon-sm"><use href="#i-info"/></svg><div>上传前会用固定短文本探测向量接口权限与维度，避免语义分析完成后才发现无法入库。先写分块再发布文档，未发布的分块不参与检索。</div></div>
           </div>
 
           <div class="card ingest-card">
@@ -629,7 +629,7 @@ tbody tr:last-child td{border-bottom:none}
             <div class="trace-body">
               <div id="traceList">
                 <div class="trace-step done"><div class="tn">1</div><b>Query Embedding</b><span>问题向量化完成</span><span class="metric">28 ms · 1536 维</span></div>
-                <div class="trace-step done"><div class="tn">2</div><b>pgvector HNSW 检索</b><span>COSINE 距离 · 召回 5 条分块</span><span class="metric">64 ms · ef_search=64</span></div>
+                <div class="trace-step done"><div class="tn">2</div><b>Qdrant HNSW 检索</b><span>COSINE 相似度 · 召回 5 条分块</span><span class="metric">64 ms · hnsw_ef=64</span></div>
                 <div class="trace-step done"><div class="tn">3</div><b>Rerank 重排序</b><span>LLM 对候选分块打分</span><span class="metric">312 ms · top_k=5</span></div>
                 <div class="trace-step done"><div class="tn">4</div><b>LLM 流式生成</b><span>拼接上下文并输出答案</span><span class="metric">SSE · 首字 186 ms</span></div>
               </div>
@@ -644,7 +644,7 @@ tbody tr:last-child td{border-bottom:none}
 
       <!-- ========== Docs ========== -->
       <section class="view" data-view="docs">
-        <div class="page-head"><div><div class="eyebrow">Document Library</div><h1 class="page-title">文档库</h1><p class="page-desc">文档元数据与向量分块保存在 PostgreSQL，服务重启后仍可查看和管理。</p></div><button class="btn btn-primary" data-go="ingest"><svg class="icon"><use href="#i-plus"/></svg>上传新文档</button></div>
+        <div class="page-head"><div><div class="eyebrow">Document Library</div><h1 class="page-title">文档库</h1><p class="page-desc">文档元数据与向量分块保存在 Qdrant，服务重启后仍可查看和管理。</p></div><button class="btn btn-primary" data-go="ingest"><svg class="icon"><use href="#i-plus"/></svg>上传新文档</button></div>
         <div class="toolbar">
           <div class="searchbox"><svg class="icon icon-sm"><use href="#i-search"/></svg><input id="docSearch" placeholder="搜索文档名称…"/></div>
           <div class="filter-chips"><button class="active" data-filter="all">全部</button><button data-filter="ready">已就绪</button><button data-filter="indexing">索引中</button><button data-filter="failed">失败</button></div>
@@ -664,7 +664,7 @@ tbody tr:last-child td{border-bottom:none}
               </tbody>
             </table>
           </div>
-          <div class="table-foot"><span>显示 6 条，共 24 条文档</span><span>存储：PostgreSQL 16 + pgvector · HNSW</span></div>
+          <div class="table-foot"><span>显示 6 条，共 24 条文档</span><span>存储：Qdrant · HNSW</span></div>
         </div>
       </section>
 
@@ -683,7 +683,7 @@ tbody tr:last-child td{border-bottom:none}
                 <line x1="170" y1="120" x2="620" y2="110"/><line x1="140" y1="350" x2="650" y2="365"/>
                 <line x1="170" y1="120" x2="140" y2="350"/><line x1="620" y1="110" x2="650" y2="365"/>
               </g>
-              <g class="g-node" data-title="企业级 RAG 架构设计白皮书" data-type="PDF · 128 分块" data-desc="覆盖抽取、清洗、分块、Embedding、pgvector 存储与 HNSW 检索的完整架构设计，是当前知识库的核心技术来源。">
+              <g class="g-node" data-title="企业级 RAG 架构设计白皮书" data-type="PDF · 128 分块" data-desc="覆盖抽取、清洗、分块、Embedding、Qdrant 存储与 HNSW 检索的完整架构设计，是当前知识库的核心技术来源。">
                 <circle cx="170" cy="120" r="34" fill="#5B6CFF" opacity=".14"/><circle cx="170" cy="120" r="21" fill="#5B6CFF" opacity=".9" filter="url(#glow)"/>
                 <text x="170" y="172" text-anchor="middle">架构设计</text><text x="170" y="187" text-anchor="middle" class="small">12 关联</text>
               </g>
@@ -699,7 +699,7 @@ tbody tr:last-child td{border-bottom:none}
                 <circle cx="650" cy="365" r="28" fill="#F79009" opacity=".14"/><circle cx="650" cy="365" r="16" fill="#F79009" opacity=".9"/>
                 <text x="650" y="408" text-anchor="middle">访谈纪要</text><text x="650" y="423" text-anchor="middle" class="small">4 关联</text>
               </g>
-              <g class="g-node" data-title="知识库核心" data-type="中心节点 · 1,286 分块" data-desc="全部入库文档经向量化后汇聚到 pgvector，通过 HNSW 索引提供统一检索入口。">
+              <g class="g-node" data-title="知识库核心" data-type="中心节点 · 1,286 分块" data-desc="全部入库文档经向量化后汇聚到 Qdrant，通过 HNSW 索引提供统一检索入口。">
                 <circle cx="400" cy="260" r="70" fill="#5B6CFF" opacity=".08"/><circle cx="400" cy="260" r="52" fill="#5B6CFF" opacity=".1"/>
                 <circle cx="400" cy="260" r="38" fill="url(#gcore)" opacity=".95"/>
                 <defs><linearGradient id="gcore" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6C7BFF"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs>
@@ -711,7 +711,7 @@ tbody tr:last-child td{border-bottom:none}
           </div>
           <div class="card graph-side" id="graphDetail">
             <div class="detail-hero"><svg class="icon icon-lg"><use href="#i-graph"/></svg></div>
-            <h3 id="gdTitle">知识库核心</h3><div class="desc" id="gdDesc">全部入库文档经向量化后汇聚到 pgvector，通过 HNSW 索引提供统一检索入口。</div>
+            <h3 id="gdTitle">知识库核心</h3><div class="desc" id="gdDesc">全部入库文档经向量化后汇聚到 Qdrant，通过 HNSW 索引提供统一检索入口。</div>
             <div style="margin-top:20px">
               <div class="detail-item"><span>类型</span><b id="gdType">中心节点 · 1,286 分块</b></div>
               <div class="detail-item"><span>关联文档</span><b>24</b></div>
@@ -729,7 +729,7 @@ tbody tr:last-child td{border-bottom:none}
         <div class="page-head"><div><div class="eyebrow">Project Progress</div><h1 class="page-title">项目进展</h1><p class="page-desc">已完成能力、当前优先事项与后续演进方向，一页看清全栈交付脉络。</p></div><span class="tag green"><span class="pulse"></span>持续迭代中</span></div>
         <div class="roadmap-shell">
           <div class="card timeline">
-            <div class="tl-item done"><div class="tl-dot"><svg class="icon icon-sm"><use href="#i-check"/></svg></div><div class="tl-content"><b>基础 RAG 链路打通</b><p>文档上传、抽取清洗、向量化、pgvector 存储与检索问答全流程可运行。</p><div class="tags"><span class="tag blue">FastAPI</span><span class="tag teal">pgvector</span><span class="tag green">已完成</span></div></div></div>
+            <div class="tl-item done"><div class="tl-dot"><svg class="icon icon-sm"><use href="#i-check"/></svg></div><div class="tl-content"><b>基础 RAG 链路打通</b><p>文档上传、抽取清洗、向量化、Qdrant 存储与检索问答全流程可运行。</p><div class="tags"><span class="tag blue">FastAPI</span><span class="tag teal">Qdrant</span><span class="tag green">已完成</span></div></div></div>
             <div class="tl-item done"><div class="tl-dot"><svg class="icon icon-sm"><use href="#i-check"/></svg></div><div class="tl-content"><b>分块策略与 Rerank</b><p>滑动窗口 / 语义 / 混合三种策略落地，召回结果支持 LLM 打分重排序。</p><div class="tags"><span class="tag blue">Chunking</span><span class="tag amber">Rerank</span><span class="tag green">已完成</span></div></div></div>
             <div class="tl-item done"><div class="tl-dot"><svg class="icon icon-sm"><use href="#i-check"/></svg></div><div class="tl-content"><b>流式问答与过程可观测</b><p>SSE 流式输出、检索分数展示、阶段耗时日志与上游错误透传。</p><div class="tags"><span class="tag teal">SSE</span><span class="tag blue">可观测</span><span class="tag green">已完成</span></div></div></div>
             <div class="tl-item current"><div class="tl-dot"><svg class="icon icon-sm"><use href="#i-zap"/></svg></div><div class="tl-content"><b>控制台体验升级</b><p>重构信息架构与视觉体系，强化高级能力展示与全链路可视化。</p><div class="progress-line"><i style="width:72%"></i></div><div class="tags"><span class="tag blue">UI/UX</span><span class="tag amber">72%</span></div></div></div>
@@ -742,7 +742,7 @@ tbody tr:last-child td{border-bottom:none}
               <ul><li><svg class="icon"><use href="#i-check"/></svg>统一视觉语言与组件规范</li><li><svg class="icon"><use href="#i-check"/></svg>高级能力可视化表达</li><li><svg class="icon"><use href="#i-check"/></svg>问答与检索追踪联动</li><li><svg class="icon" style="color:var(--subtle)"><use href="#i-clock"/></svg>混合检索方案设计</li></ul>
             </div>
             <div class="card next-card" style="margin-top:16px;position:static">
-              <h3>技术基线</h3><p style="margin-top:10px">React 18 · TypeScript · Vite · Tailwind · Zustand / FastAPI · PostgreSQL 16 · pgvector · Docker Compose</p>
+              <h3>技术基线</h3><p style="margin-top:10px">React 18 · TypeScript · Vite · Tailwind · Zustand / FastAPI · Qdrant · Docker Compose</p>
             </div>
           </div>
         </div>
@@ -891,13 +891,13 @@ $('#ingestBtn').addEventListener('click', async () => {
     fill.style.width = ((i+1)*25) + '%';
     await sleep(650);
   }
-  toast('入库完成：文档与向量已在同一事务写入');
+  toast('入库完成：分块已写入，文档已发布');
 });
 
 /* chat */
 const answers = {
   'Rerank 是怎么工作的？':'Rerank 在向量召回之后运行：系统先把 top_k 候选分块交给聊天模型做 0–10 分相关性打分，再按分数重排，最后只把高分分块拼进 Prompt。这样能过滤掉语义相近但实际不回答问题的碎片，同时检索面板里能看到每条结果的原始相似度与 Rerank 分数。',
-  '向量数据是存在哪里的？':'向量保存在 PostgreSQL 的 rag_chunks_openai 与 rag_chunks_bailian 两张表中，分别对应 1536 维和 768 维。文档元数据在 rag_documents，通过外键与分块关联；删除文档时事务级联清理。检索走 HNSW 索引，COSINE 距离计算相似度。',
+  '向量数据是存在哪里的？':'向量保存在 Qdrant 的 rag_chunks_openai 与 rag_chunks_bailian 两个集合中，分别对应 1536 维和 768 维。文档元数据在 rag_documents，通过 payload.doc_id 与分块关联；删除时先撤下状态再显式清理。检索走 HNSW 索引，COSINE 相似度计算相似度。',
   '什么时候用语义分块？':'当文档章节结构复杂、语义边界不能被固定 token 长度切断时，优先用语义分块：由 LLM 理解内容后返回结构化分块，再校验长度，超长的部分回退滑动窗口裁剪。对格式规整、篇幅很长的常规文档，滑动窗口 + overlap 更稳定也更省成本。'
 };
 let busy = false;
@@ -921,7 +921,7 @@ async function ask(q){
     await sleep(280);
     steps[i].classList.remove('active'); steps[i].classList.add('done');
   }
-  const text = answers[q] || '这个问题会先生成 Query Embedding，在 pgvector 的 HNSW 索引中召回相关分块，经过 Rerank 打分后拼接上下文，再由大模型基于资料生成答案。你可以切换到「知识问答」页查看完整的检索追踪。';
+  const text = answers[q] || '这个问题会先生成 Query Embedding，在 Qdrant 的 HNSW 索引中召回相关分块，经过 Rerank 打分后拼接上下文，再由大模型基于资料生成答案。你可以切换到「知识问答」页查看完整的检索追踪。';
   for(let i=1;i<=text.length;i++){
     target.textContent = text.slice(0,i);
     if(i % 12 === 0) body.scrollTop = body.scrollHeight;
@@ -950,7 +950,7 @@ function filterDocs(){
 }
 document.addEventListener('click', e => {
   const del = e.target.closest('.del');
-  if(del){ del.closest('tr').remove(); toast('文档已删除，关联分块已级联清理'); }
+  if(del){ del.closest('tr').remove(); toast('文档已删除，关联分块已清理'); }
 });
 
 /* graph */

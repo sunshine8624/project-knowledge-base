@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import {
   ArrowPathIcon, ArrowRightIcon, CheckIcon, CheckCircleIcon, CircleStackIcon,
   EyeIcon, EyeSlashIcon, KeyIcon, LockClosedIcon, ServerStackIcon,
-  DocumentTextIcon, ChatBubbleLeftRightIcon, PauseIcon, PlayIcon,
-} from '@heroicons/react/24/outline'
+  DocumentTextIcon, ChatBubbleLeftRightIcon, PauseIcon, PlayIcon, OpenAIIcon, BailianIcon,
+} from '../components/icons'
 import { getSettings, saveSettings, getErrorMessage, type AppSettings } from '../api/ragApi'
 import { useMotionPlayback } from '../hooks/useMotionPlayback'
 import '../styles/configuration.css'
@@ -109,7 +109,7 @@ export default function SettingsPage() {
 
     <div className="configuration-provider-grid" aria-busy={loading}>
       <section className={`workspace-card configuration-provider ${changedKeys.some(key => key.startsWith('openai')) ? 'has-changes' : ''}`}>
-        <header><span className="configuration-provider-symbol">O<span /></span><div><h2>OpenAI / 兼容接口</h2><p>连接 OpenAI 或兼容其协议的服务</p></div><span className={`configuration-provider-state ${savedValues.openai_api_key && values.openai_api_key === savedValues.openai_api_key ? 'is-configured' : ''}`}>{loading ? '读取中' : values.openai_api_key !== savedValues.openai_api_key ? '密钥待保存' : savedValues.openai_api_key ? '密钥已配置' : '待配置'}</span></header>
+        <header><span className="configuration-provider-symbol"><OpenAIIcon /><span /></span><div><h2>OpenAI / 兼容接口</h2><p>连接 OpenAI 或兼容其协议的服务</p></div><span className={`configuration-provider-state ${savedValues.openai_api_key && values.openai_api_key === savedValues.openai_api_key ? 'is-configured' : ''}`}>{loading ? '读取中' : values.openai_api_key !== savedValues.openai_api_key ? '密钥待保存' : savedValues.openai_api_key ? '密钥已配置' : '待配置'}</span></header>
         <div className="configuration-provider-body">
           <SecretField id="openai-key" value={values.openai_api_key} onChange={value => update('openai_api_key', value)} disabled={disabled} />
           <div className="configuration-field"><label htmlFor="openai-url">Base URL <span>接口地址</span></label><input id="openai-url" type="url" value={values.openai_base_url} onChange={event => update('openai_base_url', event.target.value)} placeholder="https://api.openai.com/v1" disabled={disabled} spellCheck={false} /><p>留空使用默认地址，也可填写兼容 OpenAI 的接口地址。</p></div>
@@ -119,7 +119,7 @@ export default function SettingsPage() {
       </section>
 
       <section className={`workspace-card configuration-provider ${changedKeys.some(key => key.startsWith('bailian')) ? 'has-changes' : ''}`}>
-        <header><span className="configuration-provider-symbol is-bailian">Q<span /></span><div><h2>通义千问 · 百炼</h2><p>连接阿里云百炼模型服务</p></div><span className={`configuration-provider-state ${savedValues.bailian_api_key && values.bailian_api_key === savedValues.bailian_api_key ? 'is-configured' : ''}`}>{loading ? '读取中' : values.bailian_api_key !== savedValues.bailian_api_key ? '密钥待保存' : savedValues.bailian_api_key ? '密钥已配置' : '待配置'}</span></header>
+        <header><span className="configuration-provider-symbol is-bailian"><BailianIcon /><span /></span><div><h2>通义千问 · 百炼</h2><p>连接阿里云百炼模型服务</p></div><span className={`configuration-provider-state ${savedValues.bailian_api_key && values.bailian_api_key === savedValues.bailian_api_key ? 'is-configured' : ''}`}>{loading ? '读取中' : values.bailian_api_key !== savedValues.bailian_api_key ? '密钥待保存' : savedValues.bailian_api_key ? '密钥已配置' : '待配置'}</span></header>
         <div className="configuration-provider-body">
           <SecretField id="bailian-key" value={values.bailian_api_key} onChange={value => update('bailian_api_key', value)} disabled={disabled} />
           <div className="configuration-field"><label htmlFor="bailian-chat-model">默认聊天模型 <span>Model ID</span></label><input id="bailian-chat-model" value={values.bailian_chat_model} onChange={event => update('bailian_chat_model', event.target.value)} placeholder="例如 qwen-plus" disabled={disabled} spellCheck={false} /><p>填写已在百炼开通且能够调用的模型 ID。</p></div>

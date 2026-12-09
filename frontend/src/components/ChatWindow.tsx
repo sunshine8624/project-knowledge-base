@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type CSSProperties } from 'react'
-import { ArrowDownIcon, ArrowPathIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CheckIcon, ChevronDownIcon, ClipboardDocumentIcon, Cog6ToothIcon, CommandLineIcon, DocumentMagnifyingGlassIcon, ExclamationTriangleIcon, LightBulbIcon, SparklesIcon, StopIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { ArrowDownIcon, ArrowPathIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon, CheckIcon, ChevronDownIcon, ClipboardDocumentIcon, Cog6ToothIcon, CommandLineIcon, DocumentMagnifyingGlassIcon, ExclamationTriangleIcon, LightBulbIcon, AssistantIcon, StopIcon, TrashIcon } from './icons'
 import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -51,7 +51,6 @@ export default function ChatWindow() {
   const [selectedSuggestion, setSelectedSuggestion] = useState('')
   const store = useAppStore()
   const messages = store.chatMessages
-  const selectedModel = store.chatModels[store.modelProvider]
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const conversationRef = useRef<HTMLDivElement>(null)
@@ -150,7 +149,7 @@ export default function ChatWindow() {
   }
 
   return <section className={`workspace-card knowledge-chat-window ${messages.length ? 'has-messages' : ''}`} aria-label="知识库问答">
-    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><SparklesIcon /></span>知识助手 <small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空聊天记录" title="清空聊天记录" onClick={() => { if (window.confirm('确定清空当前浏览器中保存的聊天记录？')) store.clearChatMessages() }}><TrashIcon /></button>}</div></div>
+    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><AssistantIcon /></span>知识助手 <small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空聊天记录" title="清空聊天记录" onClick={() => { if (window.confirm('确定清空当前浏览器中保存的聊天记录？')) store.clearChatMessages() }}><TrashIcon /></button>}</div></div>
     <div ref={conversationRef} className="knowledge-chat-conversation" aria-label="问答记录" onScroll={() => {
       const element = conversationRef.current
       if (!element) return
@@ -158,7 +157,7 @@ export default function ChatWindow() {
       followTailRef.current = atEnd
       setFollowTail(atEnd)
     }}>
-      {messages.length === 0 ? <div className="knowledge-chat-welcome"><div className="knowledge-chat-welcome-mark"><SparklesIcon /></div><span className="workspace-eyebrow">A LITTLE KNOWLEDGE. A BETTER ANSWER.</span><h2>你的资料，<span>现在可以对话。</span></h2><p>从一个问题开始。知识助手会先检索已入库的内容，<br className="knowledge-desktop-break" />再根据相关片段组织回答。</p><div className="knowledge-chat-suggestions">{suggestions.map(({ icon: Icon, title, detail, question }) => <button type="button" key={title} className={selectedSuggestion === question ? 'is-selected' : ''} onClick={() => fillSuggestion(question)}><span><Icon />{selectedSuggestion === question ? <CheckIcon /> : <ArrowRightIcon />}</span><strong>{title}</strong><small>{selectedSuggestion === question ? '已填入输入框，按 Enter 发送' : detail}</small></button>)}</div><div className="knowledge-chat-welcome-note"><BookOpenIcon />还没有准备资料？<Link to="/">上传第一份文档 <ArrowRightIcon /></Link></div></div>
+      {messages.length === 0 ? <div className="knowledge-chat-welcome"><div className="knowledge-chat-welcome-mark"><AssistantIcon /></div><span className="workspace-eyebrow">A LITTLE KNOWLEDGE. A BETTER ANSWER.</span><h2>你的资料，<span>现在可以对话。</span></h2><p>从一个问题开始。知识助手会先检索已入库的内容，<br className="knowledge-desktop-break" />再根据相关片段组织回答。</p><div className="knowledge-chat-suggestions">{suggestions.map(({ icon: Icon, title, detail, question }) => <button type="button" key={title} className={selectedSuggestion === question ? 'is-selected' : ''} onClick={() => fillSuggestion(question)}><span><Icon />{selectedSuggestion === question ? <CheckIcon /> : <ArrowRightIcon />}</span><strong>{title}</strong><small>{selectedSuggestion === question ? '已填入输入框，按 Enter 发送' : detail}</small></button>)}</div><div className="knowledge-chat-welcome-note"><BookOpenIcon />还没有准备资料？<Link to="/">上传第一份文档 <ArrowRightIcon /></Link></div></div>
         : <div className="knowledge-message-list">{messages.map((message, index) => {
           const legacyFailure = message.role === 'assistant' && message.content.startsWith('查询失败')
           const interrupted = !loading && ['retrieving', 'generating'].includes(message.status || '')
@@ -168,8 +167,8 @@ export default function ChatWindow() {
           const answer = legacyFailure ? '' : message.content
           const failure = failed ? failureInfo(error) : null
           const question = messages.slice(0, index).reverse().find(item => item.role === 'user')?.content
-          return <div className={`knowledge-message is-${message.role} ${active ? 'is-streaming' : ''} ${failed ? 'has-error' : ''}`} key={index}>
-            <div className="knowledge-message-identity">{message.role === 'assistant' ? <span className="knowledge-assistant-mark"><SparklesIcon /></span> : <span className="knowledge-user-mark">你</span>}<span>{message.role === 'assistant' ? '知识助手' : '你的提问'}</span>{message.role === 'assistant' && <small>{failed ? '请求未完成' : message.status === 'empty' ? '请先准备资料' : active ? responsePhase === 'retrieving' ? '正在检索' : '正在生成' : message.status === 'stopped' ? '已停止' : '基于资料生成'}</small>}</div>
+          return <article className={`knowledge-message is-${message.role} ${active ? 'is-streaming' : ''} ${failed ? 'has-error' : ''}`} key={index} aria-label={message.role === 'user' ? '用户提问' : '知识助手回答'}>
+            {message.role === 'assistant' && <div className="knowledge-message-identity"><span className="knowledge-assistant-mark"><AssistantIcon /></span><span>知识助手</span><small>{failed ? '请求未完成' : message.status === 'empty' ? '请先准备资料' : active ? responsePhase === 'retrieving' ? '正在检索' : '正在生成' : message.status === 'stopped' ? '已停止' : '基于资料生成'}</small></div>}
             <div className="knowledge-message-body">{message.role === 'user' ? <p>{message.content}</p> : <>
               {answer && <div className={`knowledge-answer-markdown ${active ? 'is-streaming' : ''}`}><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> }}>{answer}</ReactMarkdown>{active && <span className="knowledge-stream-cursor" aria-hidden="true" />}</div>}
               {active && <RequestActivity phase={responsePhase} seconds={elapsed} count={message.retrieval?.length} characters={answer.length} />}
@@ -180,13 +179,12 @@ export default function ChatWindow() {
             </>}</div>
             {message.retrieval && message.retrieval.length > 0 && <details className="knowledge-retrieval-details"><summary><DocumentMagnifyingGlassIcon /><span>检索依据</span><small>{message.retrieval.length} 个片段{message.useRerank ? ' · 已请求重排' : ''}</small><ChevronDownIcon /></summary><div className="knowledge-retrieval-body"><RetrievalScores hits={message.retrieval} messageIndex={index} /><p className="knowledge-retrieval-description">以下为本次召回的原文片段。相似度用于排序，不代表答案正确率。{message.useRerank ? '重排是否成功，请结合片段中返回的分数判断。' : ''}</p>{message.retrieval.map((hit, hitIndex) => <details className="knowledge-retrieval-hit" id={`chat-evidence-${index}-${hitIndex}`} key={hitIndex}><summary><span>片段 {String(hitIndex + 1).padStart(2, '0')}</span><div><small>余弦相似度 {hit.score.toFixed(4)}</small>{hit.rerank_score != null && <small>重排 {hit.rerank_score.toFixed(1)}</small>}<ChevronDownIcon /></div></summary><p>{hit.content}</p></details>)}{message.prompt && <details className="knowledge-prompt"><summary><CommandLineIcon />查看本次生成提示词<ChevronDownIcon /></summary><pre>{message.prompt}</pre></details>}</div></details>}
             {message.role === 'assistant' && answer && !active && message.status !== 'empty' && <div className="knowledge-message-actions"><button type="button" onClick={() => copyMessage(answer, index)}>{copied === index ? <CheckIcon /> : <ClipboardDocumentIcon />}{copied === index ? '已复制' : '复制回答'}</button></div>}
-          </div>
+          </article>
         })}<div ref={messagesEndRef} /></div>}
     </div>
     <div className="knowledge-chat-compose-area">
       {!followTail && messages.length > 0 && <button type="button" className="knowledge-jump-latest" onClick={() => { followTailRef.current = true; setFollowTail(true); const element = conversationRef.current; if (element) element.scrollTo({ top: element.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' }) }}><ArrowDownIcon />回到最新消息</button>}
-      <details className="knowledge-chat-model-settings"><summary><span><span className="knowledge-model-dot" />{store.modelProvider === 'bailian' ? '百炼' : 'OpenAI / 兼容接口'}<span className="knowledge-model-name">{selectedModel || '选择回答模型'}</span></span><span>模型设置 <ChevronDownIcon /></span></summary><div><ModelSelector usage="chat" disabled={loading} /></div></details>
-      <div className={`knowledge-chat-composer ${loading ? 'is-busy' : ''} ${input.trim() ? 'has-input' : ''}`}><textarea ref={inputRef} rows={2} value={input} onChange={event => { setInput(event.target.value); setSelectedSuggestion('') }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend() } }} placeholder="关于你的资料，你想了解什么？" aria-label="输入问题" aria-describedby="knowledge-chat-input-help" /><div className="knowledge-composer-bottom"><span><BookOpenIcon />基于已上传资料回答</span>{loading ? <button type="button" className="knowledge-stop-button" onClick={() => abortRef.current?.abort()}><StopIcon />停止回答</button> : <button type="button" className="knowledge-send-button" onClick={() => void handleSend()} disabled={!input.trim()} aria-label="发送消息"><span>发送</span><ArrowUpIcon /></button>}</div></div>
+      <div className={`knowledge-chat-composer ${loading ? 'is-busy' : ''} ${input.trim() ? 'has-input' : ''}`}><textarea ref={inputRef} rows={2} value={input} onChange={event => { setInput(event.target.value); setSelectedSuggestion('') }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend() } }} placeholder="关于你的资料，你想了解什么？" aria-label="输入问题" aria-describedby="knowledge-chat-input-help" /><div className="knowledge-composer-bottom"><span className="knowledge-composer-context" title="基于已上传资料回答"><BookOpenIcon /><span>基于已上传资料回答</span></span><div className="knowledge-composer-actions"><ModelSelector usage="chat" variant="composer" disabled={loading} />{loading ? <button type="button" className="knowledge-stop-button" onClick={() => abortRef.current?.abort()} aria-label="停止回答" title="停止回答"><StopIcon /></button> : <button type="button" className="knowledge-send-button" onClick={() => void handleSend()} disabled={!input.trim()} aria-label="发送消息" title="发送消息"><ArrowUpIcon /></button>}</div></div></div>
       <div className="knowledge-chat-footnote"><span>记录仅保存在当前浏览器，每次提问独立检索；历史消息暂不作为模型上下文。</span><span id="knowledge-chat-input-help" className="knowledge-chat-shortcut">Enter 发送 · Shift + Enter 换行</span></div>
       {copyError && <p className="knowledge-copy-error" role="status">{copyError}</p>}
     </div>

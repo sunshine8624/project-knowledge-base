@@ -1,4 +1,4 @@
-import { MoonIcon, SunIcon } from '@heroicons/react/24/outline'
+import { MoonIcon, SunIcon } from '../icons'
 import { useTheme } from './ThemeProvider'
 
 export default function ThemeSwitcher() {

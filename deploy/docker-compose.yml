@@ -1,17 +1,16 @@
 # 从仓库中运行：docker compose -f deploy/docker-compose.yml up -d --build
 services:
-  postgres:
-    image: "${POSTGRES_IMAGE:-pgvector/pgvector:0.8.0-pg16}"
+  qdrant:
+    image: "${QDRANT_IMAGE:-qdrant/qdrant:latest}"
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
     environment:
-      POSTGRES_DB: "${POSTGRES_DB:-rag_knowledge_base}"
-      POSTGRES_USER: "${POSTGRES_USER:-rag}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-rag_local_dev}"
+      QDRANT__SERVICE__API_KEY: "${QDRANT_API_KEY:-}"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - qdrant_data:/qdrant/storage
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      # 官方镜像不依赖 curl；检查 HTTP readiness，而非仅检查 TCP 端口。
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333; printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3; IFS= read -r response <&3; [[ \"$$response\" == *' 200 '* ]]"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,13 +24,11 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: "${DATABASE_URL:-}"
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"
-      POSTGRES_DB: "${POSTGRES_DB:-rag_knowledge_base}"
-      POSTGRES_USER: "${POSTGRES_USER:-rag}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-rag_local_dev}"
-      POSTGRES_POOL_SIZE: "${POSTGRES_POOL_SIZE:-8}"
+      QDRANT_URL: "${QDRANT_DOCKER_URL:-http://qdrant:6333}"
+      QDRANT_API_KEY: "${QDRANT_API_KEY:-}"
+      QDRANT_COLLECTION_PREFIX: "${QDRANT_COLLECTION_PREFIX:-rag}"
+      QDRANT_TIMEOUT_SECONDS: "${QDRANT_TIMEOUT_SECONDS:-30}"
+      QDRANT_BATCH_SIZE: "${QDRANT_BATCH_SIZE:-64}"
       SETTINGS_FILE: /app/config/settings.json
       LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-120}"
       EMBEDDING_TIMEOUT_SECONDS: "${EMBEDDING_TIMEOUT_SECONDS:-30}"
@@ -44,12 +41,12 @@ services:
       - app_settings:/app/config
       - app_models:/app/model_cache
     depends_on:
-      postgres:
+      qdrant:
         condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  qdrant_data:
   app_uploads:
   app_chunks:
   app_settings:

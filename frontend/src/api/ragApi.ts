@@ -95,7 +95,15 @@ export async function getChunkResults(docId: string): Promise<ChunkResults> {
   return res.data
 }
 
-export async function getVectorData(docId: string): Promise<any> {
+export interface VectorData {
+  database: string
+  collection: string
+  total_records: number
+  schema: { fields: Record<string, unknown>[]; index: { type: string; metric: string; params: Record<string, number> } }
+  records: { id: string; doc_id: string; chunk_index: number; content: string; vector: { dim: number; values_preview: number[]; values_tail: number[] } }[]
+}
+
+export async function getVectorData(docId: string): Promise<VectorData> {
   const res = await api.get(`/document/${docId}/vectors`)
   return res.data
 }

@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { ArrowPathIcon, ChartBarIcon, ChevronDownIcon, CursorArrowRaysIcon, DocumentChartBarIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ChartBarIcon, ChevronDownIcon, CursorArrowRaysIcon, DocumentChartBarIcon } from '../icons'
 import type { EChartsCoreOption } from 'echarts/core'
 import type { DocumentInfo } from '../../api/ragApi'
 import EChartCanvas, { type ChartClickEvent } from './EChartCanvas'

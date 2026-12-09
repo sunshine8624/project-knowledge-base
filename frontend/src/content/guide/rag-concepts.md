@@ -17,7 +17,7 @@ flowchart TB
 
 ## 一张图看懂两个阶段
 
-上半部分是准备资料，下半部分是用户查询。沿着编号阅读，可以把文档构建与问题检索对应起来。本项目直接使用模型 SDK 和 pgvector，实现对应的处理职责。
+上半部分是准备资料，下半部分是用户查询。沿着编号阅读，可以把文档构建与问题检索对应起来。本项目直接使用模型 SDK 和 Qdrant，实现对应的处理职责。
 
 ![知识库构建与问答两阶段：文档加载、切分、向量化、存储，以及问题检索、Prompt 组装和生成](/guide/reference/rag-two-stages.png)
 
@@ -31,7 +31,7 @@ flowchart TB
 | Unstructured Loader | `extract_service.py`、`clean_service.py` | 统一的干净文本 |
 | Text Splitter | `chunk_service.py` | 有序文本片段 |
 | Embedding | `embedding_service.py` | 每个片段对应一个向量 |
-| VectorStore | PostgreSQL + pgvector | 可检索的文本、向量和文档信息 |
+| VectorStore | Qdrant | 可检索的文本、向量和文档信息 |
 
 阶段一的验收不是看文件是否存在，而是看后续能否正确召回其中的内容。当前上传为同步处理；「离线」描述它发生在提问之前，不代表项目已经有后台任务队列。
 
@@ -42,7 +42,7 @@ flowchart TB
 | 图里的对象 | 本系统的对应实现 | 需要核对什么 |
 | --- | --- | --- |
 | Query / Query Vector | 当前问题与 Embedding 接口 | 是否与入库使用同一向量空间 |
-| Vector Similarity | pgvector 余弦检索 | 候选是否真正能回答问题 |
+| Vector Similarity | Qdrant 余弦检索 | 候选是否真正能回答问题 |
 | Related Text Chunks | Top K 召回与可选重排 | 是否遗漏或混入无关资料 |
 | Prompt Template | `llm_service.py` 拼装上下文 | 是否完整提供问题和证据 |
 | LLM / Answer | 聊天模型与 SSE 回答 | 是否忠实于文档 |
@@ -80,6 +80,16 @@ flowchart LR
 | 增强 | 上下文混杂或太长 | 实际拼接的提示词 |
 | 生成 | 找到证据仍编造 | 回答是否逐条符合资料 |
 
+## 三种模型怎样接力
+
+![RAG 主链路中 Embedding 负责文档和问题向量化，检索结果经 Prompt 交给 LLM](/guide/reference/foundations/model-roles.png)
+
+按数据形态读图：Embedding 的输出是一组数值，供向量库比较；检索器返回候选文本；Prompt 把资料与问题组织起来；生成模型读取上下文，输出自然语言。还可以在候选文本与 Prompt 之间加入 Reranker，同时比较问题与候选并重新排序。三种模型能力面对同一份知识，却承担不同任务。
+
+当前 `embedding_service.py` 负责向量化，`qdrant_service.py` 负责找候选，`query.py` 可选调用聊天模型打分，`llm_service.py` 负责生成。本项目尚未接入专门的交叉编码器服务，专用重排的输入输出图见 [检索与回答](/guide/retrieval#重排与回答生成)。
+
+因此，上传报向量维度错误时应检查 Embedding 与集合；候选正确、回答错误时检查上下文和聊天模型；相关片段排名靠后时再分析召回与重排。只更换聊天模型，无法修复已写入的错误向量空间。
+
 ## 知识库与向量库是什么关系
 
 知识库是管理和使用外部知识的一整套能力，向量库是其中用来做语义检索的存储组件。只把向量写入数据库，还缺少解析、文档管理、查询、上下文组织和应用交互。
@@ -89,11 +99,11 @@ flowchart LR
 flowchart TB
   subgraph KB["本系统的知识库能力"]
     D["资料层<br/>文档 + 分块 + 来源"]
-    V[("存储与索引<br/>PostgreSQL + pgvector")]
+    V[("存储与索引<br/>Qdrant")]
     R["检索层<br/>问题向量化 + 召回 + 重排"]
     G["应用层<br/>提示词 + 回答 + 页面交互"]
     D --> V --> R --> G
   end
 ```
 
-理解这层关系后，再看 [本系统架构](/guide/architecture)，就能把通用原理和实际文件、数据库表、接口一一对应起来。
+理解这层关系后，再看 [本系统架构](/guide/architecture)，就能把通用原理和实际文件、数据库集合、接口一一对应起来。

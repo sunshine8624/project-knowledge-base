@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
-import { ArrowPathIcon, InformationCircleIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, InformationCircleIcon } from './icons'
 import { getAvailableModels, getSettings, getErrorMessage } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
+import ModelPicker from './ModelPicker'
 import '../styles/configuration.css'
 
-export default function ModelSelector({ usage, disabled = false }: { usage: 'upload' | 'chat'; disabled?: boolean }) {
-  const store = useAppStore()
-  const provider = store.modelProvider
-  const selected = (usage === 'upload' ? store.uploadModels : store.chatModels)[provider] || ''
-  const setModel = usage === 'upload' ? store.setUploadModel : store.setChatModel
+export default function ModelSelector({ usage, disabled = false, variant = 'fields' }: { usage: 'upload' | 'chat'; disabled?: boolean; variant?: 'fields' | 'composer' }) {
+  const provider = useAppStore(state => state.modelProvider)
+  const setProvider = useAppStore(state => state.setModelProvider)
+  const selected = useAppStore(state => (usage === 'upload' ? state.uploadModels : state.chatModels)[provider] || '')
+  const setModel = useAppStore(state => usage === 'upload' ? state.setUploadModel : state.setChatModel)
+  const chunkMode = useAppStore(state => state.chunkMode)
   const [models, setModels] = useState<string[]>([])
+  const [defaultModel, setDefaultModel] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -30,6 +33,7 @@ export default function ModelSelector({ usage, disabled = false }: { usage: 'upl
       const existing = (usage === 'upload' ? current.uploadModels : current.chatModels)[provider]
       if (!existing && defaultModel) setModel(provider, defaultModel)
       const available = modelsResult.status === 'fulfilled' ? modelsResult.value.models : []
+      setDefaultModel(defaultModel)
       setModels(Array.from(new Set([defaultModel, ...available].filter(Boolean))))
       if (modelsResult.status === 'rejected') {
         setError(`模型列表加载失败：${getErrorMessage(modelsResult.reason)} 可在 API 配置中填写默认模型后重试。`)
@@ -40,14 +44,16 @@ export default function ModelSelector({ usage, disabled = false }: { usage: 'upl
   }, [provider, usage, refresh, setModel])
 
   const options = Array.from(new Set([selected, ...models].filter(Boolean)))
-  const isSliding = usage === 'upload' && store.chunkMode === 'sliding'
+  const isSliding = usage === 'upload' && chunkMode === 'sliding'
+
+  if (variant === 'composer') return <ModelPicker provider={provider} selected={selected} models={options} defaultModel={defaultModel} loading={loading} error={error} disabled={disabled} onProviderChange={setProvider} onSelect={model => setModel(provider, model)} onRefresh={() => setRefresh(value => value + 1)} />
 
   return (
     <div className="model-selector">
       <div className="model-selector-fields">
         <div className="configuration-field">
           <label htmlFor={`${usage}-provider`}>模型服务商</label>
-          <select id={`${usage}-provider`} value={provider} onChange={e => store.setModelProvider(e.target.value)} disabled={disabled}>
+          <select id={`${usage}-provider`} value={provider} onChange={e => setProvider(e.target.value)} disabled={disabled}>
             <option value="openai">OpenAI / 兼容接口</option>
             <option value="bailian">百炼</option>
           </select>

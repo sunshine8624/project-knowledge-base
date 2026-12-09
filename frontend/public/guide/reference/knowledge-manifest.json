@@ -1,0 +1,536 @@
+{
+  "repository": "https://github.com/didilili/ai-agents-from-zero",
+  "commit": "fe3981812b959f4b0d17b04accff140ba39ed261",
+  "retrieved_at": "2026-12-09",
+  "license": "MIT",
+  "assets": [
+    {
+      "file": "foundations/model-roles.png",
+      "source": "images/1-1/1-1-1-4-11.png",
+      "chapter": "rag-concepts",
+      "git_blob_sha": "a19f5a24cf3092e9a64de304b85c7687d74ac307",
+      "sha256": "4eb4ba5c1fc176d9702ea7b0cbe18eb66d450c150a2f8793f6a67b9ff95b44f0",
+      "bytes": 143275
+    },
+    {
+      "file": "foundations/solution-choice.png",
+      "source": "images/1-3/1-3-1-1-1.png",
+      "chapter": "overview",
+      "git_blob_sha": "cb5d22111129efed20638838f972361201397ef9",
+      "sha256": "0309807310191baf1020d6468f0543c03d9a5a61c3a6dca3ee69be5a88fdbd78",
+      "bytes": 369696
+    },
+    {
+      "file": "foundations/context-parts.png",
+      "source": "images/1-2/1-2-1-5-1.png",
+      "chapter": "retrieval",
+      "git_blob_sha": "05abca44e47fe39d479d03358437db55f418e5c7",
+      "sha256": "077244905896e25a81e076895e2a68d102a99d0948871e887ccbd4f62fa5be93",
+      "bytes": 181755
+    },
+    {
+      "file": "foundations/reranker.jpg",
+      "source": "images/1-1/1-1-1-4-9.jpg",
+      "chapter": "retrieval",
+      "git_blob_sha": "f333bdf287eb011dd7053df938941cb355b9e7b2",
+      "sha256": "1ff008e4ca1573151ca383ca81e43fbdff1a6f82729a78af1641cd507b7cdce5",
+      "bytes": 267908
+    },
+    {
+      "file": "foundations/app-layers.png",
+      "source": "images/9/9-2-2-1.png",
+      "chapter": "architecture",
+      "git_blob_sha": "ab7555d30bc473cf17c341097779ddb2d2e1f6f4",
+      "sha256": "b19af5c2e0bf226e0908276ca060ccf296d9c779b8d3953f24d6284c02893846",
+      "bytes": 74608
+    },
+    {
+      "file": "foundations/model-io.png",
+      "source": "images/11/11-1-1-1.png",
+      "chapter": "interface",
+      "git_blob_sha": "3f9981d63a4429134a5a17d190c998c9155eddf9",
+      "sha256": "5d045dde7fffb72c81b50747dd04f324c648ef531a84fd0e8cd41c0513025440",
+      "bytes": 77951
+    },
+    {
+      "file": "foundations/structured-output.svg",
+      "source": "images/14/14-4-1-1.svg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "7a355147d54f8252a3c3474250f9b5fb8c463604",
+      "sha256": "5a7417730413d33d968706bbb78eb7b1bf3ec9ce19a1df2d4ecd872105f21879",
+      "bytes": 3331
+    },
+    {
+      "file": "foundations/parallel-chain.svg",
+      "source": "images/15/15-4-5-1.svg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "1f6a328d7b2ad70fa30dd0636926c8a448147fc0",
+      "sha256": "6f3853e938fffaec8a45b9ae3e71b47ba13d5638093b046e105a5bf5b1d54a2c",
+      "bytes": 3615
+    },
+    {
+      "file": "foundations/memory-cycle.jpeg",
+      "source": "images/16/16-3-1-1.jpeg",
+      "chapter": "interface",
+      "git_blob_sha": "8d8ec12ac225ef0fb64456d8cad2c829005fd8d2",
+      "sha256": "beda7bb2355508f6638a239abe9c4fcdca001b16f41647ec733567b9fb1854d1",
+      "bytes": 69669
+    },
+    {
+      "file": "foundations/tool-cycle.jpeg",
+      "source": "images/17/17-2-1-1.jpeg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "52e8e1b71373d197d1a27002d2da827b5e2333f8",
+      "sha256": "767932a5e95382bfb789a135a05b85f7ac4a571a80c132648b1112ec84408c4a",
+      "bytes": 166182
+    },
+    {
+      "file": "foundations/bind-tools.svg",
+      "source": "images/17/17-2-1-2.svg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "7aa0b9e5fd2b38e6ab12e94c878127929b7c82e1",
+      "sha256": "a5dddf7a31f48424f45efc3bedd93d87f526366bcd74961228725c97be11c040",
+      "bytes": 4051
+    },
+    {
+      "file": "foundations/mcp-topology.jpeg",
+      "source": "images/20/20-5-1-1.jpeg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "1be08c5ff6d38307f480805b26f28edde9b26351",
+      "sha256": "57a07c85fbc6f02fc43ec06d7531748a210bcc51c801ff695b805eb8b62d99e3",
+      "bytes": 106747
+    },
+    {
+      "file": "foundations/mcp-transports.jpeg",
+      "source": "images/20/20-5-3-1.jpeg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "b4bd6fc7c59932f111e2557a53193b995361b22e",
+      "sha256": "f8aecbd4198c3d44a751e804e39fb705a879e778d3481eb890b62838e4ffd3c1",
+      "bytes": 226370
+    },
+    {
+      "file": "foundations/agent-loop.png",
+      "source": "images/21/21-4-1-1.png",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "3fceff3d35efdb4fa04b5faf0e34df2dc04c46e8",
+      "sha256": "e0caa442340de6d70100b84cf87c26c050cb1391fc887180118c3cda0207e426",
+      "bytes": 1057564
+    },
+    {
+      "file": "foundations/mcp-a2a.png",
+      "source": "images/26/26-1-5-1.png",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "fbeba86788254bb192d9d61edb9fed61adbeb381",
+      "sha256": "93c6577492fbd1f19b3a2f5dddb6cc6e726f2004148123970808dd81db7f402d",
+      "bytes": 1224340
+    },
+    {
+      "file": "foundations/skill-loading.svg",
+      "source": "images/27/27-4-2-1.svg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "760586470a971896cd652428167689d3fbcef3ee",
+      "sha256": "059b05fac988a3e6d7c11cd3a91bca5bbfa69bb5f615df2b2290c89ecc8ab314",
+      "bytes": 4752
+    },
+    {
+      "file": "foundations/skill-boundaries.svg",
+      "source": "images/27/27-5-1-1.svg",
+      "chapter": "learning-atlas",
+      "git_blob_sha": "eac4807611c6ee4d4fe94d462f119d271d243531",
+      "sha256": "8ccfa00b4ccb5bca660a9637aac5ac4931390657425b4d704fa316e78429522d",
+      "bytes": 5107
+    },
+    {
+      "file": "rag/index-stage.png",
+      "source": "images/19/19-1-3-2.png",
+      "chapter": "ingestion",
+      "git_blob_sha": "0c4c9deb509cff986cb9205772e4425afdc07fb2",
+      "sha256": "44f4fe9354733c76a404a826b8e6d8c80dbb5601322a6b1b2fb2bd2c41f68229",
+      "bytes": 195186
+    },
+    {
+      "file": "rag/query-stage.png",
+      "source": "images/19/19-1-3-3.png",
+      "chapter": "retrieval",
+      "git_blob_sha": "57134a3fee140e4bd637bbd6709e75c229ccc0a1",
+      "sha256": "0c50f3dfc01390693c33bdaf7642954c4f2f2e854ea9e0078293c87f81b37ed9",
+      "bytes": 98086
+    },
+    {
+      "file": "rag/document-loaders.jpeg",
+      "source": "images/19/19-2-2-1.jpeg",
+      "chapter": "ingestion",
+      "git_blob_sha": "974f12ca7c063114157dcf66a5c411e7b098a874",
+      "sha256": "5f60cf5a92c4b6723fe85603d4a4c23d2d869596ae9377d8704453da2a6e21b9",
+      "bytes": 88463
+    },
+    {
+      "file": "rag/rank-fusion.png",
+      "source": "images/19/19-2-4-1.png",
+      "chapter": "knowledge-platform",
+      "git_blob_sha": "bf47d9a81fa2e11220775ebe6e401244a56ea94c",
+      "sha256": "b7d5d0f09ea6404848ee8ddb31d066e22be89e93dd70b9103b171ee5b1478881",
+      "bytes": 1101740
+    },
+    {
+      "file": "rag/rag-improvements.png",
+      "source": "images/19/19-2-4-2.png",
+      "chapter": "knowledge-platform",
+      "git_blob_sha": "18a7dec161c14bc00091572743faeb2d5708a879",
+      "sha256": "df309672aa5d647bbfaad3581b7d362d10e46a3f02d4e46c97b7f595336ae479",
+      "bytes": 1279802
+    },
+    {
+      "file": "rag/exact-semantic.png",
+      "source": "images/18/18-2-2-1.png",
+      "chapter": "storage",
+      "git_blob_sha": "cbd1c72a3481fb74f3030eed64363cb72277fa5d",
+      "sha256": "b57e62f4c2d40877c53538f4916a07c6f503c2a537c33703da96528fed5ed752",
+      "bytes": 1379155
+    },
+    {
+      "file": "graph/state-schema.svg",
+      "source": "images/23/23-2-4-1.svg",
+      "chapter": "langgraph",
+      "git_blob_sha": "aca25db039a5adf1481cd5fcf15c41230c17e65d",
+      "sha256": "eb10b1b31c5b142a56d7c14957e463e87bcc5ae9624ad3fc5be13c660b027677",
+      "bytes": 4128
+    },
+    {
+      "file": "graph/reducers.png",
+      "source": "images/23/23-3-8-1.png",
+      "chapter": "langgraph",
+      "git_blob_sha": "61f63803f7f2a7ce8ffd48b8d7e182e443f9d72e",
+      "sha256": "fb1fb3260a67f15449087b9c852935bbf61fe1c0f9693ad1add15fb0e37351b4",
+      "bytes": 1191995
+    },
+    {
+      "file": "graph/runtime-routing.png",
+      "source": "images/24/24-3-10-1.png",
+      "chapter": "langgraph",
+      "git_blob_sha": "82b16ede54ab0101228781bb4eae05389b927d07",
+      "sha256": "6a6828858ea90e4b9a82b75d21624cd4225d52f29076f1dfb61f7e626cdbf782",
+      "bytes": 1402988
+    },
+    {
+      "file": "graph/checkpoints.svg",
+      "source": "images/25/25-2-1-1.svg",
+      "chapter": "langgraph",
+      "git_blob_sha": "14dd2f46e2d25cc143b0073227aedebcc3e52329",
+      "sha256": "bc5651cf523e5a2111e7ee592782302906e882882f504422d9c16c447843b42f",
+      "bytes": 6045
+    },
+    {
+      "file": "graph/interrupt-replay.png",
+      "source": "images/25/25-3-4-1.png",
+      "chapter": "langgraph",
+      "git_blob_sha": "075d8bbef7b76fdd0ea6e21f5dc297e7c397faca",
+      "sha256": "eb26a68a8dbac14244f4eb3071001df200f84437ff7667628df74b20ad506ea8",
+      "bytes": 1215165
+    },
+    {
+      "file": "graph/parallel-retrieval.png",
+      "source": "images/22/22-2-8-1.png",
+      "chapter": "langgraph",
+      "git_blob_sha": "b3d8b49892cf48629942c603466af722161d2937",
+      "sha256": "38b78b299bb3d7ce358f18c24d066975697555bb9df9e6d3767fa9a50076d39f",
+      "bytes": 1028508
+    },
+    {
+      "file": "data/warehouse-layers.svg",
+      "source": "实战项目-电商问数/images/1/1-3-0-1.svg",
+      "chapter": "data-agent",
+      "git_blob_sha": "215a6dd94ba4a47fd054ef04e4be64833c3f3b6e",
+      "sha256": "8fb47d4dcac2237dd60773c0ea958ef0cc6e138b2e47bf0a354521780c1ce0fc",
+      "bytes": 3365
+    },
+    {
+      "file": "data/star-schema.png",
+      "source": "实战项目-电商问数/images/1/1-4-2-1.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "08d05d82c1285e2cce31e3cb4e418a9e6a066892",
+      "sha256": "468532a90accb9968539f2d3ddc7f892a1e81532a0e835af365ea82a75769659",
+      "bytes": 161736
+    },
+    {
+      "file": "data/system-architecture.png",
+      "source": "实战项目-电商问数/images/2/2-1-2-1.png",
+      "chapter": "enterprise",
+      "git_blob_sha": "c66ba25a138a4131aa8948582d163504fb8b08a2",
+      "sha256": "1604e9b9833b9e5c125a1d60729719b40d87c7fb8622fe6ffd9bff0af27e66b6",
+      "bytes": 219748
+    },
+    {
+      "file": "data/metadata-relations.png",
+      "source": "实战项目-电商问数/images/2/2-2-2-1.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "3a83f1fe9fc54b6df90ad25f1e6fa58d64f153e2",
+      "sha256": "74606fc3171006047a3ff5fe629527673018f7330ea2ee39e8bb81204fe0fa3e",
+      "bytes": 112927
+    },
+    {
+      "file": "data/field-vectors.png",
+      "source": "实战项目-电商问数/images/2/2-2-3-2.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "98301bfb2f70230ff0b057a9610e1e9ac00243d9",
+      "sha256": "624c5a4adc1f076350c10c0cd2177d913689da00a7e8d9b5a244731782bd580a",
+      "bytes": 668312
+    },
+    {
+      "file": "data/value-index.png",
+      "source": "实战项目-电商问数/images/2/2-2-4-2.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "836b233c82fd832a2f33890adb9bb726aadf254f",
+      "sha256": "73e992e79d1ea28345a00021f8682fd7fad1f548fcd9a00a94b1f73a51198a10",
+      "bytes": 173868
+    },
+    {
+      "file": "data/field-recall.png",
+      "source": "实战项目-电商问数/images/2/2-3-2-1.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "a65829bf703106c67d5faea6922f76c1d7a871d9",
+      "sha256": "edf8949aaa5b34e64156c94d2f8414173dae7f91be75405d399170a30e3a75b8",
+      "bytes": 37848
+    },
+    {
+      "file": "data/metric-recall.png",
+      "source": "实战项目-电商问数/images/2/2-3-2-2.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "f9edb269aa3499f21f8acc8ff2c6f3ff9b470b2a",
+      "sha256": "651937bde513c7fa5f0c9d27d0fe152ad3e4feb665eb51dc990650f0a1dddf81",
+      "bytes": 32556
+    },
+    {
+      "file": "data/value-recall.png",
+      "source": "实战项目-电商问数/images/2/2-3-2-3.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "e99a987bbf57081a0560e7febc9d2a8cd13fea20",
+      "sha256": "afd38378501de737897a3088816864f940e7431bac82aca77691b33ecefacc2b",
+      "bytes": 31131
+    },
+    {
+      "file": "data/context-merge.svg",
+      "source": "实战项目-电商问数/images/12/12-3-0-1.svg",
+      "chapter": "data-agent",
+      "git_blob_sha": "ba4800f8cf87393aa714906b840cd4c807e8163a",
+      "sha256": "8a2793fb07136882cb6eace56557795fef85b161974a4a67bc7745f07be9fd45",
+      "bytes": 3777
+    },
+    {
+      "file": "data/table-filter.png",
+      "source": "实战项目-电商问数/images/2/2-3-4-2.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "186e1f6a3c22ac49c911c01e2cf5520d196cf81e",
+      "sha256": "47d3eae0aff5bb720d76b381743c2bcdc84b068499563f57514fcf9a4113f2f5",
+      "bytes": 66600
+    },
+    {
+      "file": "data/metric-filter.png",
+      "source": "实战项目-电商问数/images/2/2-3-4-1.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "3c7cc42e727b4948b53dc9b4fcdda563088afe57",
+      "sha256": "c642a01223c565acfc57a8621cc94e63e8e252296f4cfea515c024303fe0abd1",
+      "bytes": 25074
+    },
+    {
+      "file": "data/extra-context.png",
+      "source": "实战项目-电商问数/images/2/2-3-5-1.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "7401ad255416ebf20d3bae5c815395488fb43931",
+      "sha256": "cc5063fe5bb2197522bd8e3a072fb1029ca80ba4d46df1a6b40061c168742f09",
+      "bytes": 30841
+    },
+    {
+      "file": "data/sql-generation.png",
+      "source": "实战项目-电商问数/images/2/2-3-6-1.png",
+      "chapter": "data-agent",
+      "git_blob_sha": "8a95d14f7593c71458370e4e967098239f84aeef",
+      "sha256": "ca008a4b270ebbb6b310d06a6658992d73de29ed4bdb20c901000647fa4dfdd1",
+      "bytes": 121890
+    },
+    {
+      "file": "data/sse-websocket.svg",
+      "source": "实战项目-电商问数/images/15/15-5-1-1.svg",
+      "chapter": "interface",
+      "git_blob_sha": "7ed5991489baad14b53e9badea9741e5a92b6cac",
+      "sha256": "d7303c3adc3f2eb9a7cca851c399ff0d0f65947c7fe97ae440c68ddc08a76446",
+      "bytes": 2515
+    },
+    {
+      "file": "engineering/container-vm.png",
+      "source": "images/8/8-1-3-1.png",
+      "chapter": "operations",
+      "git_blob_sha": "087c102fd19518ffe96bd4fc681f654b7570bb52",
+      "sha256": "5657e490ed8fd475d093aed3322eff8b44f3c577666d821b727846fd0f183702",
+      "bytes": 92375
+    },
+    {
+      "file": "engineering/docker-components.png",
+      "source": "images/8/8-1-4-1.png",
+      "chapter": "operations",
+      "git_blob_sha": "3af5f2e74fa77de741ebf16827d3df8c48fbb8a2",
+      "sha256": "c66ef606bda265cde569b4020ea55d39c4f48782b7b75c9aae1dac67eeaa3b91",
+      "bytes": 147349
+    },
+    {
+      "file": "tuning/data-cleaning.svg",
+      "source": "images/29/29-5-1-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "066a89785129a10db58e66eb88dd413f910c40e4",
+      "sha256": "81b847105e61b56319e9261174d62277f504e4f16f588f75bef298feed14d9f7",
+      "bytes": 6082
+    },
+    {
+      "file": "tuning/chat-template.svg",
+      "source": "images/29/29-6-2-2.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "f17a474af195e729cd9bffacb75ef506329feba0",
+      "sha256": "bf74857edbffda168ac0b013dff36a2dc6d25e98e390a91e0443a9984fa9ff9c",
+      "bytes": 4171
+    },
+    {
+      "file": "tuning/token-loss.svg",
+      "source": "images/30/30-1-1-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "59044fc2c533d8c0fa24bca0efcb77930fa838fd",
+      "sha256": "39aceac8499fe3b5d54274f1a55f91cc66fbe18363dbeb8758d08fe5dee316a6",
+      "bytes": 4021
+    },
+    {
+      "file": "tuning/gradient-update.svg",
+      "source": "images/30/30-1-2-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "93f47877893ba9bdcf4aa41f48de78564e7ea5a8",
+      "sha256": "2a76501de1b5fc91351c2fb272e1b8bbfd9fb07a9c0bc03323b897640a887ae5",
+      "bytes": 4499
+    },
+    {
+      "file": "tuning/batch-accumulation.svg",
+      "source": "images/30/30-2-2-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "0e19e363f2f2dfa581309ff69468eb22b64e7852",
+      "sha256": "8f9e1e7dedbba722723a36c558015787d9a20a312ba5a8db29425e3fc767eeb7",
+      "bytes": 12360
+    },
+    {
+      "file": "tuning/length-truncation.svg",
+      "source": "images/30/30-4-1-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "4baa0379d412cf0c2ef49e590fd383fe2f74e562",
+      "sha256": "7302cd412ccfdffd7d4eb3cc1e2bb5723f19ddf46b6957e95b2b0f593c7b0d04",
+      "bytes": 3915
+    },
+    {
+      "file": "tuning/memory-budget.png",
+      "source": "images/30/30-5-1-1.png",
+      "chapter": "model-tuning",
+      "git_blob_sha": "d05eabb9359c818593ccefa4746f0b372f07488c",
+      "sha256": "d24201b8c85f00a50f4a46f50dd9e5b7c70cb66ac512aed16ce3f55afdf30f84",
+      "bytes": 1756056
+    },
+    {
+      "file": "tuning/lora-matrices.svg",
+      "source": "images/30/30-6-2-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "c2d783caab9df779dc073b55d5b3d99a46d19ced",
+      "sha256": "3b04e55555225c7868dbabcef738e6edd7e972a1ac57c084bb8e2db304af2338",
+      "bytes": 4117
+    },
+    {
+      "file": "tuning/qlora-comparison.svg",
+      "source": "images/30/30-7-0-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "262fcebbbba3591be9bfc6edeeb76a31a4dd72cf",
+      "sha256": "c8b75b9c3d047370207ae00dcfc0f72cc4833b956022a7e0b7add202fa18a64a",
+      "bytes": 4568
+    },
+    {
+      "file": "tuning/loss-diagnosis.svg",
+      "source": "images/30/30-9-3-3.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "9afd137a1466ac35155ccd3e136a6dcddb938557",
+      "sha256": "c74220da55d3f12eccb7c20063145b9f773afc854f02d1d7dfb37ea175829e99",
+      "bytes": 4750
+    },
+    {
+      "file": "tuning/adapter-export.svg",
+      "source": "images/30/30-9-4-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "eed07dc9d28595035222ba7224c9a274d2ca7174",
+      "sha256": "2e29e8c340e230f7165afa006ad6f102365823212968c51b91fa71845fa40a97",
+      "bytes": 3675
+    },
+    {
+      "file": "tuning/keyword-metrics.svg",
+      "source": "images/32/32-4-2-1.svg",
+      "chapter": "quality-operations",
+      "git_blob_sha": "bca926e35cdfd947bb74f0b8f8c2371d7b544c03",
+      "sha256": "0833fcb9a0b62d862e591bf51850607297d62964e19b836376aa712cdf2b51dc",
+      "bytes": 4263
+    },
+    {
+      "file": "tuning/gpu-diagnosis.svg",
+      "source": "images/33/33-2-0-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "81f14e72ee8a118bccc59db58c6b4abda2b31816",
+      "sha256": "a5c49ef0b965ec9895ce6743fcedb21e7f0ac9acf3eabf7c1ad72eba31d2a9d8",
+      "bytes": 5916
+    },
+    {
+      "file": "tuning/gradient-checkpoint.svg",
+      "source": "images/33/33-2-3-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "b7faac403dc21a9e7bdaeb9a5d86e8bc89c1e232",
+      "sha256": "3741803b6be3799ed0fb1e07711cd43d434e99db8e5c4605f8f3fcf39a9bfe37",
+      "bytes": 6434
+    },
+    {
+      "file": "tuning/parallel-strategies.svg",
+      "source": "images/33/33-3-0-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "520cbe584bab07fad2282ab39d3dca34ca3a51e0",
+      "sha256": "e98c12562e6a9bfd0b3d3e171fb8024cfbc37a0b8dab3b53db2e32bb560de032",
+      "bytes": 7694
+    },
+    {
+      "file": "tuning/zero-stages.svg",
+      "source": "images/33/33-4-2-1.svg",
+      "chapter": "model-tuning",
+      "git_blob_sha": "faf5b8e0c697b60581f0ec448622d33a00f6e4aa",
+      "sha256": "29f364442619a60e90df6906aa97af74eda7aca193f6f7c1a7bf104fc93b2abc",
+      "bytes": 13943
+    },
+    {
+      "file": "research/orchestrator.png",
+      "source": "实战项目-深度研搜/images/1/1-5-7-1.png",
+      "chapter": "deep-research",
+      "git_blob_sha": "fbcfc058b5898749de42006a78d226f1ac25d006",
+      "sha256": "e97510c0c0a4e2276a6a0161db1d0bdef7f30f0455ef98052b5f7c1531788c2b",
+      "bytes": 29400
+    },
+    {
+      "file": "research/collaborative.png",
+      "source": "实战项目-深度研搜/images/1/1-5-7-2.png",
+      "chapter": "deep-research",
+      "git_blob_sha": "fe40f56932a8a85b1ac34de4a18160b6fb5a1fac",
+      "sha256": "2dd57e6e406aa603a1860ea4acbad3a4cd37fc6d95d8d06b78d810c03b960459",
+      "bytes": 27625
+    },
+    {
+      "file": "research/middleware.svg",
+      "source": "实战项目-深度研搜/images/7/7-1-2-1.svg",
+      "chapter": "deep-research",
+      "git_blob_sha": "2cf8775364abe4933380a772aa4737e906f123c8",
+      "sha256": "c7a170e34d095523b49fa4602e63d566b39d478c55a5811e1e75bb9171c069fa",
+      "bytes": 3843
+    },
+    {
+      "file": "research/delivery-loop.svg",
+      "source": "实战项目-深度研搜/images/14/14-summary-1.svg",
+      "chapter": "deep-research",
+      "git_blob_sha": "165570b1ce95892c7024ef2e2a48193e151519a3",
+      "sha256": "6fae2a676d390c863f37ebc70af79961681da148b7bb5bfe5e60747a1595ad2b",
+      "bytes": 4456
+    }
+  ]
+}

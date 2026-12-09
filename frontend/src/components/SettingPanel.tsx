@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import { AdjustmentsHorizontalIcon, CheckIcon, InformationCircleIcon, Squares2X2Icon, SparklesIcon, ViewColumnsIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, CheckIcon, InformationCircleIcon, Squares2X2Icon, SparklesIcon, ViewColumnsIcon } from './icons'
 import { useAppStore } from '../store/appStore'
 import ChunkingPreview from './ChunkingPreview'
 import '../styles/configuration.css'

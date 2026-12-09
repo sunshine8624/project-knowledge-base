@@ -58,15 +58,12 @@ def reload_from_settings():
     BAILIAN_API_KEY = _settings.get("bailian_api_key") or os.getenv("BAILIAN_API_KEY", "")
     BAILIAN_CHAT_MODEL = _settings.get("bailian_chat_model") or os.getenv("BAILIAN_CHAT_MODEL", "qwen-plus")
 
-# --- PostgreSQL + pgvector ---
-# DATABASE_URL 优先；不配置时使用下列独立参数，与 Docker Compose 默认值一致。
-DATABASE_URL = os.getenv("DATABASE_URL", "")
-POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
-POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
-POSTGRES_DB = os.getenv("POSTGRES_DB", "rag_knowledge_base")
-POSTGRES_USER = os.getenv("POSTGRES_USER", "rag")
-POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "rag_local_dev")
-POSTGRES_POOL_SIZE = int(os.getenv("POSTGRES_POOL_SIZE", "8"))
+# --- Qdrant ---
+QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
+QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "")
+QDRANT_COLLECTION_PREFIX = os.getenv("QDRANT_COLLECTION_PREFIX", "rag")
+QDRANT_TIMEOUT_SECONDS = float(os.getenv("QDRANT_TIMEOUT_SECONDS", "30"))
+QDRANT_BATCH_SIZE = int(os.getenv("QDRANT_BATCH_SIZE", "64"))
 
 # --- Embedding dimensions ---
 EMBEDDING_DIM = {
@@ -74,7 +71,7 @@ EMBEDDING_DIM = {
     "bailian": 768,
 }
 
-# --- pgvector HNSW Index ---
+# --- Qdrant HNSW Index ---
 HNSW_M = 16
 HNSW_EF_CONSTRUCTION = 200
 HNSW_EF = 64

@@ -301,3 +301,6 @@
   .upload-reading-link small { font-size: 12px; }
   .upload-file-badge { display: none; }
 }
+@media (max-width: 360px) {
+  .workspace-breadcrumb > a, .workspace-breadcrumb > svg { display: none; }
+}

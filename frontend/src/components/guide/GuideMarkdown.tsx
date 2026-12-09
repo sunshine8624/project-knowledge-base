@@ -2,7 +2,7 @@ import { Children, isValidElement, memo, useEffect, useId, useState, type ReactN
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Link } from 'react-router-dom'
-import { CheckIcon, ClipboardDocumentIcon } from '@heroicons/react/24/outline'
+import { CheckIcon, ClipboardDocumentIcon } from '../icons'
 import { headingId } from '../../content/guide'
 import GuideFigure from './GuideFigure'
 import { useTheme } from '../theme/ThemeProvider'
@@ -97,6 +97,11 @@ function GuideMarkdown({ content }: { content: string }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
     h2: ({ children }) => <h2 id={headingId(textContent(children))}>{children}</h2>,
     h3: ({ children }) => <h3 id={headingId(textContent(children))}>{children}</h3>,
+    h4: ({ children }) => {
+      const text = textContent(children)
+      const question = /^(Q\d{2})｜/.exec(text)
+      return <h4 id={question ? `interview-${question[1].toLowerCase()}` : headingId(text)}>{children}</h4>
+    },
     a: ({ href, children }) => href?.startsWith('/') && !href.startsWith('/guide/reference/')
       ? <Link to={href}>{children}</Link>
       : <a href={href} target={href?.startsWith('http') ? '_blank' : undefined} rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}>{children}</a>,

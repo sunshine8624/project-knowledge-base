@@ -7,7 +7,7 @@
 ```mermaid
 %% title: 建设路线：文档助手、Agent 与受控问数逐步交付
 flowchart TB
-  P0["P0 当前基线<br/>RAG + pgvector"] --> P1["P1 可靠性与证据"]
+  P0["P0 当前基线<br/>RAG + Qdrant"] --> P1["P1 可靠性与证据"]
   P1 --> P2["P2 知识管理工作台"]
   P2 --> P3["P3 混合检索与评测"]
   P3 --> P4["P4 LangGraph 与会话"]
@@ -21,7 +21,7 @@ flowchart TB
 
 ## 阶段零 当前文档 RAG 基线
 
-**已经实现**：文档上传、PDF / DOCX / TXT / MD 解析、分块与 Embedding、PostgreSQL + pgvector 入库、余弦检索、可选 LLM 重排、SSE 流式回答，以及文档和分块管理页面。
+**已经实现**：文档上传、PDF / DOCX / TXT / MD 解析、分块与 Embedding、Qdrant 入库、余弦检索、可选 LLM 重排、SSE 流式回答，以及文档和分块管理页面。
 
 这条链路连接了前端交互、后端接口、模型调用和数据存储。已有 Docker 配置和相关测试，实际范围见 [部署、测试与排错](/guide/operations)。企业访问治理、后台任务与完整评测体系尚未完成。
 

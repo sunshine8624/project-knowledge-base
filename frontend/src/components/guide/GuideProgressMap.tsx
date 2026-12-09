@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRightIcon, CheckIcon, CheckCircleIcon, CodeBracketIcon, CubeTransparentIcon, DocumentTextIcon, FlagIcon, PauseIcon, PlayIcon, RectangleGroupIcon, ShareIcon, ShieldCheckIcon } from '@heroicons/react/24/outline'
+import { ArrowRightIcon, CheckIcon, CheckCircleIcon, CodeBracketIcon, CubeTransparentIcon, DocumentTextIcon, FlagIcon, PauseIcon, PlayIcon, RectangleGroupIcon, ShareIcon, ShieldCheckIcon } from '../icons'
 import { milestoneStatus, progressCounts, progressReviewedAt, projectMilestones } from '../../content/guide/progress'
 import '../../styles/guide-progress-banner.css'
 

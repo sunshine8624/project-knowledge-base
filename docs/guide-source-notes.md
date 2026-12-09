@@ -1,10 +1,10 @@
 # 项目手册素材与学习资料记录
 
-本文件用于仓库维护，不加载到前端文档目录。插图原始路径、作者标识与许可继续保留在 `frontend/public/guide/reference/SOURCES.md` 和同目录 `LICENSE`。页面不展示逐图出处脚注；以下记录保留素材与资料的追溯关系。
+本文件用于仓库维护，不加载到前端文档目录。插图原始路径、作者标识与许可继续保留在 `frontend/public/guide/reference/SOURCES.md` 和同目录 `LICENSE`。页面保留原理图与必要署名，不提供跳转到参考教程的链接；以下记录保留素材与资料的追溯关系。
 
 ## architecture.md
 
-*原图来源：[第 2 章 · 3.4 流程分析](https://didilili.github.io/ai-agents-from-zero/#/2-RAG-搭建企业私有%26个人知识库)。Cherry Studio、AnythingLLM 和图中本地模型是参考平台；本系统对应的是 React 页面、FastAPI、PostgreSQL 与外部模型 API。*
+*原图来源：[第 2 章 · 3.4 流程分析](https://didilili.github.io/ai-agents-from-zero/#/2-RAG-搭建企业私有%26个人知识库)。Cherry Studio、AnythingLLM 和图中本地模型是参考平台；本系统对应的是 React 页面、FastAPI、Qdrant 与外部模型 API。*
 
 ## data-agent.md
 
@@ -54,7 +54,7 @@
 
 ## rag-concepts.md
 
-*原图来源：[第 2 章 · 1.3 执行流程](https://didilili.github.io/ai-agents-from-zero/#/2-RAG-搭建企业私有%26个人知识库)。图中保留 LangChain / ChatGLM 与 imClumsyPanda 的原始标注，表示该示意图的技术背景。本项目目前直接使用模型 SDK 与 pgvector，不依赖这两项技术。*
+*原图来源：[第 2 章 · 1.3 执行流程](https://didilili.github.io/ai-agents-from-zero/#/2-RAG-搭建企业私有%26个人知识库)。图中保留 LangChain / ChatGLM 与 imClumsyPanda 的原始标注，表示该示意图的技术背景。本项目目前直接使用模型 SDK 与 Qdrant，不依赖这两项技术。*
 
 *原图来源：[第 2 章 · RAG 关键步骤](https://didilili.github.io/ai-agents-from-zero/#/2-RAG-搭建企业私有%26个人知识库)。图中的知识重排序在本项目对应可选 LLM Rerank；本系统当前并非专用重排模型。*
 
@@ -67,3 +67,13 @@
 ## storage.md
 
 *参考插图：[第 18 章 · HNSW 索引](https://didilili.github.io/ai-agents-from-zero/#/18-向量数据库与Embedding实战)。*
+
+## Qdrant 与 Elasticsearch 图解
+
+参考 [电商问数第 5 章：Qdrant 与 ES 快速入门与接入](https://didilili.github.io/ai-agents-from-zero/#/实战项目-电商问数/5-Qdrant与ES快速入门与接入)。应用内 `/guide/storage` 按本仓库 Qdrant 实现重新绘制集合与点、过滤检索、发布协议和双路召回规划图，并补充该章五张原图：数据库类型、GMV 多表达映射、Qdrant Dashboard、Kibana 查询与索引管理。每张图下方说明来源、含义与当前项目边界，MIT 许可及原始路径见 `frontend/public/guide/reference/`。
+
+教程以 MySQL 权威元数据、Qdrant 字段 / 指标向量、ES 字段取值为分工。本项目当前仅实现 Qdrant 文档 RAG；ES、混合召回、业务 SQL 与 LangGraph 均按规划显示。二维余弦实验使用人工设定单位向量并实时计算，不代表模型 Embedding、HNSW 性能或线上评测结果。真实数据预览通过现有文档和向量接口只读获取。
+
+## 2026-12-09 跨模块补充
+
+已核对完整教程目录、33 章主题体系（第 1 章分为三个分章）、电商问数 0–17 章和深度研搜 0–14 章，按本项目模块选用 66 幅原理图。章节映射、取舍与状态边界见 `docs/guide-knowledge-coverage.md`，源版本与逐文件校验值见 `frontend/public/guide/reference/knowledge-manifest.json`。本轮未引用外部产品 UI 或训练结果来表示 KBase 的实现和成绩。

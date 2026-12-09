@@ -1,0 +1,342 @@
+/* Solid SVG objects own their lighting, bevels and sides. These rules adapt the
+   existing layouts without painting over the geometry inside the SVG. */
+.icon-3d {
+  --icon-front-light: #929da9;
+  --icon-front-mid: #536171;
+  --icon-front-dark: #303b49;
+  --icon-side: #283442;
+  --icon-detail: #14202e;
+  --icon-edge: #a9b6c5;
+  --icon-highlight: #f4f9ff;
+  --icon-object-light: #e0e9f3;
+  --icon-object-mid: #b4c7df;
+  --icon-object-dark: #809dbc;
+  --icon-object-side-light: #6583a5;
+  --icon-object-side-dark: #465f7d;
+  --icon-object-inset: #476582;
+  --icon-accent-light: #e4edf8;
+  --icon-accent-mid: #bdd0e6;
+  --icon-accent-dark: #8ca8c9;
+  --icon-shadow-color: #142c50;
+  --icon-object-shadow: drop-shadow(.3px .8px .4px #26354620) drop-shadow(0 2px 1.5px #2635461a);
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  flex-shrink: 0;
+  vertical-align: middle;
+  overflow: visible;
+  isolation: isolate;
+  transform-origin: 50% 60%;
+  transform-box: fill-box;
+  transition: transform 240ms cubic-bezier(.2,.65,.3,1), filter 240ms ease, opacity 180ms ease;
+}
+
+.icon-3d.icon-3d--control {
+  width: 17px;
+  height: 17px;
+  --icon-front-light: color-mix(in srgb, currentColor 70%, #f5f7fa);
+  --icon-front-mid: color-mix(in srgb, currentColor 90%, #a6b0bb);
+  --icon-front-dark: currentColor;
+  --icon-side: color-mix(in srgb, currentColor 90%, #272720);
+  --icon-detail: color-mix(in srgb, currentColor 75%, #1e1e18);
+  --icon-edge: color-mix(in srgb, currentColor 92%, #45453b);
+  --icon-accent-light: color-mix(in srgb, currentColor 60%, #e4e9ee);
+  --icon-accent-mid: currentColor;
+  --icon-accent-dark: color-mix(in srgb, currentColor 80%, #536171);
+}
+
+.icon-3d.icon-3d--object { filter: var(--icon-object-shadow); }
+.icon-3d .icon-3d-body { transform-origin: 50% 56%; transform-box: fill-box; transition: transform 260ms cubic-bezier(.2,.65,.3,1); }
+.icon-3d .icon-3d-glint { transition: opacity 220ms ease; }
+.icon-3d:is(.icon-3d--circlestack, .icon-3d--serverstack, .icon-3d--checkcircle, .icon-3d--shieldcheck) {
+  --icon-object-light: #daf1e5;
+  --icon-object-mid: #93c9ae;
+  --icon-object-dark: #5e9f81;
+  --icon-object-side-light: #4c816b;
+  --icon-object-side-dark: #355e4e;
+  --icon-object-inset: #3c715a;
+  --icon-accent-light: #e1f2e8;
+  --icon-accent-mid: #b1d9c3;
+  --icon-accent-dark: #7ab497;
+}
+.icon-3d:is(.icon-3d--chatbubbleleftright, .icon-3d--cpuchip, .icon-3d--sparkles, .icon-3d--assistant, .icon-3d--bailian) {
+  --icon-object-light: #eee3fa;
+  --icon-object-mid: #c7abdf;
+  --icon-object-dark: #a486c3;
+  --icon-object-side-light: #806b9b;
+  --icon-object-side-dark: #605274;
+  --icon-object-inset: #79618f;
+  --icon-accent-light: #f1e8fa;
+  --icon-accent-mid: #d7c1eb;
+  --icon-accent-dark: #b397cf;
+}
+.icon-3d:is(.icon-3d--exclamationtriangle, .icon-3d--exclamationcircle, .icon-3d--lightbulb, .icon-3d--key, .icon-3d--bolt, .icon-3d--funnel, .icon-3d--sun) {
+  --icon-object-light: #f8e9c6;
+  --icon-object-mid: #dfc287;
+  --icon-object-dark: #c19d58;
+  --icon-object-side-light: #a68144;
+  --icon-object-side-dark: #795f36;
+  --icon-object-inset: #96743c;
+  --icon-accent-light: #fbefd4;
+  --icon-accent-mid: #ead09e;
+  --icon-accent-dark: #ccad70;
+}
+.icon-3d.icon-3d--kbase {
+  --icon-object-light: #e2eddf;
+  --icon-object-mid: #b2cbb0;
+  --icon-object-dark: #819e7b;
+  --icon-object-side-light: #617e5c;
+  --icon-object-side-dark: #425d3f;
+  --icon-accent-light: #f0edce;
+  --icon-accent-mid: #d1d0a1;
+  --icon-accent-dark: #a5ad78;
+}
+.icon-3d:is(.icon-3d--cog6tooth, .icon-3d--adjustmentshorizontal, .icon-3d--commandline, .icon-3d--codebracket, .icon-3d--moon, .icon-3d--magnifyingglass, .icon-3d--clock) {
+  --icon-object-light: #e0e5ec;
+  --icon-object-mid: #b6c1cf;
+  --icon-object-dark: #8e9daf;
+  --icon-object-side-light: #718197;
+  --icon-object-side-dark: #516177;
+  --icon-object-inset: #61738a;
+  --icon-accent-light: #e4eaf3;
+  --icon-accent-mid: #c2cfdf;
+  --icon-accent-dark: #98acc5;
+}
+.icon-3d.icon-3d--trash {
+  --icon-object-light: #f4ddd6;
+  --icon-object-mid: #d9b0a5;
+  --icon-object-dark: #bd8a7d;
+  --icon-object-side-light: #9d6c60;
+  --icon-object-side-dark: #744f46;
+  --icon-object-inset: #94685c;
+}
+
+/* Labels echo the object material instead of adding an unrelated swatch. */
+.workspace-shell .dashboard-page .dashboard-capability:nth-child(1) { --card-icon-bg: #e9edf5; --card-icon-fg: #6a7892; }
+.workspace-shell .dashboard-page .dashboard-capability:nth-child(4) { --card-icon-bg: #f0e9db; --card-icon-fg: #8c7853; }
+.workspace-shell .dashboard-page .dashboard-capability:nth-child(6) { --card-icon-bg: #e5eee8; --card-icon-fg: #688372; }
+:root[data-theme="dark"] .workspace-shell .dashboard-page .dashboard-capability:nth-child(1) { --card-icon-bg: #272d38; --card-icon-fg: #b2bfd4; }
+:root[data-theme="dark"] .workspace-shell .dashboard-page .dashboard-capability:nth-child(4) { --card-icon-bg: #342e23; --card-icon-fg: #cbbb97; }
+:root[data-theme="dark"] .workspace-shell .dashboard-page .dashboard-capability:nth-child(6) { --card-icon-bg: #27312b; --card-icon-fg: #b1cbbd; }
+
+:root[data-theme="dark"] .icon-3d,
+:is(.workspace-sidebar, .guide-sidebar, .dashboard-hero) .icon-3d {
+  --icon-front-light: #f8f7ee;
+  --icon-front-mid: #d2d1c3;
+  --icon-front-dark: #aaa99b;
+  --icon-side: #89897b;
+  --icon-detail: #5b5b51;
+  --icon-edge: #a3a292;
+  --icon-highlight: #fffffa;
+  --icon-shadow-color: #00000059;
+  --icon-object-shadow: drop-shadow(.3px .8px .4px #00000040) drop-shadow(0 2px 1.5px #00000030);
+}
+
+:root[data-theme="dark"] .icon-3d.icon-3d--control,
+:is(.workspace-sidebar, .guide-sidebar, .dashboard-hero) .icon-3d.icon-3d--control {
+  --icon-front-light: color-mix(in srgb, currentColor 30%, #fffef8);
+  --icon-front-mid: currentColor;
+  --icon-front-dark: color-mix(in srgb, currentColor 76%, #747468);
+  --icon-side: color-mix(in srgb, currentColor 52%, #45453c);
+  --icon-detail: #48483e;
+  --icon-edge: color-mix(in srgb, currentColor 65%, #77776b);
+}
+
+/* A dark action still needs a light control when the content theme is light. */
+:is(.workspace-primary-button, .configuration-save, .knowledge-send-button, .guide-overview-hero-actions a:first-child):has(.icon-3d) .icon-3d--control {
+  --icon-front-light: color-mix(in srgb, currentColor 40%, #ffffff);
+  --icon-front-mid: currentColor;
+  --icon-front-dark: color-mix(in srgb, currentColor 83%, #8d8b7c);
+  --icon-side: color-mix(in srgb, currentColor 65%, #4a4941);
+  --icon-detail: color-mix(in srgb, currentColor 50%, #44433b);
+  --icon-edge: color-mix(in srgb, currentColor 62%, #69675b);
+}
+
+/* Remove the old flat tiles only when the replacement SVG is present. */
+:is(.workspace-shell, .guide-app, .guide-figure-dialog) :is(
+  .workspace-brand-mark, .workspace-avatar, .guide-brand-symbol,
+  .dashboard-stat-icon, .dashboard-capability-icon, .dashboard-pipeline-icon,
+  .dashboard-demo-core, .dashboard-next-icon, .dashboard-file-icon, .upload-drop-icon,
+  .upload-selected-icon, .upload-config-icon, .upload-pipeline-icon,
+  .upload-reading-icon, .knowledge-stat-icon, .knowledge-file-icon,
+  .knowledge-empty-art, .knowledge-assistant-mark, .knowledge-chat-welcome-mark,
+  .document-insights-heading-icon, .configuration-provider-symbol, .guide-progress-summary-icon,
+  .progress-banner-mini-icon, .guide-lab-packet-icon
+):has(> .icon-3d),
+.guide-overview-path-node-top > span:has(> .icon-3d) {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  padding: 0;
+  overflow: visible;
+  animation: none !important;
+}
+
+/* The two brand objects already contain a sculpted graphite base. */
+:is(.workspace-shell, .guide-app) :is(.workspace-brand-mark, .guide-brand-symbol):has(> .icon-3d) {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 0;
+  border-radius: 0;
+}
+:is(.workspace-shell, .guide-app) :is(.workspace-brand-mark, .guide-brand-symbol) > .icon-3d { width: 36px; height: 36px; }
+.icon-3d.icon-3d--brand { filter: drop-shadow(0 2px 1px #080d142e); }
+
+/* Navigation has enough room for a recognizable miniature solid. */
+.workspace-shell .workspace-nav-item > .icon-3d:first-child { width: 25px; height: 25px; }
+.workspace-shell .workspace-nav-item:has(> .icon-3d) { gap: 11px; padding-top: 9px; padding-bottom: 9px; }
+.workspace-shell .workspace-nav-item > .icon-3d:last-child:not(:first-child) { width: 15px; height: 15px; }
+.workspace-shell .workspace-avatar:has(> .icon-3d) { width: 29px; height: 29px; flex: 0 0 29px; }
+.workspace-shell .workspace-avatar > .icon-3d { width: 29px; height: 29px; }
+.guide-app .guide-sidebar-intro > .icon-3d,
+.guide-app .guide-sidebar-progress > .icon-3d:first-child { width: 28px; height: 28px; }
+
+/* Feature, statistic and document icons share one optical scale. */
+.workspace-shell :is(.dashboard-stat-icon, .dashboard-capability-icon, .dashboard-pipeline-icon, .dashboard-next-icon, .knowledge-stat-icon):has(> .icon-3d) {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.workspace-shell :is(.dashboard-stat-icon, .dashboard-capability-icon, .dashboard-pipeline-icon, .dashboard-next-icon, .knowledge-stat-icon) > .icon-3d { width: 36px; height: 36px; }
+.workspace-shell .dashboard-capability-icon:has(> .icon-3d) { margin-bottom: 13px; }
+.workspace-shell :is(.upload-pipeline-icon, .upload-config-icon, .upload-reading-icon, .upload-selected-icon, .knowledge-file-icon):has(> .icon-3d) { width: 34px; height: 34px; flex-shrink: 0; }
+.workspace-shell :is(.upload-pipeline-icon, .upload-config-icon, .upload-reading-icon, .upload-selected-icon, .knowledge-file-icon) > .icon-3d { width: 30px; height: 30px; }
+.workspace-shell .upload-drop-icon:has(> .icon-3d) { width: 56px; height: 56px; }
+.workspace-shell .upload-drop-icon > .icon-3d { width: 52px; height: 52px; }
+.workspace-shell .dashboard-demo-core:has(> .icon-3d) { width: 64px; height: 64px; }
+.workspace-shell .dashboard-demo-core > .icon-3d { width: 48px; height: 48px; }
+.workspace-shell .knowledge-empty-art:has(> .icon-3d) { width: 76px; height: 76px; }
+.workspace-shell .knowledge-empty-art > .icon-3d { width: 72px; height: 72px; }
+
+/* File formats are small physical labels on the document, not colored tiles. */
+.workspace-shell :is(.dashboard-file-icon, .knowledge-file-icon):has(> .icon-3d) {
+  position: relative;
+  width: 36px;
+  height: 38px;
+  flex: 0 0 36px;
+  border: 0;
+  border-radius: 0;
+}
+.workspace-shell :is(.dashboard-file-icon, .knowledge-file-icon) > .icon-3d { width: 36px; height: 36px; }
+.workspace-shell :is(.dashboard-file-format, .knowledge-file-format) {
+  position: absolute;
+  right: -1px;
+  bottom: 2px;
+  display: block;
+  min-width: 21px;
+  max-width: 28px;
+  margin: 0;
+  padding: 2px 3px 1px;
+  border: 1px solid #b8b5a7;
+  border-radius: 3px;
+  background: linear-gradient(150deg, #f4f1e6, #d6d3c5);
+  color: #49473d;
+  box-shadow: inset 0 1px 0 #ffffffbb, 0 1px 2px #1f1e1620;
+  font: 650 7px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .1px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+:root[data-theme="dark"] .workspace-shell :is(.dashboard-file-format, .knowledge-file-format) {
+  border-color: #706e61;
+  background: linear-gradient(150deg, #d0cebf, #aaa897);
+  box-shadow: inset 0 1px 0 #efecddaa, 0 1px 3px #0000004d;
+  color: #302f28;
+}
+
+/* Service marks bring their own 3D material; discard the former letter tile. */
+.workspace-shell .configuration-provider-symbol:has(> .icon-3d) {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 0;
+  border-radius: 0;
+}
+.workspace-shell .configuration-provider-symbol > .icon-3d { width: 32px; height: 32px; }
+.workspace-shell .configuration-provider-symbol:has(> .icon-3d) > span { display: none; }
+
+/* Assistant identities stay compact in messages and substantial in the welcome. */
+.workspace-shell .knowledge-assistant-mark:has(> .icon-3d) { width: 27px; height: 27px; border: 0; border-radius: 0; }
+.workspace-shell .knowledge-assistant-mark > .icon-3d { width: 27px; height: 27px; }
+.workspace-shell .knowledge-chat-welcome-mark:has(> .icon-3d) { width: 68px; height: 68px; margin-bottom: 18px; border: 0; border-radius: 0; }
+.workspace-shell .knowledge-chat-welcome-mark > .icon-3d { width: 64px; height: 64px; }
+.workspace-shell .knowledge-chat-suggestions button > span > .icon-3d:first-child { width: 28px; height: 28px; }
+.workspace-shell .knowledge-chat-suggestions button > span > .icon-3d:last-child:not(:first-child) { width: 17px; height: 17px; }
+
+/* Chapter illustrations use objects; their inline tools remain concise. */
+.guide-app .guide-overview-path-node-top > span:has(> .icon-3d) { width: 34px; height: 34px; }
+.guide-app .guide-overview-path-node-top > span > .icon-3d { width: 32px; height: 32px; }
+.guide-app .progress-banner-mini-icon:has(> .icon-3d) { width: 30px; height: 30px; }
+.guide-app .progress-banner-mini-icon > .icon-3d { width: 30px; height: 30px; }
+.guide-app .guide-progress-summary-icon:has(> .icon-3d) { width: 38px; height: 38px; }
+.guide-app .guide-progress-summary-icon > .icon-3d { width: 36px; height: 36px; }
+.guide-app .guide-lab-packet-icon:has(> .icon-3d) { width: 38px; height: 38px; }
+.guide-app .guide-lab-packet-icon > .icon-3d { width: 34px; height: 34px; }
+.workspace-shell .document-insights-heading-icon:has(> .icon-3d) { width: 42px; height: 42px; }
+.workspace-shell .document-insights-heading-icon > .icon-3d { width: 42px; height: 42px; }
+
+/* High-specificity control sizing defeats legacy blanket `svg` rules without
+   touching any of the chart SVGs or the geometry inside an icon. */
+:is(.workspace-shell, .guide-app, .guide-figure-dialog) :is(button, summary, a, label) > .icon-3d.icon-3d--control { width: 17px; height: 17px; }
+:is(.workspace-shell, .guide-app) :is(.workspace-breadcrumb, .guide-breadcrumb) > .icon-3d.icon-3d--control { width: 14px; height: 14px; }
+:is(.workspace-shell, .guide-app) :is(.workspace-command-trigger, .knowledge-search, .guide-search-wrap) > .icon-3d { width: 18px; height: 18px; }
+.workspace-shell :is(.workspace-primary-button, .workspace-secondary-button, .dashboard-outline-button) > .icon-3d--object { width: 23px; height: 23px; }
+.workspace-shell .theme-switcher-trigger > .icon-3d { width: 21px; height: 21px; }
+.workspace-shell .knowledge-send-button > .icon-3d { width: 20px; height: 20px; }
+.workspace-shell .dashboard-pipeline-step > .icon-3d.dashboard-pipeline-arrow { width: 16px; height: 16px; }
+.guide-app .guide-flow-io > .icon-3d { width: 17px; height: 17px; }
+
+/* A single, tactile response per direct interaction; no ambient icon carousel. */
+@media (hover: hover) and (pointer: fine) {
+  :is(button, a, summary):hover:not(:disabled) > .icon-3d:not([class*="icon-3d--chevron"]):not(.knowledge-spin):not(.is-spinning):not(.configuration-spinning):not(.is-replaying) { transform: translateY(-.5px) rotate(-1.5deg); }
+  :is(.dashboard-capability, .workspace-nav-item, .knowledge-chat-suggestions button, .guide-overview-path-node):hover .icon-3d--object { transform: translateY(-1px) rotate(-2deg); }
+  :is(.workspace-brand, .guide-brand):hover .icon-3d--brand .icon-3d-body { transform: translateY(-1px) rotate(-2deg); }
+  .icon-3d:hover .icon-3d-glint { opacity: .95; }
+  :is(button, a):active > .icon-3d:not([class*="icon-3d--chevron"]),
+  :is(.dashboard-capability, .workspace-nav-item, .guide-overview-path-node):active .icon-3d { transform: translateY(1px) scale(.97); transition-duration: 90ms; }
+}
+
+/* Motion belongs to the object: tray arrows rise, gear teeth turn, and the
+   database reveals the separation between its three physical cylinders. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .icon-glyph-lift, .icon-glyph-drop, .icon-layer-cylinder { transition: transform 280ms cubic-bezier(.2,.7,.25,1); }
+  :is(button, a):hover .icon-glyph-lift { transform: translateY(-4px); }
+  :is(button, a):hover .icon-glyph-drop { transform: translateY(3px); }
+  :is(button, a):hover .icon-3d--cog6tooth .icon-3d-body { transform: rotate(25deg); }
+  :is(button, a):hover .icon-layer-cylinder:nth-child(2) { transform: translateY(-1px); }
+  :is(button, a):hover .icon-layer-cylinder:nth-child(3) { transform: translateY(-3px); }
+}
+
+/* Only the assistant currently producing a response breathes. Historical
+   messages and the resting welcome mark stay still. */
+.knowledge-message.is-streaming .knowledge-assistant-mark > .icon-3d .icon-3d-body,
+.knowledge-chat-window:has(.knowledge-chat-composer.is-busy) .knowledge-chat-session-title .icon-3d .icon-3d-body {
+  animation: icon-3d-assistant-work 2.6s ease-in-out infinite;
+}
+.knowledge-message.is-streaming .knowledge-assistant-mark > .icon-3d .icon-3d-glint { animation: icon-3d-assistant-glint 2.6s ease-in-out infinite; }
+@keyframes icon-3d-assistant-work { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.4px); } }
+@keyframes icon-3d-assistant-glint { 0%, 100% { opacity: .5; } 50% { opacity: .95; } }
+
+@media (max-width: 760px) {
+  .workspace-shell :is(.workspace-brand-mark, .guide-brand-symbol) > .icon-3d { width: 34px; height: 34px; }
+  .workspace-shell :is(.dashboard-stat-icon, .dashboard-capability-icon, .dashboard-pipeline-icon, .knowledge-stat-icon):has(> .icon-3d) { width: 38px; height: 38px; }
+  .workspace-shell :is(.dashboard-stat-icon, .dashboard-capability-icon, .dashboard-pipeline-icon, .knowledge-stat-icon) > .icon-3d { width: 34px; height: 34px; }
+  .workspace-shell .upload-drop-icon > .icon-3d { width: 48px; height: 48px; }
+}
+@media (max-width: 480px) {
+  .guide-app .progress-banner-mini-icon:has(> .icon-3d), .guide-app .progress-banner-mini-icon > .icon-3d { width: 27px; height: 27px; }
+  .workspace-shell .knowledge-chat-welcome-mark:has(> .icon-3d) { width: 60px; height: 60px; }
+  .workspace-shell .knowledge-chat-welcome-mark > .icon-3d { width: 56px; height: 56px; }
+  .workspace-shell .document-insights-heading-icon:has(> .icon-3d), .workspace-shell .document-insights-heading-icon > .icon-3d { width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-3d, .icon-3d .icon-3d-body, .icon-3d .icon-3d-glint { animation: none !important; transition: none !important; }
+  :is(button, a, summary):hover > .icon-3d:not([class*="icon-3d--chevron"]), :is(button, a):active > .icon-3d:not([class*="icon-3d--chevron"]),
+  :is(.dashboard-capability, .workspace-nav-item, .knowledge-chat-suggestions button, .guide-overview-path-node):is(:hover, :active) .icon-3d,
+  :is(.workspace-brand, .guide-brand):hover .icon-3d--brand .icon-3d-body { transform: none; }
+}

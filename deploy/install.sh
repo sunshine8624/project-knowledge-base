@@ -33,7 +33,7 @@ fi
 
 echo "✅ Docker 环境检测通过"
 
-# 下载当前仓库代码，以便应用与 PostgreSQL 配置保持一致。
+# 下载当前仓库代码，以便应用与 Qdrant 配置保持一致。
 if [ -e "$INSTALL_DIR" ]; then
     echo "❌ $INSTALL_DIR 已存在。请进入已有仓库后运行 docker compose up -d --build"
     exit 1

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { ChevronRightIcon, PauseIcon, PlayIcon } from '@heroicons/react/24/outline'
+import { ChevronRightIcon, PauseIcon, PlayIcon } from './icons'
 import { useMotionPlayback } from '../hooks/useMotionPlayback'
 import '../styles/ingestion-motion.css'
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRightIcon, BookOpenIcon, AdjustmentsHorizontalIcon, DocumentTextIcon, CircleStackIcon, ChatBubbleLeftRightIcon, InformationCircleIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { ArrowRightIcon, BookOpenIcon, AdjustmentsHorizontalIcon, DocumentTextIcon, CircleStackIcon, ChatBubbleLeftRightIcon, InformationCircleIcon, SparklesIcon } from '../components/icons'
 import SettingPanel from '../components/SettingPanel'
 import FileUploader from '../components/FileUploader'
 import ModelSelector from '../components/ModelSelector'

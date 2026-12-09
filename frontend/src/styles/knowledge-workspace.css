@@ -202,15 +202,6 @@
 .knowledge-thinking > small { font-size: 12px; color: var(--app-muted); margin-left: 8px; }
 @keyframes knowledge-typing { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
 .knowledge-chat-compose-area { padding: 0 25px 16px; background: var(--app-surface); }
-.knowledge-chat-model-settings { max-width: 940px; margin: auto; border-top: 1px solid var(--app-border); }
-.knowledge-chat-model-settings > summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; font-size: 14px; color: var(--app-muted); cursor: pointer; padding: 15px 1px 13px; list-style: none; }
-.knowledge-chat-model-settings > summary > span { display: flex; align-items: center; gap: 7px; }
-.knowledge-chat-model-settings > summary > span:last-child { white-space: nowrap; }
-.knowledge-chat-model-settings > summary svg { width: 11px; height: 11px; }
-.knowledge-chat-model-settings[open] > summary > span:last-child > svg { transform: rotate(180deg); }
-.knowledge-chat-model-settings > div { border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-bg); padding: 17px; margin-bottom: 15px; }
-.knowledge-model-dot { width: 5px; height: 5px; background: var(--app-accent); border-radius: 50%; }
-.knowledge-model-name { color: var(--app-muted); padding-left: 10px; margin-left: 5px; border-left: 1px solid var(--app-border); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .knowledge-chat-composer { border: 1px solid var(--app-border); border-radius: 14px; background: var(--app-surface-2); max-width: 940px; margin: auto; transition: border-color .15s, box-shadow .15s; }
 .knowledge-chat-composer:focus-within { border-color: var(--app-accent); box-shadow: 0 0 0 3px var(--app-accent-soft); }
 .knowledge-chat-composer textarea { border: 0; outline: none; resize: vertical; width: 100%; max-height: 180px; min-height: 70px; padding: 16px 18px 8px; font-family: inherit; font-size: 15px; color: var(--app-text-2); line-height: 1.8; background: transparent; display: block; }

@@ -21,3 +21,6 @@
 .guide-app .guide-progress-map { background: var(--guide-reading-chart); }
 .guide-app .guide-progress-metrics { background: var(--app-surface-2); }
 .guide-app .guide-milestone.is-selected { background: var(--app-teal-soft); border-color: var(--app-teal); box-shadow: 0 0 0 2px color-mix(in srgb,var(--app-teal) 10%,transparent); }
+
+/* Long technical chapters keep the navigation usable within the viewport. */
+.guide-app .guide-toc { max-height:calc(100dvh - 130px); overflow-y:auto; scrollbar-width:thin; }

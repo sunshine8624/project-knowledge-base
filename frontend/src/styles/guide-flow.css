@@ -10,7 +10,9 @@
 .guide-flow-explorer .guide-flow-tabs > button[aria-selected=true] { color: var(--app-accent); border-bottom-color: var(--app-accent); background: transparent; box-shadow: none; }
 .guide-flow-explorer .guide-flow-tabs > button > svg { width: 16px; height: 16px; }
 .guide-flow-explorer .guide-flow-tabs small { margin-left: 2px; font-size: 10px; color: var(--app-muted); font-weight: 400; }
-.guide-flow-explorer .guide-flow-panel { border: 1px solid var(--app-border); border-radius: 13px; background: var(--app-surface); overflow: hidden; box-shadow: 0 3px 14px color-mix(in srgb,var(--app-text) 1.2%,transparent); }
+.guide-flow-explorer .guide-flow-panel { border: 1px solid var(--app-border); border-radius: 13px; overflow: hidden; box-shadow: 0 3px 14px color-mix(in srgb,var(--app-text) 1.2%,transparent); }
+.guide-flow-panel.knowledge-demo-theme { --guide-reading-chart: #242421; }
+.guide-flow-panel .knowledge-scene { padding: 22px 10px 14px; }
 .guide-flow-explorer .guide-flow-canvas { background: var(--app-surface-2); border-radius: 0; background-image: none; overflow: hidden; }
 .guide-flow-explorer .guide-flow-canvas-label { display: flex; align-items: center; gap: 7px; color: var(--app-muted); padding: 15px 20px 0; font-family: inherit; font-size: 11px; line-height: 1.8; letter-spacing: 0; }
 .guide-flow-explorer .guide-flow-playback { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; min-width: 0; }

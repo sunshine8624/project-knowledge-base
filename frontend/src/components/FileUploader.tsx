@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { CloudArrowUpIcon, DocumentTextIcon, XMarkIcon, ArrowRightIcon, CheckCircleIcon, ExclamationCircleIcon, ClockIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
+import { CloudArrowUpIcon, DocumentTextIcon, XMarkIcon, ArrowRightIcon, CheckCircleIcon, ExclamationCircleIcon, ClockIcon, ArrowPathIcon } from './icons'
 import { uploadDocument, getErrorMessage } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
 import '../styles/ingestion-motion.css'

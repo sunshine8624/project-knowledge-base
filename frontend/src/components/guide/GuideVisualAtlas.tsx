@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowPathIcon, ArrowRightIcon, ArrowsPointingOutIcon, ChartBarIcon, CircleStackIcon, CursorArrowRaysIcon, ShareIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ArrowRightIcon, ArrowsPointingOutIcon, ChartBarIcon, CircleStackIcon, CursorArrowRaysIcon, ShareIcon } from '../icons'
 import type { EChartsCoreOption } from 'echarts/core'
 import EChartCanvas, { type ChartClickEvent } from '../visualization/EChartCanvas'
 import { projectMilestones, milestoneStatus, progressReviewedAt, type MilestoneStatus } from '../../content/guide/progress'
@@ -10,15 +10,15 @@ import '../../styles/visual-atlas.css'
 type AtlasTab = 'system' | 'knowledge' | 'milestones'
 type SystemFlow = 'all' | 'ingestion' | 'retrieval'
 const systemFlows: { id: SystemFlow; label: string; ids: string[]; description: string }[] = [
-  { id: 'all', label: '全部当前', ids: ['react', 'api', 'parsing', 'embedding', 'pgvector', 'llm', 'sse'], description: '文档准备与在线问答共用 API、模型服务和 PostgreSQL。' },
-  { id: 'ingestion', label: '文档入库', ids: ['react', 'api', 'parsing', 'embedding', 'pgvector'], description: '文件由 API 接收，解析分块、生成向量后写入 PostgreSQL。' },
-  { id: 'retrieval', label: '检索问答', ids: ['react', 'api', 'embedding', 'pgvector', 'llm', 'sse'], description: '问题向量化后检索证据，API 组织上下文，再通过 SSE 交付模型回答。' },
+  { id: 'all', label: '全部当前', ids: ['react', 'api', 'parsing', 'embedding', 'qdrant', 'llm', 'sse'], description: '文档准备与在线问答共用 API、模型服务和 Qdrant。' },
+  { id: 'ingestion', label: '文档入库', ids: ['react', 'api', 'parsing', 'embedding', 'qdrant'], description: '文件由 API 接收，解析分块、生成向量后写入 Qdrant。' },
+  { id: 'retrieval', label: '检索问答', ids: ['react', 'api', 'embedding', 'qdrant', 'llm', 'sse'], description: '问题向量化后检索证据，API 组织上下文，再通过 SSE 交付模型回答。' },
 ]
 const currentPositions: Record<string, [number, number]> = {
-  react: [0, 48], api: [1, 48], parsing: [2, 13], embedding: [3, 13], pgvector: [4, 13], llm: [3, 81], sse: [4, 81],
+  react: [0, 48], api: [1, 48], parsing: [2, 13], embedding: [3, 13], qdrant: [4, 13], llm: [3, 81], sse: [4, 81],
 }
 const plannedPositions: Record<string, [number, number]> = {
-  react: [0, 0], api: [1, 0], parsing: [2, 0], embedding: [3, 0], pgvector: [4, 0],
+  react: [0, 0], api: [1, 0], parsing: [2, 0], embedding: [3, 0], qdrant: [4, 0],
   access: [0, 1], session: [1, 1], graph: [2, 1], llm: [3, 1], sse: [4, 1],
   quality: [0, 2], tuning: [1, 2], knowledge: [2, 2], research: [3, 2], 'data-agent': [4, 2],
 }
@@ -27,7 +27,7 @@ const systemAppearance: Record<string, { title: string; subtitle: string; fill: 
   api: { title: 'FastAPI 服务', subtitle: '请求接收 · 链路编排', fill: '#eef1ff', border: '#aebaff', color: '#4054c5' },
   parsing: { title: '解析与分块', subtitle: '提取文本 · 组织片段', fill: '#ffffff', border: '#c9d2e3', color: '#344054' },
   embedding: { title: 'Embedding', subtitle: '文档 / 问题向量', fill: '#edf9f7', border: '#9cd8cf', color: '#087f7d' },
-  pgvector: { title: 'PostgreSQL', subtitle: '文档 · pgvector', fill: '#eef4ff', border: '#acc6ec', color: '#325c98' },
+  qdrant: { title: 'Qdrant', subtitle: '文档 · 语义索引', fill: '#eef4ff', border: '#acc6ec', color: '#325c98' },
   llm: { title: 'LLM 模型', subtitle: '可选重排 · 回答生成', fill: '#f4f0ff', border: '#c7b6f1', color: '#7252bf' },
   sse: { title: 'SSE 流式交付', subtitle: '检索信息 · 回答文本', fill: '#ffffff', border: '#c9d2e3', color: '#344054' },
 }
@@ -99,14 +99,14 @@ export default function GuideVisualAtlas() {
     const ids = new Set(availableNodes.map(node => node.id))
     let relations = systemRelations.filter(edge => ids.has(edge.source) && ids.has(edge.target))
     if (!includePlanned && systemFlow === 'ingestion') {
-      relations = relations.filter(edge => ['react-api', 'api-parsing', 'parsing-embedding', 'embedding-pgvector'].includes(`${edge.source}-${edge.target}`))
+      relations = relations.filter(edge => ['react-api', 'api-parsing', 'parsing-embedding', 'embedding-qdrant'].includes(`${edge.source}-${edge.target}`))
     }
     if (!includePlanned && systemFlow === 'retrieval') {
       relations = [
         { source: 'react', target: 'api', label: '提交当前问题' },
         { source: 'api', target: 'embedding', label: '问题向量化' },
-        { source: 'embedding', target: 'pgvector', label: '使用查询向量检索' },
-        { source: 'pgvector', target: 'api', label: '返回候选片段' },
+        { source: 'embedding', target: 'qdrant', label: '使用查询向量检索' },
+        { source: 'qdrant', target: 'api', label: '返回候选片段' },
         { source: 'api', target: 'llm', label: '问题与召回证据' },
         { source: 'llm', target: 'sse', label: '生成回答片段' },
         { source: 'sse', target: 'react', label: '返回流式事件' },
@@ -123,7 +123,7 @@ export default function GuideVisualAtlas() {
     }
     if (!includePlanned && systemFlow === 'retrieval') {
       positions.embedding = [2, 13]
-      positions.pgvector = [3, 13]
+      positions.qdrant = [3, 13]
       positions.llm = [3, 81]
       positions.sse = [4, 81]
     }
@@ -178,7 +178,7 @@ export default function GuideVisualAtlas() {
           const returning = edge.source === 'sse' && edge.target === 'react'
           return { id: `${edge.source}-${edge.target}`, source: edge.source, target: edge.target, value: edge.label, lineStyle: {
             color: connected ? '#6879cf' : planned ? '#a5aec7' : '#b3bdcf', width: connected ? 1.9 : 1.25, type: planned ? 'dashed' : 'solid',
-            curveness: returning ? .20 : edge.source === 'knowledge' && edge.target === 'parsing' ? -.20 : edge.source === 'knowledge' && edge.target === 'pgvector' ? -.18 : edge.source === 'api' && edge.target === 'pgvector' ? -.15 : 0,
+            curveness: returning ? .20 : edge.source === 'knowledge' && edge.target === 'parsing' ? -.20 : edge.source === 'knowledge' && edge.target === 'qdrant' ? -.18 : edge.source === 'api' && edge.target === 'qdrant' ? -.15 : 0,
             opacity: connected ? .95 : includePlanned ? .40 : .72,
           } }
         }),

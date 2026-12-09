@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AdjustmentsHorizontalIcon, ArrowUpRightIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, ArrowUpRightIcon, ChevronDownIcon } from '../components/icons'
 import { Link } from 'react-router-dom'
 import SettingPanel from '../components/SettingPanel'
 import ChatWindow from '../components/ChatWindow'
