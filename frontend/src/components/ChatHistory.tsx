@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChatBubbleLeftRightIcon, ChevronDownIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon } from './icons'
 import { useAppStore, type ChatSession } from '../store/appStore'
+import ConfirmDialog from './ConfirmDialog'
 
 function groupSessions(sessions: ChatSession[]) {
   const today = new Date()
@@ -37,6 +38,7 @@ export default function ChatHistory() {
   const deleteChat = useAppStore(state => state.deleteChat)
   const [search, setSearch] = useState('')
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null)
   const query = search.trim().toLocaleLowerCase()
   const matches = sessions.filter(session => !query || session.title.toLocaleLowerCase().includes(query) || session.messages.some(message => message.content.toLocaleLowerCase().includes(query)))
   const groups = groupSessions(matches)
@@ -49,11 +51,15 @@ export default function ChatHistory() {
       <div className="knowledge-chat-history-scroll">
         {groups.map(([label, items]) => <section className="knowledge-chat-history-group" key={label} aria-label={label}><h3>{label}</h3><ul>{items.map(session => <li key={session.id} className={session.id === activeChatId ? 'is-active' : ''}>
           <button type="button" className="knowledge-chat-history-select" aria-pressed={session.id === activeChatId} aria-label={`切换到对话：${session.title}`} title={session.title} onClick={() => { selectChat(session.id); setMobileOpen(false) }}><strong>{session.title}</strong><span>{sessionPreview(session)}</span><small>{requests[session.id] && <span className="knowledge-chat-history-running">{session.messages[session.messages.length - 1]?.status === 'retrieving' ? '检索中' : '生成中'}</span>}{session.messages.filter(message => message.role === 'user').length} 次提问<span aria-hidden="true">·</span><time dateTime={new Date(session.updatedAt).toISOString()}>{new Date(session.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}</time></small></button>
-          <button type="button" className="knowledge-chat-history-delete knowledge-icon-button is-danger" aria-label={`删除对话：${session.title}`} title="删除这条对话" onClick={() => { if (window.confirm(`确定删除对话「${session.title}」及其中的所有消息？删除后无法恢复。`)) deleteChat(session.id) }}><TrashIcon /></button>
+          <button type="button" className="knowledge-chat-history-delete knowledge-icon-button is-danger" aria-label={`删除对话：${session.title}`} title="删除这条对话" onClick={() => setDeleteTarget(session)}><TrashIcon /></button>
         </li>)}</ul></section>)}
         {matches.length === 0 && <p className="knowledge-chat-history-empty">没有找到相关对话，试试其他关键词。</p>}
       </div>
       <p className="knowledge-chat-history-note">记录保存在当前浏览器<br />切换页面或对话后，回答会继续生成<br />支持多个对话同时进行</p>
     </div>
+    {deleteTarget && <ConfirmDialog destructive title="删除对话？"
+      description={<>将永久删除「<strong>{deleteTarget.title}</strong>」及其中的所有消息。</>}
+      confirmLabel="删除对话" onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => { deleteChat(deleteTarget.id); setDeleteTarget(null) }} />}
   </aside>
 }

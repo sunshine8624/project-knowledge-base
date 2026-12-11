@@ -98,6 +98,22 @@
 .workspace-secondary-button { color: var(--workspace-ink); background: var(--workspace-surface); border: 1px solid var(--workspace-line-strong); }
 .workspace-secondary-button:hover { color: var(--workspace-accent); border-color: var(--workspace-accent); background: var(--workspace-surface); }
 .workspace-primary-button svg, .workspace-secondary-button svg { width: 16px; height: 16px; }
+
+.workspace-modal { position: fixed; inset: 0; margin: auto; padding: 0; border: 1px solid var(--app-border); border-radius: 16px; color: var(--app-text-2); background: var(--app-surface); box-shadow: var(--app-shadow-lg); }
+.workspace-modal::backdrop { background: rgba(8, 14, 28, .48); }
+.workspace-confirm { width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
+.workspace-confirm-body { padding: clamp(18px, 4vw, 26px); }
+.workspace-confirm-body > header { display: flex; align-items: center; gap: 12px; }
+.workspace-confirm-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--app-amber-soft); color: var(--app-amber); }
+.workspace-confirm-icon svg { width: 19px; height: 19px; }
+.workspace-confirm.is-destructive .workspace-confirm-icon { background: var(--app-red-soft); color: var(--app-red); }
+.workspace-confirm-body h2 { margin: 0; color: var(--app-text); font-size: 20px; font-weight: 600; }
+.workspace-confirm-body > p { margin: 16px 0 0; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.workspace-confirm-body > p strong { color: var(--app-text); font-weight: 600; }
+.workspace-confirm > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 16px clamp(18px, 4vw, 26px); border-top: 1px solid var(--app-border); background: var(--app-surface-2); }
+.workspace-confirm.is-destructive .workspace-primary-button { color: var(--app-on-accent); background: var(--app-red); border-color: var(--app-red); }
+.workspace-confirm.is-destructive .workspace-primary-button:hover:not(:disabled) { background: color-mix(in srgb, var(--app-red) 88%, var(--app-text)); }
+.workspace-confirm button:disabled { opacity: .65; }
 .workspace-muted { color: var(--workspace-muted); }
 .workspace-section-heading { display: flex; align-items: center; gap: 13px; padding: 24px 26px; border-bottom: 1px solid var(--workspace-line); }
 .workspace-section-heading h2 { color: var(--workspace-ink); font-size: 17px; font-weight: 650; margin: 0; }

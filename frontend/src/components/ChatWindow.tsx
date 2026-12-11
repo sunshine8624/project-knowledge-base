@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import type { RetrievalHit } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
 import ModelSelector from './ModelSelector'
+import ConfirmDialog from './ConfirmDialog'
 import { useReducedMotion } from '../hooks/useMotionPlayback'
 import '../styles/chat-interactions.css'
 
@@ -43,6 +44,7 @@ function RetrievalScores({ hits, messageIndex }: { hits: RetrievalHit[]; message
 export default function ChatWindow({ sessionId: requestedSessionId }: { sessionId?: string }) {
   const [copied, setCopied] = useState<number | null>(null)
   const [copyError, setCopyError] = useState('')
+  const [confirmClear, setConfirmClear] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [followTail, setFollowTail] = useState(true)
   const [selectedSuggestion, setSelectedSuggestion] = useState('')
@@ -106,7 +108,7 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
   }
 
   return <section className={`workspace-card knowledge-chat-window ${messages.length ? 'has-messages' : ''}`} aria-label="知识库问答">
-    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><AssistantIcon /></span><span className="knowledge-chat-current-title" title={session?.title}>{session?.title || '新对话'}</span><small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空当前对话消息" title="清空当前对话消息" onClick={() => { if (window.confirm('确定清空当前对话的所有消息？其他历史对话会保留。')) store.clearChatMessages(sessionId) }}><TrashIcon /></button>}</div></div>
+    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><AssistantIcon /></span><span className="knowledge-chat-current-title" title={session?.title}>{session?.title || '新对话'}</span><small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空当前对话消息" title="清空当前对话消息" onClick={() => setConfirmClear(true)}><TrashIcon /></button>}</div></div>
     <div ref={conversationRef} className="knowledge-chat-conversation" aria-label="问答记录" onScroll={() => {
       const element = conversationRef.current
       if (!element) return
@@ -145,5 +147,9 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
       <div className="knowledge-chat-footnote"><span>记录仅保存在当前浏览器，每次提问独立检索；历史消息暂不作为模型上下文。</span><span id="knowledge-chat-input-help" className="knowledge-chat-shortcut">Enter 发送 · Shift + Enter 换行</span></div>
       {copyError && <p className="knowledge-copy-error" role="status">{copyError}</p>}
     </div>
+    {confirmClear && <ConfirmDialog destructive title="清空对话消息？"
+      description={<>将永久清空「<strong>{session?.title || '新对话'}</strong>」中的所有消息。其他对话会保留。</>}
+      confirmLabel="清空消息" onCancel={() => setConfirmClear(false)}
+      onConfirm={() => { store.clearChatMessages(sessionId); setConfirmClear(false) }} />}
   </section>
 }

@@ -19,8 +19,8 @@
 .knowledge-document-table tbody tr:nth-child(2) { animation-delay: .035s; }
 .knowledge-document-table tbody tr:nth-child(3) { animation-delay: .07s; }
 .knowledge-document-table tbody tr:nth-child(4) { animation-delay: .105s; }
-.knowledge-detail-dialog[open], .guide-figure-dialog[open], .workspace-command-dialog[open] { animation: motion-dialog-arrive .23s cubic-bezier(.2,.7,.3,1) both; }
-.knowledge-detail-dialog::backdrop, .guide-figure-dialog::backdrop, .workspace-command-dialog::backdrop { animation: motion-backdrop-arrive .2s ease both; }
+.workspace-modal[open], .guide-figure-dialog[open], .workspace-command-dialog[open] { animation: motion-dialog-arrive .23s cubic-bezier(.2,.7,.3,1) both; }
+.workspace-modal::backdrop, .guide-figure-dialog::backdrop, .workspace-command-dialog::backdrop { animation: motion-backdrop-arrive .2s ease both; }
 .knowledge-chunk-card, .knowledge-vector-card, .configuration-notice { animation: motion-row-arrive .3s ease both; }
 .guide-page-pagination a { transition: background .2s, border-color .2s; }
 .guide-page-pagination a > svg { transition: transform .2s; }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowPathIcon, ArrowUpRightIcon, ArrowUpTrayIcon, CircleStackIcon, DocumentDuplicateIcon, DocumentTextIcon, EyeIcon, MagnifyingGlassIcon, TrashIcon, XMarkIcon } from '../components/icons'
 import { getDocumentList, deleteDocument, getChunkResults, getVectorData, getErrorMessage, type DocumentInfo, type ChunkResults, type VectorData } from '../api/ragApi'
 import DocumentInsights from '../components/visualization/DocumentInsights'
+import ConfirmDialog from '../components/ConfirmDialog'
 import AnimatedNumber from '../components/motion/AnimatedNumber'
 import '../styles/knowledge-workspace.css'
 
@@ -18,6 +19,7 @@ export default function DocumentListPage() {
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<DocumentInfo | null>(null)
   const [selectedDoc, setSelectedDoc] = useState<DocumentInfo | null>(null)
   const [chunkData, setChunkData] = useState<ChunkResults | null>(null)
   const [vectorData, setVectorData] = useState<VectorData | null>(null)
@@ -49,7 +51,6 @@ export default function DocumentListPage() {
   useEffect(() => { fetchDocs(); return () => { listRequest.current++; detailRequest.current++ } }, [fetchDocs])
 
   const handleDelete = async (doc: DocumentInfo) => {
-    if (!window.confirm(`确定删除「${doc.filename}」？文档及对应向量分块将被删除。`)) return
     setDeleting(doc.doc_id)
     setError('')
     setNotice('')
@@ -61,6 +62,7 @@ export default function DocumentListPage() {
       setError(`删除失败：${getErrorMessage(reason)}`)
     } finally {
       setDeleting(null)
+      setDeleteTarget(null)
     }
   }
 
@@ -118,13 +120,17 @@ export default function DocumentListPage() {
       {loading && docs.length === 0 ? <div className="knowledge-empty" role="status"><span className="knowledge-loader" /><h3>正在读取知识库</h3><p>获取文档与分块信息…</p></div>
         : docs.length === 0 ? <div className="knowledge-empty"><div className="knowledge-empty-art"><DocumentTextIcon /></div><span className="workspace-eyebrow">YOUR KNOWLEDGE STARTS HERE</span><h3>{error ? '暂时无法读取文档' : '每一份文档，都是知识的起点'}</h3><p>{error ? '检查服务是否可用，重试后查看已入库的资料。' : '上传产品手册、项目资料或团队规范，让分散的内容变成可检索的知识。'}</p>{!error && <Link to="/" className="workspace-primary-button">上传第一份文档 <ArrowUpRightIcon /></Link>}<div className="knowledge-format-tags"><span>PDF</span><span>DOCX</span><span>TXT</span><span>Markdown</span></div></div>
         : filteredDocs.length === 0 ? <div className="knowledge-empty is-search"><MagnifyingGlassIcon /><h3>没有找到匹配的文档</h3><p>试试其他文件名、ID 或分块模式。</p><button type="button" className="workspace-secondary-button" onClick={() => setSearch('')}>清除搜索</button></div>
-          : <div className="knowledge-table-scroll"><table className="knowledge-document-table"><thead><tr><th>文档名称</th><th>模型服务商</th><th>分块方式</th><th>文本分块</th><th>状态</th><th><span className="sr-only">操作</span></th></tr></thead><tbody>{filteredDocs.map(doc => <tr key={doc.doc_id}><td><div className="knowledge-file-cell"><span className={`knowledge-file-icon is-${doc.filename.split('.').pop()?.toLowerCase()}`}><DocumentTextIcon /><small className="knowledge-file-format">{doc.filename.split('.').pop()?.toUpperCase().replace('DOCX', 'DOC') || 'DOC'}</small></span><div><button type="button" onClick={() => handleViewChunks(doc)}>{doc.filename}</button><small title={doc.doc_id}>ID · {doc.doc_id.slice(0, 12)}</small></div></div></td><td><span className="knowledge-provider-dot" />{providerName(doc.model_provider)}</td><td>{modeLabels[doc.chunk_mode] || doc.chunk_mode}</td><td><span className="knowledge-chunk-count">{doc.chunk_count.toLocaleString()}</span><small className="knowledge-count-unit"> 个分块</small></td><td><span className={`knowledge-status ${doc.status === 'completed' ? 'is-complete' : 'is-pending'}`}><span />{doc.status === 'completed' ? '已入库' : doc.status}</span></td><td><div className="knowledge-row-actions"><button type="button" onClick={() => handleViewChunks(doc)} className="knowledge-detail-button"><EyeIcon />详情</button><button type="button" onClick={() => handleDelete(doc)} disabled={deleting !== null} className="knowledge-icon-button is-danger" aria-label={`删除 ${doc.filename}`} title="删除文档">{deleting === doc.doc_id ? <ArrowPathIcon className="knowledge-spin" /> : <TrashIcon />}</button></div></td></tr>)}</tbody></table></div>}
+          : <div className="knowledge-table-scroll"><table className="knowledge-document-table"><thead><tr><th>文档名称</th><th>模型服务商</th><th>分块方式</th><th>文本分块</th><th>状态</th><th><span className="sr-only">操作</span></th></tr></thead><tbody>{filteredDocs.map(doc => <tr key={doc.doc_id}><td><div className="knowledge-file-cell"><span className={`knowledge-file-icon is-${doc.filename.split('.').pop()?.toLowerCase()}`}><DocumentTextIcon /><small className="knowledge-file-format">{doc.filename.split('.').pop()?.toUpperCase().replace('DOCX', 'DOC') || 'DOC'}</small></span><div><button type="button" onClick={() => handleViewChunks(doc)}>{doc.filename}</button><small title={doc.doc_id}>ID · {doc.doc_id.slice(0, 12)}</small></div></div></td><td><span className="knowledge-provider-dot" />{providerName(doc.model_provider)}</td><td>{modeLabels[doc.chunk_mode] || doc.chunk_mode}</td><td><span className="knowledge-chunk-count">{doc.chunk_count.toLocaleString()}</span><small className="knowledge-count-unit"> 个分块</small></td><td><span className={`knowledge-status ${doc.status === 'completed' ? 'is-complete' : 'is-pending'}`}><span />{doc.status === 'completed' ? '已入库' : doc.status}</span></td><td><div className="knowledge-row-actions"><button type="button" onClick={() => handleViewChunks(doc)} className="knowledge-detail-button"><EyeIcon />详情</button><button type="button" onClick={() => setDeleteTarget(doc)} disabled={deleting !== null} className="knowledge-icon-button is-danger" aria-label={`删除 ${doc.filename}`} title="删除文档">{deleting === doc.doc_id ? <ArrowPathIcon className="knowledge-spin" /> : <TrashIcon />}</button></div></td></tr>)}</tbody></table></div>}
       {docs.length > 0 && <div className="knowledge-library-footer"><span>显示 {filteredDocs.length} / {docs.length} 份文档</span><Link to="/guide/storage">了解向量存储 <ArrowUpRightIcon /></Link></div>}
     </section>
     <DocumentInsights docs={docs} loading={loading} error={listFailed} onInspect={handleViewChunks} />
     <div className="knowledge-library-note"><CircleStackIcon /><p>文档信息与向量保存在 Qdrant 中。进入详情，可以核对每个分块的文本与向量数据。</p><Link to="/guide/ingestion">查看入库流程 <ArrowUpRightIcon /></Link></div>
 
-    {selectedDoc && <dialog ref={dialogRef} className="knowledge-detail-dialog" aria-labelledby="document-detail-title" onCancel={event => { event.preventDefault(); closeModal() }} onClick={event => { if (event.target === event.currentTarget) closeModal() }}>
+    {deleteTarget && <ConfirmDialog destructive title="删除文档？"
+      description={<>将永久删除「<strong>{deleteTarget.filename}</strong>」的原文件及其 {deleteTarget.chunk_count.toLocaleString()} 个向量分块。</>}
+      confirmLabel={deleting ? '正在删除…' : '删除文档'} busy={deleting !== null}
+      onCancel={() => setDeleteTarget(null)} onConfirm={() => handleDelete(deleteTarget)} />}
+    {selectedDoc && <dialog ref={dialogRef} className="workspace-modal knowledge-detail-dialog" aria-labelledby="document-detail-title" onCancel={event => { event.preventDefault(); closeModal() }} onClick={event => { if (event.target === event.currentTarget) closeModal() }}>
       <div className="knowledge-dialog-heading"><div><span className="workspace-eyebrow">DOCUMENT INSPECTOR</span><h2 id="document-detail-title">{selectedDoc.filename}</h2><p>从原始文本到向量记录，检查文档的入库结果。</p></div><button type="button" className="knowledge-icon-button" onClick={closeModal} aria-label="关闭文档详情"><XMarkIcon /></button></div>
       <div className="knowledge-dialog-tabs" role="tablist" aria-label="文档详情内容">{([['chunks', '文本分块', chunkData?.total_chunks], ['vectors', '向量数据', vectorData?.total_records]] as const).map(([key, label, count]) => <button type="button" key={key} id={`document-detail-tab-${key}`} role="tab" aria-selected={activeTab === key} tabIndex={activeTab === key ? 0 : -1} aria-controls="document-detail-panel" onClick={() => setActiveTab(key)} onKeyDown={event => {
         if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {

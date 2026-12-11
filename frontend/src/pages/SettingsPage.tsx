@@ -5,11 +5,11 @@ import {
   EyeIcon, EyeSlashIcon, KeyIcon, LockClosedIcon, ServerStackIcon,
   DocumentTextIcon, ChatBubbleLeftRightIcon, PauseIcon, PlayIcon, OpenAIIcon, BailianIcon,
   ChevronDownIcon, ChevronRightIcon, MagnifyingGlassIcon, XMarkIcon, BookOpenIcon,
-  ExclamationTriangleIcon,
 } from '../components/icons'
 import { getSettings, saveSettings, getAvailableModels, getEmbeddingModels, getErrorMessage, type AppSettings, type EmbeddingModelOption } from '../api/ragApi'
 import { useMotionPlayback } from '../hooks/useMotionPlayback'
 import ModelPicker from '../components/ModelPicker'
+import ConfirmDialog from '../components/ConfirmDialog'
 import '../styles/configuration.css'
 import '../styles/ingestion-motion.css'
 
@@ -128,18 +128,11 @@ function EmbeddingSwitchConfirmation({ before, after, saving, onCancel, onConfir
   before: { model: string; dimension: number }; after: { model: string; dimension: number };
   saving: boolean; onCancel: () => void; onConfirm: () => void
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = dialogRef.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
-  return <dialog ref={dialogRef} className="configuration-switch-confirmation" aria-labelledby="embedding-switch-title" aria-describedby="embedding-switch-description" onCancel={event => { event.preventDefault(); if (!saving) onCancel() }}>
-    <div className="configuration-switch-heading"><span><ExclamationTriangleIcon /></span><div><h2 id="embedding-switch-title">确认切换向量配置？</h2><p>切换后，知识问答使用的检索范围会随之变化。</p></div></div>
+  return <ConfirmDialog title="确认切换向量配置？" description="切换后，知识问答使用的检索范围会随之变化。"
+    cancelLabel="继续编辑" confirmLabel={saving ? '正在验证并保存…' : '确认切换并保存'} busy={saving} onCancel={onCancel} onConfirm={onConfirm}>
     <div className="configuration-switch-comparison"><div><span>当前配置</span><strong>{before.model}</strong><small>{before.dimension} 维</small></div><ArrowRightIcon /><div><span>切换为</span><strong>{after.model}</strong><small>{after.dimension ? `${after.dimension} 维` : '维度将由接口自动识别'}</small></div></div>
-    <div id="embedding-switch-description" className="configuration-switch-impact"><p>已有文档和向量会保留，也可以继续查看。</p><ul><li>新配置只检索由相同模型和维度生成的向量。</li><li>要让新模型检索旧文档，需要重新上传这些文档。</li><li>切回原模型和维度后，可以继续检索原有数据。</li></ul></div>
-    <footer><button type="button" className="workspace-secondary-button" disabled={saving} onClick={onCancel} autoFocus>继续编辑</button><button type="button" className="workspace-primary-button" disabled={saving} onClick={onConfirm}>{saving && <ArrowPathIcon className="configuration-spinning" />}{saving ? '正在验证并保存…' : '确认切换并保存'}</button></footer>
-  </dialog>
+    <div className="configuration-switch-impact"><p>已有文档和向量会保留，也可以继续查看。</p><ul><li>新配置只检索由相同模型和维度生成的向量。</li><li>要让新模型检索旧文档，需要重新上传这些文档。</li><li>切回原模型和维度后，可以继续检索原有数据。</li></ul></div>
+  </ConfirmDialog>
 }
 
 function ConnectionPreview({ values }: { values: AppSettings }) {

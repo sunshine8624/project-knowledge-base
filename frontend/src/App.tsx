@@ -72,6 +72,7 @@ function Workspace() {
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        if (document.querySelector('.workspace-modal[open]')) return
         event.preventDefault(); setNavOpen(false); setCommandQuery(''); setCommandIndex(0); setCommandOpen(value => !value)
       }
     }

@@ -159,12 +159,6 @@
 .configuration-editor .configuration-notice { font-size: 12px; padding: 10px 12px; flex-wrap: wrap; overflow-wrap: anywhere; }
 @keyframes configuration-drawer-arrive { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
 
-.configuration-switch-confirmation { width: 620px; max-width: calc(100vw - 48px); max-height: calc(100dvh - 64px); margin: auto; padding: 26px; overflow: auto; border: 1px solid var(--app-border); border-radius: 14px; background: var(--app-surface); color: var(--app-text-2); box-shadow: var(--app-shadow-lg); }
-.configuration-switch-confirmation::backdrop { background: #17191570; }
-.configuration-switch-heading { display: flex; align-items: flex-start; gap: 12px; }
-.configuration-switch-heading > span { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid color-mix(in srgb, var(--app-amber) 25%, var(--app-border)); border-radius: 10px; background: var(--app-amber-soft); color: var(--app-amber); }
-.configuration-switch-heading h2 { color: var(--app-text); font-size: 18px; font-weight: 600; line-height: 1.6; }
-.configuration-switch-heading p { margin-top: 4px; font-size: 12px; color: var(--app-muted); line-height: 1.8; }
 .configuration-switch-comparison { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 24px; }
 .configuration-switch-comparison > div { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-2); }
 .configuration-switch-comparison > div:last-child { border-color: var(--app-accent-border); }
@@ -174,8 +168,6 @@
 .configuration-switch-impact { margin-top: 20px; font-size: 12px; line-height: 1.9; }
 .configuration-switch-impact > p { font-weight: 550; color: var(--app-text-2); }
 .configuration-switch-impact ul { display: grid; gap: 6px; list-style: disc; padding-left: 18px; margin: 10px 0 0; color: var(--app-muted); }
-.configuration-switch-confirmation > footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; padding-top: 19px; border-top: 1px solid var(--app-border); }
-.configuration-switch-confirmation > footer button { font-size: 12px; }
 
 /* Embedded document and retrieval settings. */
 .configuration-panel { container-type: inline-size; min-width: 0; }
