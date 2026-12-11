@@ -31,6 +31,7 @@ const chapters = [
   ['deep-research', '深度研搜与多智能体', '从主子智能体、证据合并到上下文、任务状态、实时事件与报告交付。', '长期能力拓展', 'planned'],
   ['model-tuning', '模型调试与微调实践', '图解模板、监督与梯度、LoRA、显存、评估及模型产物。', '长期能力拓展', 'planned'],
   ['project-story', '项目讲解与面试复盘', '完整介绍稿、24 道技术追问、工程复盘、现场演示与简历证据。', '实践与复盘', 'reference'],
+  ['test-data-mvp', 'Super Claw 测试数据准备', '从 LangChain 意图提取、RAG 取证与 LangGraph 规划，到核销草稿的创建、恢复与验收。', '后期计划延伸', 'planned'],
 ] as const
 
 export const guideChapters: GuideChapter[] = chapters.map(([slug, title, description, group, status]) => ({
@@ -38,7 +39,7 @@ export const guideChapters: GuideChapter[] = chapters.map(([slug, title, descrip
 }))
 
 export const guideGroups = [...new Set(guideChapters.map(chapter => chapter.group))]
-export const guideUpdatedAt = '2026-12-09'
+export const guideUpdatedAt = '2026-12-11'
 
 export function headingId(value: string) {
   return value.trim().toLowerCase().replace(/[`*]/g, '').replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-')

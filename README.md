@@ -399,3 +399,7 @@ TEST_QDRANT_URL=http://localhost:6333 \
 - 关键代码逐行解读
 
 工作台总览可访问 `/dashboard`，应用品牌与导航均可进入。界面按 `ui-prototype/index.html` 的交互结构实现，统计取自现有文档接口；效果和耗时尚未采集时显示待接入。用户区域当前固定为「开发者 / 演示用户」，不代表已实现登录与服务端权限。
+
+## 后期计划延伸
+
+**Super Claw 测试数据准备**拟复用现有知识检索能力，根据研发或测试人员描述的目标，在 QA 环境准备前置数据。首个场景是准备一张申请人可以直接测试提交的核销草稿。应用内项目文档的最后一章收录了流程、实现设计与验收条件。参阅[章节正文](frontend/src/content/guide/test-data-mvp.md)、[离线图文方案](docs/super-claw-test-data-mvp.html)或 [PDF 评审稿](output/pdf/super-claw-test-data-mvp.pdf)。

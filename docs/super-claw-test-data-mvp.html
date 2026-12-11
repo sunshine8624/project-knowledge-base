@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Super Claw · 测试数据准备技术方案</title><style>*{box-sizing:border-box}html{background:#e7eeeb;color:#183333;font:16px/1.65 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}body{margin:0}.sheet{width:min(100%,800px);margin:22px auto;background:white;padding:32px 44px 26px;box-shadow:0 2px 18px #1d383519;display:flex;flex-direction:column;min-height:960px}.sheet main{flex:1}header,footer{display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:11px;letter-spacing:.05em;color:#516968}header{border-bottom:2px solid #1c514d;padding-bottom:10px;font-weight:650}footer{border-top:1px solid #d5e1dd;padding-top:9px;margin-top:19px}.cover h1{font-size:42px;line-height:1.2;letter-spacing:-.045em;margin:13px 0 10px}.cover .project{font-size:25px;font-weight:650;color:#256d60;margin-top:33px}.lead{font-size:17px;color:#4a6563}.cover nav{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:12px}.cover nav a{display:flex;align-items:center;gap:9px;border-top:1px solid #d1ded9;padding:8px 0;font-size:14px;color:#183d39;text-decoration:none}.cover nav span{font:11px ui-monospace,Menlo,monospace;color:#558276}.cover h2{margin-top:24px}.cover .sample{margin:21px 0 16px;background:#eef5f1;border-left:4px solid #337263;padding:14px 18px}.paper h2,.cover h2{font-size:29px;line-height:1.3;letter-spacing:-.025em;margin:21px 0 13px}.paper p{margin:10px 0}.paper h3{font-size:19px}.paper blockquote{font-size:17px;margin:15px 0;background:#e9f3ee;border-left:4px solid #277260;padding:9px 16px}.paper ul,.paper ol{padding-left:24px}.paper li{margin:7px 0}.paper table{margin:13px 0;width:100%;border-collapse:collapse;table-layout:auto;font-size:13.5px;line-height:1.58}.paper thead{background:#e7f0ec;color:#1b4d46}.paper th,.paper td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid #cad9d3;overflow-wrap:anywhere}.paper td:first-child{min-width:81px}.paper th:first-child{min-width:90px}strong{font-weight:650}code{font:.89em/1.5 ui-monospace,Menlo,"PingFang SC",monospace;color:#18574f;overflow-wrap:anywhere}pre{background:#f1f5f3;border:1px solid #cadbd4;border-radius:6px;padding:10px 14px;white-space:pre-wrap;margin:12px 0;overflow-wrap:anywhere;font-size:13.5px;line-height:1.45}pre code{font-size:inherit}.paper figure{margin:14px auto}.paper figure img{width:100%;height:auto;display:block;max-height:345px;object-fit:contain}.paper figure.model img{max-height:420px}.paper figcaption{color:#58716b;font-size:12px;text-align:center;margin-top:5px}a{color:#216b5f}footer a{text-decoration:none}footer span{font-variant-numeric:tabular-nums}.compact{font-size:14px;line-height:1.52}.compact table{font-size:12.4px}.compact pre{font-size:12px}.compact p{margin:8px 0}@page{size:A4;margin:0}@media print{body,html{background:white}.sheet{width:210mm;height:297mm;min-height:0;margin:0;box-shadow:none;break-after:page;padding:9mm 12mm 7mm}.sheet:last-child{break-after:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}@media screen and (max-width:640px){.sheet{margin:0 0 8px;padding:20px 14px;min-height:0}.cover h1{font-size:31px}.paper h2{font-size:25px}.cover nav{grid-template-columns:1fr}.paper table{font-size:12px}.paper th,.paper td{padding:6px 4px}.paper pre{font-size:12px}}</style></head><body><article class="sheet cover" id="toc"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><div class="project">Super Claw</div><h1>一句话准备可用的测试数据</h1><p class="lead">从 LangChain 意图提取、RAG 取证与 LangGraph 规划，到核销草稿的创建、恢复与验收。</p><div class="sample"><strong>试点任务</strong><br>“准备一笔 5,000 元的活动核销草稿，我要测提交按钮。”<br>交付物是申请人能打开、可提交的草稿，以及可核对的预算号和活动号。</div><h2>研发评审目录</h2><nav><a href="#section-1"><span>01</span>测试提交按钮需要什么数据</a><a href="#section-2"><span>02</span>一笔核销任务里，AI 分别做什么</a><a href="#section-3"><span>03</span>LangChain 如何把一句话变成类型化输入</a><a href="#section-4"><span>04</span>LangGraph 怎样决定追问、检索或交付计划</a><a href="#section-5"><span>05</span>RAG、工具调用与上下文如何配合</a><a href="#section-6"><span>06</span>现有代码能接在哪里</a><a href="#section-7"><span>07</span>技术架构与选型依据</a><a href="#section-8"><span>08</span>一份业务规则怎样进入知识库</a><a href="#section-9"><span>09</span>一句话怎样变成一份计划</a><a href="#section-10"><span>10</span>两条预算路径如何汇合</a><a href="#section-11"><span>11</span>工作台交互与任务 API</a><a href="#section-12"><span>12</span>适配器契约与系统联调</a><a href="#section-13"><span>13</span>PostgreSQL 表结构与事务边界</a><a href="#section-14"><span>14</span>审批、断电和重复请求怎样恢复</a><a href="#section-15"><span>15</span>身份、环境和测试数据治理</a><a href="#section-16"><span>16</span>开发落点、部署与运行排查</a><a href="#section-17"><span>17</span>测试策略与试点验收</a><a href="#section-18"><span>18</span>实施顺序与立项前要确认的事</a></nav></main><footer><a href="#toc">研发与测试　／　返回目录</a><span>01 / 20</span></footer></article>
+<article class="sheet paper" id="section-1"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>测试提交按钮需要什么数据</h2><blockquote>
+<p>在 QA 华东组织，帮我准备一笔 5,000 元的活动核销草稿，我要测提交按钮。</p>
+</blockquote>
+<p>研发或测试人员今天要准备这笔数据，往往得先找预算模块的同事要一个已审批的预算，再找活动模块的同事建活动，最后登录核销系统检查自己的账号能否使用它。Super Claw 拟把这些跨模块操作放进同一个任务。<strong>完成的瞬间是申请人能打开草稿、开始测提交。点击提交由测试人员自己完成。</strong></p>
+<table>
+<thead>
+<tr>
+<th>结果页要回答的问题</th>
+<th>示例回执（编号和状态均为设计示例）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>我去哪里测？</td>
+<td>环境 <code>QA</code>，组织“华东”，核销详情 <code>WO-042</code>。如果业务系统没有稳定的详情链接，给出菜单路径和可复制的查询编号。</td>
+</tr>
+<tr>
+<td>上游数据真的齐了吗？</td>
+<td><code>WO-042</code> 关联活动 <code>ACT-026</code>，活动关联预算 <code>BUD-018</code>。回查显示预算已生效，活动处于允许核销的状态。</td>
+</tr>
+<tr>
+<td>我自己的账号能测吗？</td>
+<td>以申请人授权查询，草稿金额 <code>CNY 5,000.00</code>，状态为草稿，业务侧返回允许提交。展示核验时间。</td>
+</tr>
+<tr>
+<td>如果没准备好怎么办？</td>
+<td>显示已完成步骤、阻塞原因、已生成的外部编号以及下一步。例如“等待预算审批 AP-019，通过后将继续创建活动”。</td>
+</tr>
+</tbody></table>
+<p><strong>试点边界。</strong> 首版选一个 QA 环境、一个组织、一个目标状态。用户只说“造一条核销数据”时，先问要测提交、审批还是历史查询。若要测“审批驳回后的再提交”，记录为新的场景需求。草稿、审批中和已核销需要不同的前置动作，代跑一步就可能毁掉测试起点。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>02 / 20</span></footer></article>
+<article class="sheet paper" id="section-2"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>一笔核销任务里，AI 分别做什么</h2><p>“给我 5,000 元核销数据，我测提交”这句话里，<strong>“提交”表示用户要测的动作</strong>。模型如果把它理解为“现在替我提交”，即使每个接口都调用成功，测试数据也已经错了。首版会把用户原话、解释依据、候选计划和执行结果分开记录，逐段检验。</p>
+<figure><img alt="LangChain 提取意图、LangGraph 选择路径、RAG 与业务事实共同生成可执行计划" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3NDggMjc4IiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWRieT0idGl0bGUgZGVzY3JpcHRpb24iIGZvbnQtZmFtaWx5PSJzeXN0ZW0tdWksc2Fucy1zZXJpZiI+Cjx0aXRsZSBpZD0idGl0bGUiPuS7juaEj+WbvuaPkOWPluWIsOiNieeov+WbnuafpTwvdGl0bGU+PGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5MYW5nQ2hhaW4g5o+Q5Y+W5oSP5Zu+77yMTGFuZ0dyYXBoIOajgOafpee8uumhueOAguebruagh+aYjuehruWQjuajgOe0ouinhOWImeWSjOS4muWKoeS6i+Wunu+8jOagoemqjOiuoeWIkuOAgueUqOaIt+ehruiupOWQjuaJp+ihjO+8jOacgOWQjuaguOWvueiNieeov+OAgjwvZGVzYz4KPGRlZnM+PG1hcmtlciBpZD0iYXJyb3ciIHZpZXdCb3g9IjAgMCAxMCAxMCIgcmVmWD0iOCIgcmVmWT0iNSIgbWFya2VyV2lkdGg9IjYiIG1hcmtlckhlaWdodD0iNiIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNMCAwTDEwIDVMMCAxMFoiIGZpbGw9IiM0NTZhNjMiLz48L21hcmtlcj48L2RlZnM+CjxyZWN0IHdpZHRoPSI3NDgiIGhlaWdodD0iMjc4IiByeD0iOCIgZmlsbD0iI2Y2ZjlmNyIvPgo8cGF0aCBkPSJNMjE2IDQ2SDI3MyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDU2YTYzIiBzdHJva2Utd2lkdGg9IjEuNyIgbWFya2VyLWVuZD0idXJsKCNhcnJvdykiLz4KPHBhdGggZD0iTTQ3MyA0Nkg1MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzQ1NmE2MyIgc3Ryb2tlLXdpZHRoPSIxLjciIG1hcmtlci1lbmQ9InVybCgjYXJyb3cpIi8+CjxwYXRoIGQ9Ik0zNzQgNzNWOTNINjI5VjExNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDU2YTYzIiBzdHJva2Utd2lkdGg9IjEuNyIgbWFya2VyLWVuZD0idXJsKCNhcnJvdykiLz4KPHBhdGggZD0iTTUzMCAxNDRINDc1IiBmaWxsPSJub25lIiBzdHJva2U9IiM0NTZhNjMiIHN0cm9rZS13aWR0aD0iMS43IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgo8cGF0aCBkPSJNMjc1IDE0NEgyMTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzQ1NmE2MyIgc3Ryb2tlLXdpZHRoPSIxLjciIG1hcmtlci1lbmQ9InVybCgjYXJyb3cpIi8+CjxwYXRoIGQ9Ik0xMTcgMTcxVjIwNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDU2YTYzIiBzdHJva2Utd2lkdGg9IjEuNyIgbWFya2VyLWVuZD0idXJsKCNhcnJvdykiLz4KPHBhdGggZD0iTTIxNiAyMzVIMjczIiBmaWxsPSJub25lIiBzdHJva2U9IiM0NTZhNjMiIHN0cm9rZS13aWR0aD0iMS43IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgo8cGF0aCBkPSJNNDczIDIzNUg1MjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzQ1NmE2MyIgc3Ryb2tlLXdpZHRoPSIxLjciIG1hcmtlci1lbmQ9InVybCgjYXJyb3cpIi8+Cjx0ZXh0IHg9IjUwMiIgeT0iMzQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTIiIGZvbnQtd2VpZ2h0PSI1MDAiPue8uuWtl+autTwvdGV4dD4KPHRleHQgeD0iNTEwIiB5PSI4OCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzI1NGE0NyIgZm9udC1zaXplPSIxMiIgZm9udC13ZWlnaHQ9IjUwMCI+5L+h5oGv6b2Q5YWoPC90ZXh0Pgo8cmVjdCB4PSIxOCIgeT0iMjAiIHdpZHRoPSIxOTgiIGhlaWdodD0iNTIiIHJ4PSI3IiBmaWxsPSIjZTNmMGZhIiBzdHJva2U9IiM3MjlhYjciIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9IjExNyIgeT0iNDEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSI2NTAiPkxhbmdDaGFpbiDmj5Dlj5bmhI/lm748L3RleHQ+Cjx0ZXh0IHg9IjExNyIgeT0iNjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiPuWKqOS9nOOAgemHkemineOAgeaMh+WumumihOeulzwvdGV4dD4KPHJlY3QgeD0iMjc1IiB5PSIyMCIgd2lkdGg9IjE5OCIgaGVpZ2h0PSI1MiIgcng9IjciIGZpbGw9IiNlM2YwZmEiIHN0cm9rZT0iIzcyOWFiNyIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iMzc0IiB5PSI0MSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzI1NGE0NyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9IjY1MCI+TGFuZ0dyYXBoIOi3r+eUsTwvdGV4dD4KPHRleHQgeD0iMzc0IiB5PSI2MSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzI1NGE0NyIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCI+5qOA5p+l55uu5qCH5ZKM5b+F5aGr5a2X5q61PC90ZXh0Pgo8cmVjdCB4PSI1MzAiIHk9IjIwIiB3aWR0aD0iMTk4IiBoZWlnaHQ9IjUyIiByeD0iNyIgZmlsbD0iI2ZmZjBkNyIgc3Ryb2tlPSIjYzZhMDYzIiBzdHJva2Utd2lkdGg9IjEuNCIvPgo8dGV4dCB4PSI2MjkiIHk9IjQxIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMjU0YTQ3IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNjUwIj7lkJHnlLPor7fkurrov73pl648L3RleHQ+Cjx0ZXh0IHg9IjYyOSIgeT0iNjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiPuihpeWFheWQjumHjeaWsOinhOWIkjwvdGV4dD4KPHJlY3QgeD0iNTMwIiB5PSIxMTgiIHdpZHRoPSIxOTgiIGhlaWdodD0iNTIiIHJ4PSI3IiBmaWxsPSIjZTNmMGZhIiBzdHJva2U9IiM3MjlhYjciIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9IjYyOSIgeT0iMTM5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMjU0YTQ3IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNjUwIj5SQUcg5qOA57Si6KeE5YiZPC90ZXh0Pgo8dGV4dCB4PSI2MjkiIHk9IjE1OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzI1NGE0NyIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCI+5Y+W5bey5Y+R5biD54mI5pys5LiO6K+B5o2uPC90ZXh0Pgo8cmVjdCB4PSIyNzUiIHk9IjExOCIgd2lkdGg9IjE5OCIgaGVpZ2h0PSI1MiIgcng9IjciIGZpbGw9IiNlMmYyZTgiIHN0cm9rZT0iIzc0YTI4YiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iMzc0IiB5PSIxMzkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSI2NTAiPuWPquivu+afpeivouS4muWKoeS6i+WunjwvdGV4dD4KPHRleHQgeD0iMzc0IiB5PSIxNTkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiPumihOeul+OAgeS9memineOAgeWPr+eUqOeKtuaAgTwvdGV4dD4KPHJlY3QgeD0iMTgiIHk9IjExOCIgd2lkdGg9IjE5OCIgaGVpZ2h0PSI1MiIgcng9IjciIGZpbGw9IiNlMmYyZTgiIHN0cm9rZT0iIzc0YTI4YiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iMTE3IiB5PSIxMzkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSI2NTAiPueUn+aIkOW5tuagoemqjOiuoeWIkjwvdGV4dD4KPHRleHQgeD0iMTE3IiB5PSIxNTkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiPuatpemqpOOAgeS+nei1luS4jui+k+WFpeadpea6kDwvdGV4dD4KPHJlY3QgeD0iMTgiIHk9IjIwOSIgd2lkdGg9IjE5OCIgaGVpZ2h0PSI1MiIgcng9IjciIGZpbGw9IiNmZmYwZDciIHN0cm9rZT0iI2M2YTA2MyIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iMTE3IiB5PSIyMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSI2NTAiPueUs+ivt+S6uuehruiupDwvdGV4dD4KPHRleHQgeD0iMTE3IiB5PSIyNTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiPue7keWumuWFt+S9k+iuoeWIkueJiOacrDwvdGV4dD4KPHJlY3QgeD0iMjc1IiB5PSIyMDkiIHdpZHRoPSIxOTgiIGhlaWdodD0iNTIiIHJ4PSI3IiBmaWxsPSIjZTJmMmU4IiBzdHJva2U9IiM3NGEyOGIiIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9IjM3NCIgeT0iMjMwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMjU0YTQ3IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNjUwIj53b3JrZXIg5omn6KGM5bel5YW3PC90ZXh0Pgo8dGV4dCB4PSIzNzQiIHk9IjI1MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzI1NGE0NyIgZm9udC1zaXplPSIxMyIgZm9udC13ZWlnaHQ9IjUwMCI+5oyJ5q2l6aqk5Yib5bu65Lia5Yqh6K6w5b2VPC90ZXh0Pgo8cmVjdCB4PSI1MzAiIHk9IjIwOSIgd2lkdGg9IjE5OCIgaGVpZ2h0PSI1MiIgcng9IjciIGZpbGw9IiNlMmYyZTgiIHN0cm9rZT0iIzc0YTI4YiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iNjI5IiB5PSIyMzAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSI2NTAiPueUs+ivt+S6uui6q+S7veWbnuafpTwvdGV4dD4KPHRleHQgeD0iNjI5IiB5PSIyNTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMyNTRhNDciIGZvbnQtc2l6ZT0iMTMiIGZvbnQtd2VpZ2h0PSI1MDAiPuS6pOS7mOWPr+aPkOS6pOeahOaguOmUgOiNieeovzwvdGV4dD4KPC9zdmc+Cg=="><figcaption>LangChain 提取意图、LangGraph 选择路径、RAG 与业务事实共同生成可执行计划</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+<th>AI 知识点</th>
+<th>在这个场景中的用途</th>
+<th>仓库现状与拟采用技术</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Embedding、检索与重排</td>
+<td>用“测报销提交”等表达找到核销规则，并能指出依据来自哪份文档</td>
+<td>已有向量化、Qdrant 余弦检索和可选 LLM 重排。要补授权过滤、版本和证据定位。</td>
+</tr>
+<tr>
+<td>Prompt、结构化输出、上下文</td>
+<td>抽取目标动作和金额，输出缺项，用程序校验对象和单位</td>
+<td>已有 SDK 文本调用。拟用 LangChain 的提示模板、聊天模型适配器和 Pydantic 输出模型。</td>
+</tr>
+<tr>
+<td>Agent 状态与条件路由</td>
+<td>根据当前输入选择追问、检索、只读预检或交付计划</td>
+<td>拟用 LangGraph 编排规划阶段，任务的业务写入交给持久化 worker。</td>
+</tr>
+<tr>
+<td>Tool Calling 与 MCP</td>
+<td>让模型在有权限的只读工具中选择需要的事实，执行器按版本调用实际系统</td>
+<td>本期先实现 Python 工具注册表和 HTTP 适配器。已有标准 MCP 服务的模块可接入同一目录。</td>
+</tr>
+</tbody></table>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>03 / 20</span></footer></article>
+<article class="sheet paper" id="section-3"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>LangChain 如何把一句话变成类型化输入</h2><p>LangChain 在这里承担<strong>模型调用的组合与适配</strong>。<code>ChatPromptTemplate</code> 规定如何解释“我要测什么”，<code>ChatOpenAI</code> 包装兼容的聊天模型，<code>with_structured_output</code> 将响应解析为 Pydantic 模型。用 <code>prompt | model</code> 组成一条可以独立回放的链。下面只演示意图提取，运行条件是完成依赖锁定并配置支持相应结构化输出方式的模型。</p>
+<pre><code class="language-python">from typing import Literal
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, ConfigDict
+
+class TestIntent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    test_action: Literal["submit", "approve", "lookup", "unclear"]
+    amount_text: str | None
+    budget_reference: str | None
+
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "提取申请人要亲自测试的动作。金额和预算号照录原文，"
+               "没有则填 null。动作不明填 unclear。"),
+    ("human", "{request}"),
+])
+
+def intent_chain(chat_model: ChatOpenAI):
+    typed_model = chat_model.with_structured_output(TestIntent, method="json_schema")
+    return prompt | typed_model
+</code></pre>
+<p><strong>一次调用的预期结果。</strong> 针对示例请求，<code>await intent_chain(model).ainvoke({"request": text})</code> 应返回 <code>test_action="submit"</code>、<code>amount_text="5,000 元"</code>、<code>budget_reference=None</code>。服务端按允许的币种解析原文，以 <code>Decimal</code> 核验精度后换算为 <code>500000</code> 分，再把 <code>submit</code> 映射为业务起点 <code>draft</code>。组织和用户身份来自授权会话。若模型把原文里没有的预算号填入结果，因找不到原文佐证而退回补问。</p>
+<p><strong>兼容性与回退。</strong> 示例采用原生 JSON Schema。对选定的 OpenAI 兼容端点和百炼模型分别测试这个能力。若只支持函数调用，切换已验证的 <code>function_calling</code> 模式。两者均不支持时，现有 SDK 可返回 JSON 文本，再经 <code>model_validate_json</code> 做同样校验，失败交给补问或结构化表单。规划路径建议锁定 <code>langchain-core</code>、<code>langchain-openai</code>、<code>langgraph</code> 及其依赖，先在干净环境检查与现有 <code>openai==1.51.0</code>、<code>pydantic==2.9.2</code> 的兼容性，并回归当前问答和 SSE。这里只需要 LangChain 的核心包与模型适配包。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>04 / 20</span></footer></article>
+<article class="sheet paper" id="section-4"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>LangGraph 怎样决定追问、检索或交付计划</h2><p>LangChain 的意图链解决一次模型调用。LangGraph 的 <code>StateGraph</code> 把多步规划的上下文和退出条件写成可检查的图。拟议状态包括 <code>intent</code>、<code>missing_fields</code>、<code>evidence_refs</code>、只读预检结果、<code>candidate_steps</code>、<code>validation_errors</code> 与 <code>repair_count</code>。<code>task_id</code>、授权范围、规则版本从服务端传入。模型不能在输出里扩展这些范围。</p>
+<p>下面是图的<strong>装配片段</strong>。<code>extract_intent</code> 等回调由项目实现。<code>validate_plan</code> 检查工具名、输入类型、上游输出引用、循环依赖、用户权限和目标状态。若候选计划包含“提交核销”，它越过了草稿目标，校验必须失败。</p>
+<pre><code class="language-python">from langgraph.graph import END, START, StateGraph
+
+graph = StateGraph(PlanState)
+graph.add_node("intent", extract_intent)
+graph.add_node("clarify", record_question)
+graph.add_node("evidence", retrieve_and_preflight)
+graph.add_node("plan", build_candidate)
+graph.add_node("validate", validate_plan)
+graph.add_edge(START, "intent")
+graph.add_conditional_edges("intent", route_input,
+                            {"missing": "clarify", "ready": "evidence"})
+graph.add_edge("clarify", END)
+graph.add_conditional_edges("evidence", route_evidence,
+                            {"sufficient": "plan", "blocked": END})
+graph.add_edge("plan", "validate")
+graph.add_conditional_edges("validate", route_validation,
+                            {"repair": "plan", "done": END, "blocked": END})
+planner = graph.compile()
+</code></pre>
+<p><strong>同一句话怎样走不同分支。</strong> “帮我造核销数据”进入 <code>clarify</code>，任务 API 保存待回答的问题后结束本次图运行。用户补充“测提交，用 BUD-018”后，根据新输入重新规划。若只读预检表明预算可用，交付复用计划。若缺少对应规则版本，返回阻塞原因和来源。允许一次修正候选步骤，再次校验失败便保存错误，防止循环消耗模型额度。</p>
+<p><strong>跨天审批由谁恢复。</strong> 规划图的产物是待确认的版本化计划。任务库和 worker 管理业务写入、审批等待及最终回执。首轮图可从持久化输入重新计算。以后需要从长规划过程的任意节点恢复时，再引入 LangGraph checkpointer，以服务端 <code>thread_id</code> 隔离任务，保存图状态与节点版本。即使重放节点，已发生的业务写入仍按外部请求号对账。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>05 / 20</span></footer></article>
+<article class="sheet paper" id="section-5"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>RAG、工具调用与上下文如何配合</h2><p><strong>一次检索示例。</strong> 用户说明要测核销提交后，规划器分别查“草稿可提交所需的活动状态”和“活动创建所需的预算状态”。先通过授权与版本元数据缩小文档范围，用与入库一致的 Embedding 模型生成查询向量，Qdrant 召回候选，再用现有重排逻辑选更有证据力的片段。<code>BUD-018</code> 这类实例编号改走 <code>budget.read</code> 精确查询。语义相近的历史预算文档无法证明今天的余额。</p>
+<table>
+<thead>
+<tr>
+<th>放入上下文的内容</th>
+<th>来源、用途与保留方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>系统约束与本次意图</td>
+<td>固定提示模板和用户原话。附上已核定的目标状态、币种、允许工具名与输出 Schema，限制模型能表达的动作。</td>
+</tr>
+<tr>
+<td>检索证据</td>
+<td>放入本次依赖所需的片段、文档 ID、版本与块序号。重复段落合并，达到上下文预算后优先保留带条件、例外和状态映射的片段。</td>
+</tr>
+<tr>
+<td>当前业务事实</td>
+<td><code>budget.read</code> 返回的组织、有效期、可用余额与查询时间。给计划引用一个只读结果 ID，执行前再核对可能已变化的字段。</td>
+</tr>
+<tr>
+<td>短期任务记忆</td>
+<td>按任务保存已经补问的字段、人工选择的预算、证据和计划版本。下一次对话只加载该任务的授权摘要。复用知识放在版本化规则和知识库。</td>
+</tr>
+</tbody></table>
+<p><strong>Tool Calling 的一次往返。</strong> 若接入带工具能力的模型，可通过 <code>bind_tools</code> 暴露 <code>budget.read</code> 的窄 Schema。模型输出工具名与业务参数，路由器校验授权、环境、参数和本轮调用上限，再用适配器查询并把脱敏结果以 <code>ToolMessage</code>（匹配 <code>tool_call_id</code>）回送给模型。已有编号和规则足以确定查询时，规划器可直接调用同一只读工具。<code>writeoff.createDraft</code> 留给用户确认后的 worker，计划里出现这个名字只表示建议步骤。</p>
+<p><strong>MCP 的接入位置。</strong> 若某模块已有 MCP 服务，用 <code>tools/list</code> 发现能力，经过评审后固定服务器、工具名、Schema 和映射版本。运行时由适配层发起 <code>tools/call</code>，将结果转成与 HTTP 适配器相同的输出和错误类型。工具目录只暴露当前场景已授权的能力。远端工具描述变更时先重跑契约测试，再发布新版本。</p>
+<p><strong>怎样测 AI 本身。</strong> 建议建立一组脱敏表达，包含“测提交”“查已核销”“测驳回再提交”、同义说法、缺金额及预算失效。为每题标出期望动作、应追问字段、权威文档块和允许的步骤。分别统计意图正确率、缺项识别率、权威证据命中率 <code>Recall@K</code>、计划校验通过率、越过测试目标的写步骤数，以及每条计划的延迟与 token 用量。越过测试目标的写步骤数应为 0。按模型、提示词、规则和检索版本保留结果，换模型前用同一批样本回放，再比较是否值得切换。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>06 / 20</span></footer></article>
+<article class="sheet paper" id="section-6"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>现有代码能接在哪里</h2><p>当前仓库已具备文档入库、检索和回答。业务任务需要独立的创建、确认、执行和回查入口。下表对应的是代码现状和拟议改动，业务系统接口仍需在 QA 环境核实。</p>
+<table>
+<thead>
+<tr>
+<th>仓库位置</th>
+<th>已具备的能力</th>
+<th>接入这条业务链需要补的能力</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>frontend/src/App.tsx</code>、<code>frontend/src/api/ragApi.ts</code></td>
+<td>React 路由、工作台、问答页面和请求封装</td>
+<td>增加任务列表、申请及详情页，按任务编号重新加载。现有“开发者”展示需接入可验证的用户身份。</td>
+</tr>
+<tr>
+<td><code>backend/api/document.py</code>、<code>services/qdrant_service.py</code></td>
+<td>上传、分块、向量入库，只检索已发布文档，按向量模型配置选集合</td>
+<td>为业务资料维护所属项目、适用组织、环境、规则版本和生效期。召回及邻块扩展都必须落在调用人的授权文档范围内。</td>
+</tr>
+<tr>
+<td><code>backend/api/query.py</code>、<code>models/schema.py</code></td>
+<td><code>retrieve_hits()</code> 可检索并重排。内部命中有 <code>doc_id</code>，公开的 <code>RetrievalHit</code> 主要返回正文及评分</td>
+<td>抽出任务可复用的检索服务，连同命中块序号、版本、适用范围返回证据。保留现有问答接口的响应格式。</td>
+</tr>
+<tr>
+<td><code>backend/services/llm_service.py</code></td>
+<td>通过 <code>AsyncOpenAI</code> 调用配置的 OpenAI 兼容接口或百炼，已有超时控制。<code>call_llm()</code> 返回文本</td>
+<td>增加独立的意图解析提示词和 Pydantic 校验。结构不合法时追问或回到表单，禁止将原始回答交给执行器。</td>
+</tr>
+<tr>
+<td><code>backend/main.py</code>、<code>docker-compose.yml</code></td>
+<td>主应用挂载文档、问答、设置路由。默认部署为应用和 Qdrant 两个服务</td>
+<td>挂载测试数据任务路由，另起 PostgreSQL 与 worker 进程。仓库中的 LangGraph 内容属于接入设计。</td>
+</tr>
+</tbody></table>
+<p><strong>起步办法。</strong> 知识库可以继续逐步完善。先请预算、活动、核销的负责人陪测试人员人工跑通这一笔，留下脱敏请求、状态变化、回查结果和负责人。首条链只依赖这组经过验证的材料。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>07 / 20</span></footer></article>
+<article class="sheet paper" id="section-7"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>技术架构与选型依据</h2><figure><img alt="工作台调用任务接口，后台进程从 PostgreSQL 领取步骤并访问企业 QA 系统" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2OTAgMjg2IiBzdHlsZT0iYmFja2dyb3VuZDojZjZmOWY4O2ZvbnQtZmFtaWx5OnN5c3RlbS11aSxzYW5zLXNlcmlmIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IuWJjeerr+ivt+axguS7u+WKoeaOpeWPo++8jOaOpeWPo+WPluinhOWImeS4juefpeivhuW5tuaMgeS5heWMluiuoeWIkuOAguWQjuWPsOaJp+ihjOi/m+eoi+S7juS7u+WKoeW6k+mihuWPluatpemqpO+8jOe7j+mAgumFjeWZqOiuv+mXruS8geS4miBRQSDns7vnu5/jgIIiPgo8dGl0bGU+5YmN56uv6K+35rGC5Lu75Yqh5o6l5Y+j77yM5o6l5Y+j5Y+W6KeE5YiZ5LiO55+l6K+G5bm25oyB5LmF5YyW6K6h5YiS44CC5ZCO5Y+w5omn6KGM6L+b56iL5LuO5Lu75Yqh5bqT6aKG5Y+W5q2l6aqk77yM57uP6YCC6YWN5Zmo6K6/6Zeu5LyB5LiaIFFBIOezu+e7n+OAgjwvdGl0bGU+CjxkZWZzPgo8bWFya2VyIGlkPSJhYXJjaCIgdmlld0JveD0iMCAwIDEwIDEwIiByZWZYPSI4IiByZWZZPSI1IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8tc3RhcnQtcmV2ZXJzZSI+CjxwYXRoIGQ9Ik0gMCAwIEwgMTAgNSBMIDAgMTAgeiIgZmlsbD0iIzVkNzc3NiIvPgo8L21hcmtlcj4KPC9kZWZzPgo8cGF0aCBkPSJNIDE3NyA1MCBIIDI0NSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNWQ3Nzc2IiBzdHJva2Utd2lkdGg9IjEuNjUiIG1hcmtlci1lbmQ9InVybCgjYWFyY2gpIi8+CjxwYXRoIGQ9Ik0gNDI4IDUwIEggNTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhYXJjaCkiLz4KPHBhdGggZD0iTSAyODUgODAgViAxMDQgSCA5OCBWIDEzNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNWQ3Nzc2IiBzdHJva2Utd2lkdGg9IjEuNjUiIG1hcmtlci1lbmQ9InVybCgjYWFyY2gpIi8+CjxwYXRoIGQ9Ik0gMzY1IDgwIFYgMTM0IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhYXJjaCkiLz4KPHBhdGggZD0iTSA1MDUgMTYxIEggNDI5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhYXJjaCkiLz4KPHBhdGggZD0iTSA1ODkgMTg5IFYgMjE1IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhYXJjaCkiLz4KPHBhdGggZD0iTSA1MDUgMjQyIEggNDI5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhYXJjaCkiLz4KPHJlY3QgeD0iMTIiIHk9IjIyIiB3aWR0aD0iMTY1IiBoZWlnaHQ9IjU3IiByeD0iNyIgZmlsbD0iI2U5ZjFmOCIgc3Ryb2tlPSIjOGNhN2MxIiBzdHJva2Utd2lkdGg9IjEuNCIvPgo8dGV4dCB4PSI5NC41IiB5PSI0OC41IiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5SZWFjdCDmtYvor5XmlbDmja7pobU8L3RleHQ+Cjx0ZXh0IHg9Ijk0LjUiIHk9IjY3LjUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzZTViNWUiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuayv+eUqOW3peS9nOWPsOS4juWvvOiIqjwvdGV4dD4KPHJlY3QgeD0iMjQ2IiB5PSIyMiIgd2lkdGg9IjE4MiIgaGVpZ2h0PSI1NyIgcng9IjciIGZpbGw9IiNlNWYzZWIiIHN0cm9rZT0iIzc1YTQ5MSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iMzM3LjAiIHk9IjQ4LjUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI2NTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkZhc3RBUEkg5Lu75Yqh5o6l5Y+jPC90ZXh0Pgo8dGV4dCB4PSIzMzcuMCIgeT0iNjcuNSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNlNWI1ZSIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+6Ym05p2D44CB6KeE5YiS44CB56Gu6K6kPC90ZXh0Pgo8cmVjdCB4PSI1MDUiIHk9IjIyIiB3aWR0aD0iMTcxIiBoZWlnaHQ9IjU3IiByeD0iNyIgZmlsbD0iI2U5ZjFmOCIgc3Ryb2tlPSIjOGNhN2MxIiBzdHJva2Utd2lkdGg9IjEuNCIvPgo8dGV4dCB4PSI1OTAuNSIgeT0iNDguNSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzIzNDQ0MiIgZm9udC13ZWlnaHQ9IjY1MCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+546w5pyJIFJBRyAvIFFkcmFudDwvdGV4dD4KPHRleHQgeD0iNTkwLjUiIHk9IjY3LjUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzZTViNWUiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuWkjeeUqOajgOe0ou+8jOihpeWFhea6r+a6kDwvdGV4dD4KPHJlY3QgeD0iMTIiIHk9IjEzNCIgd2lkdGg9IjE2NSIgaGVpZ2h0PSI1NSIgcng9IjciIGZpbGw9IiNlNWYzZWIiIHN0cm9rZT0iIzc1YTQ5MSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iOTQuNSIgeT0iMTU5LjUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI2NTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuWcuuaZr+inhOWImeS4juW3peWFt+ebruW9lTwvdGV4dD4KPHRleHQgeD0iOTQuNSIgeT0iMTc4LjUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzZTViNWUiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPueJiOacrOWMluOAgeivhOWuoeWQjuWPkeW4gzwvdGV4dD4KPHJlY3QgeD0iMjQ2IiB5PSIxMzQiIHdpZHRoPSIxODIiIGhlaWdodD0iNTUiIHJ4PSI3IiBmaWxsPSIjZTVmM2ViIiBzdHJva2U9IiM3NWE0OTEiIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9IjMzNy4wIiB5PSIxNTkuNSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzIzNDQ0MiIgZm9udC13ZWlnaHQ9IjY1MCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+UG9zdGdyZVNRTCDku7vliqHlupM8L3RleHQ+Cjx0ZXh0IHg9IjMzNy4wIiB5PSIxNzguNSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNlNWI1ZSIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+6K6h5YiS44CB5q2l6aqk44CB5Zue5omnPC90ZXh0Pgo8cmVjdCB4PSI1MDUiIHk9IjEzNCIgd2lkdGg9IjE3MSIgaGVpZ2h0PSI1NSIgcng9IjciIGZpbGw9IiNlNWYzZWIiIHN0cm9rZT0iIzc1YTQ5MSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iNTkwLjUiIHk9IjE1OS41IiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7lkI7lj7DmiafooYzov5vnqIs8L3RleHQ+Cjx0ZXh0IHg9IjU5MC41IiB5PSIxNzguNSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNlNWI1ZSIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5oyJ6K6h5YiS54mI5pys6aKG5Y+W5q2l6aqkPC90ZXh0Pgo8cmVjdCB4PSI1MDUiIHk9IjIxNSIgd2lkdGg9IjE3MSIgaGVpZ2h0PSI1NCIgcng9IjciIGZpbGw9IiNlNWYzZWIiIHN0cm9rZT0iIzc1YTQ5MSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iNTkwLjUiIHk9IjI0MC4wIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7kuJrliqHns7vnu5/pgILphY3lmag8L3RleHQ+Cjx0ZXh0IHg9IjU5MC41IiB5PSIyNTkuMCIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNlNWI1ZSIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5Y+C5pWw44CB54q25oCB44CB6ZSZ6K+v5pig5bCEPC90ZXh0Pgo8cmVjdCB4PSIyNDYiIHk9IjIxNSIgd2lkdGg9IjE4MiIgaGVpZ2h0PSI1NCIgcng9IjciIGZpbGw9IiNmZmYyZDgiIHN0cm9rZT0iI2M1YTY2NiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iMzM3LjAiIHk9IjI0MC4wIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7kvIHkuJogUUEg57O757ufPC90ZXh0Pgo8dGV4dCB4PSIzMzcuMCIgeT0iMjU5LjAiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzZTViNWUiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPumihOeul+OAgeWuoeaJueOAgea0u+WKqOOAgeaguOmUgDwvdGV4dD4KPHRleHQgeD0iNDY0IiB5PSIxNTAiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuivu+WGmTwvdGV4dD4KPHRleHQgeD0iNDY0IiB5PSIyMzIiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuiwg+eUqDwvdGV4dD4KPC9zdmc+Cg=="><figcaption>工作台调用任务接口，后台进程从 PostgreSQL 领取步骤并访问企业 QA 系统</figcaption></figure>
+
+<p>蓝色标出现有能力的接入点，绿色标出本期新增模块，黄色标出要联调的 QA 系统。API 负责跟用户交互，worker 负责在无人打开页面时继续工作，两者从同一任务库读取事实。</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>建议技术</th>
+<th>为什么这样选，何时需要升级</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>页面与通信</td>
+<td>复用 React 18、TypeScript、Vite、React Router 和 Axios</td>
+<td>详情页按 <code>task_id</code> 读取快照。等待审批时低频轮询，切回标签页立即刷新。并发观察者增多后，可沿用现有 SSE 经验推送事件，断线仍由快照恢复。</td>
+</tr>
+<tr>
+<td>服务与模型</td>
+<td>复用 Python、FastAPI、Pydantic v2、OpenAI 兼容 SDK、Qdrant</td>
+<td>意图、计划和工具输入分别校验。Qdrant 负责找规则依据，API 只从已登记的工具中编排。现有模型服务商可继续使用。</td>
+</tr>
+<tr>
+<td>持久化与调度</td>
+<td>新增 PostgreSQL，建议 SQLAlchemy 2、psycopg 3、Alembic</td>
+<td>一次事务可以确认计划、建立步骤并写审计。worker 通过行锁领取工作，任务量少时可省去独立队列。按就绪步骤积压时长和锁等待量评估拆队列的必要性。</td>
+</tr>
+<tr>
+<td>规划与执行</td>
+<td>LangChain 意图链、LangGraph 规划图、Python 执行状态机</td>
+<td>规划图组织补问、证据检索和有限的候选计划修正。业务执行按已确认的有向无环依赖图推进。审批、重启和外部幂等只有一份任务库记录。</td>
+</tr>
+<tr>
+<td>系统连接</td>
+<td>复用 <code>httpx</code>，按业务模块封装适配器。仅页面可用的步骤再评估 Playwright</td>
+<td>API 请求容易带请求号并读回业务状态。页面步骤需要额外维护定位器、登录态和页面改版后的契约测试。首版按实际缺口接入。</td>
+</tr>
+</tbody></table>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>08 / 20</span></footer></article>
+<article class="sheet paper" id="section-8"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>一份业务规则怎样进入知识库</h2><p>以“哪种活动可以创建核销草稿”为例。用户说的“已执行”和 API 中的状态码可能指不同阶段。把一份 PRD 上传到 Qdrant 能帮助找到说明，允许写入的状态码还要由活动负责人在 QA 上验证。</p>
+<table>
+<thead>
+<tr>
+<th>输入材料</th>
+<th>谁提供</th>
+<th>如何变成可执行依据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>人工成功样本和一个反例</td>
+<td>测试人员、活动负责人</td>
+<td>记录同组织可核销活动与不可核销活动各一条，保存脱敏编号、状态字段及读回结果，作为适配器契约测试。</td>
+</tr>
+<tr>
+<td>业务约束与版本</td>
+<td>预算、活动、核销负责人</td>
+<td>确认预算余额口径、活动生效条件、必填项、金额精度和审批终态。把业务名称映射到实际字段、枚举与适用版本。</td>
+</tr>
+<tr>
+<td>接口说明与权限</td>
+<td>接口负责人、QA 管理员</td>
+<td>从版本化 OpenAPI/Apifox 导出或实际接口说明取得契约，核验读写权限、请求号、查单方式和支持的环境。</td>
+</tr>
+</tbody></table>
+<p>建议把已核定的场景规则放在 Git 中评审，交给 Pydantic 在发布时校验。以下为内部规则示例，<code>eligible_for_writeoff</code> 等名称由适配器映射到 QA 的真实字段。</p>
+<pre><code class="language-yaml">scenario: writeoff_draft
+version: 1
+goal: {state: draft, applicant_action: submit}
+requires:
+  - {object: budget, checks: [same_org, approved, effective, enough_balance]}
+  - {object: activity, checks: [same_budget, eligible_for_writeoff]}
+verification: [draft_state, activity_link, amount, org, applicant_can_submit]
+</code></pre>
+<p>任务检索按项目、访问范围、环境和生效版本过滤后再做向量召回。计划保存 <code>rule_version</code>、<code>doc_id</code>、文档版本和命中块序号，预览页可显示规则出处。若召回两个互相冲突的有效版本，返回“待业务确认”，附两个来源与负责人。规则升级后，新任务使用新版本，旧计划保存原依据。遇到强制失效的规则，尚未执行的写入暂停并重新确认。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>09 / 20</span></footer></article>
+<article class="sheet paper" id="section-9"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>一句话怎样变成一份计划</h2><p>用户原话包含 5,000 元和测试动作，登录会话决定可操作的组织。模型拟提取下列字段，环境和组织须与页面选择及服务端授权交叉校验。输入“5000”但未指明币种时，仅在场景固定为人民币且预览页明确展示时采用 CNY。</p>
+<pre><code class="language-json">{
+  "scenario": "writeoff_draft",
+  "target_action": "submit",
+  "environment": "qa",
+  "organization": "east-qa",
+  "currency": "CNY",
+  "amount_fen": 500000,
+  "existing_budget_id": "BUD-018"
+}
+</code></pre>
+<ol>
+<li><strong>解析与补问。</strong> 模型输出受限字段，服务端校验场景枚举、正整数分、币种和目标状态。缺少测试动作就问“你要测提交还是查历史记录？”。金额出现歧义就回显原文让申请人确认。身份和工具地址始终取自服务端。</li>
+<li><strong>倒推依赖。</strong> 从 <code>applicant_can_submit</code> 倒推“草稿存在且可读”，再倒推“活动可核销”“预算已批且有效”。用只读工具检查指定预算。缺少能力、字段或规则时，任务给出具体缺项，不创建业务记录。</li>
+<li><strong>剪掉已有步骤。</strong> 符合条件的指定预算生成 <code>read_budget → prepare_activity → create_draft → verify</code>。需要新建时，在活动之前加入 <code>create_budget → submit_approval → wait_approval → read_budget</code>。活动若还有独立审批，必须按契约展开对应步骤。</li>
+<li><strong>冻结并确认。</strong> 每步保存工具版本、依赖、输入来源和完成断言。例如，<code>create_draft.activity_id</code> 只能引用本计划中已验证的活动输出。预览页展示新建项、复用项、核销金额和另行核定的预算申请金额。用户确认特定 <code>plan_version</code> 后才进入执行。</li>
+</ol>
+<p><strong>余额变化怎么处理。</strong> 预览时预算余额充足，执行时可能已被另一笔活动占用。写前重读预算，并由业务系统在创建或占用时原子校验余额。若下游拒绝，展示最新余额和已完成项，允许换预算重新生成计划。新预算涉及额外申请，须由用户明确确认。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>10 / 20</span></footer></article>
+<article class="sheet paper" id="section-10"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>两条预算路径如何汇合</h2><figure><img alt="复用已批预算或新建预算，两条路径在活动准备前汇合" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2OTAgMjg4IiBzdHlsZT0iYmFja2dyb3VuZDojZjZmOWY4O2ZvbnQtZmFtaWx5OnN5c3RlbS11aSxzYW5zLXNlcmlmIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IuaMh+WumueahOWQiOagvOmihOeul+WPr+WkjeeUqOOAguaWsOW7uumihOeul+WImeaMgui1t+etieW+heWuoeaJueOAguS4pOadoei3r+W+hOaxh+WQiOWQjuWHhuWkh+a0u+WKqOOAgeWIm+W7uuiNieeov+W5tuaMieeUs+ivt+S6uui6q+S7veWbnuafpeOAgiI+Cjx0aXRsZT7mjIflrprnmoTlkIjmoLzpooTnrpflj6/lpI3nlKjjgILmlrDlu7rpooTnrpfliJnmjILotbfnrYnlvoXlrqHmibnjgILkuKTmnaHot6/lvoTmsYflkIjlkI7lh4blpIfmtLvliqjjgIHliJvlu7rojYnnqL/lubbmjInnlLPor7fkurrouqvku73lm57mn6XjgII8L3RpdGxlPgo8ZGVmcz4KPG1hcmtlciBpZD0iYWZsb3ciIHZpZXdCb3g9IjAgMCAxMCAxMCIgcmVmWD0iOCIgcmVmWT0iNSIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvLXN0YXJ0LXJldmVyc2UiPgo8cGF0aCBkPSJNIDAgMCBMIDEwIDUgTCAwIDEwIHoiIGZpbGw9IiM1ZDc3NzYiLz4KPC9tYXJrZXI+CjwvZGVmcz4KPHBhdGggZD0iTSAxNjEgNDYgSCAyMzgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVkNzc3NiIgc3Ryb2tlLXdpZHRoPSIxLjY1IiBtYXJrZXItZW5kPSJ1cmwoI2FmbG93KSIvPgo8cGF0aCBkPSJNIDQxMSA0NiBIIDQ4OSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNWQ3Nzc2IiBzdHJva2Utd2lkdGg9IjEuNjUiIG1hcmtlci1lbmQ9InVybCgjYWZsb3cpIi8+CjxwYXRoIGQ9Ik0gMzI1IDcyIFYgMTE0IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhZmxvdykiLz4KPHBhdGggZD0iTSA0MTIgMTQwIEggNDg4IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhZmxvdykiLz4KPHBhdGggZD0iTSA1NzkgMTE0IFYgNzQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVkNzc3NiIgc3Ryb2tlLXdpZHRoPSIxLjY1IiBtYXJrZXItZW5kPSJ1cmwoI2FmbG93KSIvPgo8cGF0aCBkPSJNIDY3MCA0NSBIIDY4MCBWIDE5NCBIIDk3IFYgMjE4IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhZmxvdykiLz4KPHBhdGggZD0iTSAxODMgMjQ2IEggMjM5IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhZmxvdykiLz4KPHBhdGggZD0iTSA0MTMgMjQ2IEggNDkwIiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZDc3NzYiIHN0cm9rZS13aWR0aD0iMS42NSIgbWFya2VyLWVuZD0idXJsKCNhZmxvdykiLz4KPHRleHQgeD0iNDQ4IiB5PSIzNSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzIzNDQ0MiIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5Y+v5aSN55SoPC90ZXh0Pgo8dGV4dCB4PSIzNjUiIHk9Ijk3IiBmb250LXNpemU9IjEyIiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7pnIDmlrDlu7o8L3RleHQ+Cjx0ZXh0IHg9IjQ1MCIgeT0iMTI5IiBmb250LXNpemU9IjEyIiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7mjILotbc8L3RleHQ+Cjx0ZXh0IHg9IjYxMCIgeT0iOTkiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuW3sumAmui/hzwvdGV4dD4KPHRleHQgeD0iNDAwIiB5PSIxODciIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuWPluW+l+WPr+eUqOmihOeul+e8luWPt+WQjue7p+e7rTwvdGV4dD4KPHJlY3QgeD0iMTIiIHk9IjIwIiB3aWR0aD0iMTQ5IiBoZWlnaHQ9IjUyIiByeD0iNyIgZmlsbD0iI2U1ZjNlYiIgc3Ryb2tlPSIjNzVhNDkxIiBzdHJva2Utd2lkdGg9IjEuNCIvPgo8dGV4dCB4PSI4Ni41IiB5PSI0NC4wIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7mtYvor5XmhI/lm748L3RleHQ+Cjx0ZXh0IHg9Ijg2LjUiIHk9IjYzLjAiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzZTViNWUiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuiNieeovyDCtyA1LDAwMCDlhYM8L3RleHQ+CjxyZWN0IHg9IjIzOSIgeT0iMjAiIHdpZHRoPSIxNzMiIGhlaWdodD0iNTIiIHJ4PSI3IiBmaWxsPSIjZTVmM2ViIiBzdHJva2U9IiM3NWE0OTEiIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9IjMyNS41IiB5PSI0NC4wIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7noa7orqTorqHliJLkuI7pooTnrpfmnaXmupA8L3RleHQ+Cjx0ZXh0IHg9IjMyNS41IiB5PSI2My4wIiBmb250LXNpemU9IjEyIiBmaWxsPSIjM2U1YjVlIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7lpI3nlKjmoKHpqowgLyDmlrDlu7rmjojmnYM8L3RleHQ+CjxyZWN0IHg9IjQ5MCIgeT0iMjAiIHdpZHRoPSIxODAiIGhlaWdodD0iNTIiIHJ4PSI3IiBmaWxsPSIjZTVmM2ViIiBzdHJva2U9IiM3NWE0OTEiIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9IjU4MC4wIiB5PSI0NC4wIiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7pooTnrpflt7LmibnkuJTlj6/nlKg8L3RleHQ+Cjx0ZXh0IHg9IjU4MC4wIiB5PSI2My4wIiBmb250LXNpemU9IjEyIiBmaWxsPSIjM2U1YjVlIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5idWRnZXRfaWQ8L3RleHQ+CjxyZWN0IHg9IjIzOSIgeT0iMTE1IiB3aWR0aD0iMTczIiBoZWlnaHQ9IjUxIiByeD0iNyIgZmlsbD0iI2ZmZjJkOCIgc3Ryb2tlPSIjYzVhNjY2IiBzdHJva2Utd2lkdGg9IjEuNCIvPgo8dGV4dCB4PSIzMjUuNSIgeT0iMTM4LjUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI2NTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuWIm+W7uumihOeul+W5tuWPkei1t+WuoeaJuTwvdGV4dD4KPHRleHQgeD0iMzI1LjUiIHk9IjE1Ny41IiBmb250LXNpemU9IjEyIiBmaWxsPSIjM2U1YjVlIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7orrDlvZXlrqHmibnljZXlj7c8L3RleHQ+CjxyZWN0IHg9IjQ5MCIgeT0iMTE1IiB3aWR0aD0iMTgwIiBoZWlnaHQ9IjUxIiByeD0iNyIgZmlsbD0iI2ZmZjJkOCIgc3Ryb2tlPSIjYzVhNjY2IiBzdHJva2Utd2lkdGg9IjEuNCIvPgo8dGV4dCB4PSI1ODAuMCIgeT0iMTM4LjUiIGZvbnQtc2l6ZT0iMTUiIGZpbGw9IiMyMzQ0NDIiIGZvbnQtd2VpZ2h0PSI2NTAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuetieW+heS4muWKoeWuoeaJuee7k+aenDwvdGV4dD4KPHRleHQgeD0iNTgwLjAiIHk9IjE1Ny41IiBmb250LXNpemU9IjEyIiBmaWxsPSIjM2U1YjVlIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7mi5Lnu53liJnnu5PmnZ/lubbmmL7npLrljp/lm6A8L3RleHQ+CjxyZWN0IHg9IjEyIiB5PSIyMTkiIHdpZHRoPSIxNzIiIGhlaWdodD0iNTMiIHJ4PSI3IiBmaWxsPSIjZTVmM2ViIiBzdHJva2U9IiM3NWE0OTEiIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9Ijk4LjAiIHk9IjI0My41IiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7lh4blpIflj6/moLjplIDnmoTmtLvliqg8L3RleHQ+Cjx0ZXh0IHg9Ijk4LjAiIHk9IjI2Mi41IiBmb250LXNpemU9IjEyIiBmaWxsPSIjM2U1YjVlIiBmb250LXdlaWdodD0iNTAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5hY3Rpdml0eV9pZDwvdGV4dD4KPHJlY3QgeD0iMjQwIiB5PSIyMTkiIHdpZHRoPSIxNzIiIGhlaWdodD0iNTMiIHJ4PSI3IiBmaWxsPSIjZTVmM2ViIiBzdHJva2U9IiM3NWE0OTEiIHN0cm9rZS13aWR0aD0iMS40Ii8+Cjx0ZXh0IHg9IjMyNi4wIiB5PSIyNDMuNSIgZm9udC1zaXplPSIxNSIgZmlsbD0iIzIzNDQ0MiIgZm9udC13ZWlnaHQ9IjY1MCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5Yib5bu65qC46ZSA6I2J56i/PC90ZXh0Pgo8dGV4dCB4PSIzMjYuMCIgeT0iMjYyLjUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMzZTViNWUiIGZvbnQtd2VpZ2h0PSI1MDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiPndyaXRlb2ZmX2lkPC90ZXh0Pgo8cmVjdCB4PSI0OTEiIHk9IjIxOSIgd2lkdGg9IjE3OSIgaGVpZ2h0PSI1MyIgcng9IjciIGZpbGw9IiNlNWYzZWIiIHN0cm9rZT0iIzc1YTQ5MSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KPHRleHQgeD0iNTgwLjUiIHk9IjI0My41IiBmb250LXNpemU9IjE1IiBmaWxsPSIjMjM0NDQyIiBmb250LXdlaWdodD0iNjUwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7nlLPor7fkurrouqvku73lm57mn6U8L3RleHQ+Cjx0ZXh0IHg9IjU4MC41IiB5PSIyNjIuNSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzNlNWI1ZSIgZm9udC13ZWlnaHQ9IjUwMCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+6aqM6K+B5oiQ5Yqf5ZCO5Lqk5LuYPC90ZXh0Pgo8L3N2Zz4K"><figcaption>复用已批预算或新建预算，两条路径在活动准备前汇合</figcaption></figure>
+
+<table>
+<thead>
+<tr>
+<th>关键节点</th>
+<th>写前条件和传递给下一步的值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>复用 <code>BUD-018</code></td>
+<td>查到同组织、同币种、有效且可用额度足够的预算，将其外部编号绑定为 <code>budget_id</code>。用户给的编号不可见时，页面返回无访问权限或不可用。</td>
+</tr>
+<tr>
+<td>新建预算并等待</td>
+<td>先取得新预算编号，按业务路由发起审批并保存 <code>approval_id</code>。审批通过后再读预算是否已生效。被拒绝时显示拒绝原因，并保留新建预算和审批编号。</td>
+</tr>
+<tr>
+<td>准备活动</td>
+<td>将有效 <code>budget_id</code> 传给活动系统，保存返回的 <code>activity_id</code>。只有读回的活动确实属于该预算并满足可核销条件，下一步才可领取。</td>
+</tr>
+<tr>
+<td>核销草稿</td>
+<td>取已验证的 <code>activity_id</code> 与 <code>500000</code> 分，创建草稿。把返回的 <code>writeoff_id</code> 存入步骤回执，由独立读接口重新取数。</td>
+</tr>
+<tr>
+<td>最终核验</td>
+<td>比对申请人可见性、组织、金额、币种、目标状态、活动与预算关联，并检查可提交动作。业务 API 未提供动作权限时，需增加只读预检或让申请人在页面核实，任务显示“待人工核验”。</td>
+</tr>
+</tbody></table>
+<p><strong>确认计划和业务审批有不同作用。</strong> 前者授权系统替用户创建哪些测试记录，后者由预算系统中的审批人决定预算是否生效。已点击“确认执行”的任务仍可能停留在“等待财务审批”，申请人可以关掉页面后再回来查看。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>11 / 20</span></footer></article>
+<article class="sheet paper" id="section-11"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>工作台交互与任务 API</h2><p>申请页面让用户选择 QA 环境、授权组织，输入目标以及可选预算号。计划预览分成“将复用”“将新建”“需要审批”三栏。详情页展示当前步骤、上次查询时间、外部单号与可执行动作。下面的路径均为拟新增的 FastAPI 接口，公共前缀为 <code>/api/test-data</code>。</p>
+<table>
+<thead>
+<tr>
+<th>请求</th>
+<th>主要输入</th>
+<th>响应与约束</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>POST /tasks</code></td>
+<td>请求键、用户原话、环境、组织、可选预算</td>
+<td>创建任务或返回同一任务。返回 <code>task_id</code>、状态、缺项或计划。同一请求键配不同内容返回 <code>409</code>。创建请求只触发规划与只读预检。</td>
+</tr>
+<tr>
+<td><code>PATCH /tasks/{id}/input</code></td>
+<td>待补字段、预期版本</td>
+<td>在可编辑状态更新，产生新版计划。旧版确认失效。检测到并发修改返回 <code>409</code> 并带当前版本。</td>
+</tr>
+<tr>
+<td><code>POST /tasks/{id}/confirm</code></td>
+<td><code>plan_version</code></td>
+<td>重新校验申请人和授权，在事务内确认计划并排入就绪步骤。返回 <code>202</code>。重复确认同版返回原任务。</td>
+</tr>
+<tr>
+<td><code>GET /tasks</code>、<code>GET /tasks/{id}</code></td>
+<td>状态筛选、分页游标或任务号</td>
+<td>按当前授权限定可见范围。详情返回步骤、外部编号、事件摘要和结果断言，刷新页面仍可重建现场。</td>
+</tr>
+<tr>
+<td><code>POST /tasks/{id}/resume</code></td>
+<td>阻塞步骤、预期版本、人工核对凭据或外部编号</td>
+<td>仅对可恢复状态开放。服务端先回查凭据、重新鉴权，再原子推进。如需改变已确认的写入内容，返回计划编辑流程。</td>
+</tr>
+</tbody></table>
+<p>下面是一笔新建预算任务的详情响应节选。接口把“审批单已受理”“预算已生效”和“可创建活动”分开表示，让前端无需根据提示语猜下一步。</p>
+<pre><code class="language-json">{
+  "task_id": "T-108", "plan_version": 2, "state": "waiting_approval",
+  "steps": [
+    {"key": "create_budget", "state": "succeeded", "ref": "BUD-018"},
+    {"key": "submit_approval", "state": "succeeded", "ref": "AP-019"},
+    {"key": "wait_approval", "state": "waiting", "ref": "AP-019"},
+    {"key": "check_budget_effective", "state": "pending"},
+    {"key": "prepare_activity", "state": "pending"}
+  ],
+  "allowed_actions": ["view_approval"], "next_check_at": "2026-12-11T03:30:00Z"
+}
+</code></pre>
+<p><strong>前端怎样消费状态。</strong> 等待审批时，从快照读出 <code>state=waiting_approval</code>、<code>external_ref=AP-019</code> 和 <code>next_check_at</code>，显示“等待业务审批”和上次检查时间。用户关页后轮询由 worker 负责。接口不可用时保留最后一次快照并标明更新时间。身份失效提示重新登录，字段错误返回 <code>422</code>，可见任务上无操作权限返回 <code>403</code>，不可见的任务统一按不存在处理。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>12 / 20</span></footer></article>
+<article class="sheet paper" id="section-12"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>适配器契约与系统联调</h2><p>工具目录建议先用随代码版本化的 Python 注册表。每项登记工具名、版本、输入输出模型、所需权限、可用环境、超时、业务成功条件、幂等和查单能力。内部步骤依赖这些稳定字段，下游地址、字段名和状态码由所属适配器负责转换。</p>
+<table>
+<thead>
+<tr>
+<th>内部工具（拟定）</th>
+<th>输入 → 输出</th>
+<th>联调必须问清</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>budget.read</code> / <code>budget.create</code></td>
+<td>预算号或组织、申请金额和请求号 → 编号、币种、余额、有效期和状态</td>
+<td>“可用余额”是否已扣冻结额？创建可否带外部请求号，能否按请求号查到同一张单？</td>
+</tr>
+<tr>
+<td><code>approval.submit</code> / <code>approval.read</code></td>
+<td>预算号与申请人授权 → 审批单号 → 在审、通过、拒绝或撤回</td>
+<td>“受理”与“审批通过”分别对应什么值？通过后预算何时可用？转批后是否沿用原审批单号？</td>
+</tr>
+<tr>
+<td><code>activity.prepare</code> / <code>activity.read</code></td>
+<td>已生效预算号、活动类型、业务必填项 → 活动号和当前状态</td>
+<td>保存活动后是否还需审批或执行？如需多次写入，拆成独立、可持久化的步骤，每次保存单号。</td>
+</tr>
+<tr>
+<td><code>writeoff.createDraft</code> / <code>writeoff.readForUser</code></td>
+<td>活动号、金额、币种与请求号 → 草稿号 → 申请人视角的详情</td>
+<td>金额单位是元还是分？如何确定是草稿？能否拿到可提交动作或使用无副作用的校验接口？</td>
+</tr>
+</tbody></table>
+<p>以 <code>writeoff.createDraft</code> 为例，适配器接收规范化的 <code>amount_fen=500000</code>。若 QA 契约要求以元传十进制字符串，则精确转换为 <code>"5000.00"</code>。路由按配置取 QA 基址，令牌由受限凭据服务注入。HTTP 成功后仍要校验业务码、返回的编号和结构。字段或枚举无法识别时返回 <code>contract_mismatch</code>，保留脱敏摘要以便接口负责人排查。</p>
+<p><strong>只有页面可操作时。</strong> 可给这一节点接一个受限的 Playwright 脚本，用固定页面和业务定位器填表，提交后提取业务编号并读回。先验证账号授权、登录态过期处理和重复点击后果。若页面无法按请求号查回结果，提交丢响应时转人工核对。用户可录入已生成编号，系统独立验真后续跑，这类运行计入人工介入率。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>13 / 20</span></footer></article>
+<article class="sheet paper" id="section-13"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>PostgreSQL 表结构与事务边界</h2><p>任务会跨多次 HTTP 请求甚至跨天。PostgreSQL 记录谁确认了哪版计划、系统写过什么以及下次从哪一步恢复。预算、活动、核销的业务事实仍以各自 QA 系统的读回结果为准。</p>
+<table>
+<thead>
+<tr>
+<th>表</th>
+<th>关键列与约束（设计草案）</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>test_data_task</code></td>
+<td><code>id UUID</code>、<code>owner_id</code>、<code>org_id</code>、<code>env</code>、<code>client_key</code>、<code>request_hash</code>、<code>state</code>、<code>plan_version</code>、时间戳。唯一键 <code>(owner_id, env, client_key)</code></td>
+<td>避免申请重复创建。用 <code>(owner_id, created_at, id)</code> 索引分页展示个人任务。保存业务目标和最终验证摘要。</td>
+</tr>
+<tr>
+<td><code>test_data_plan</code></td>
+<td><code>(task_id, version)</code> 主键、<code>scenario_version</code>、<code>intent JSONB</code>、<code>steps JSONB</code>、证据引用、<code>confirmed_by</code>、<code>confirmed_at</code></td>
+<td>每版保留不可变的步骤定义及输入摘要。确认绑定该版本，用户换预算后仍可追溯旧计划。</td>
+</tr>
+<tr>
+<td><code>test_data_step</code></td>
+<td><code>id</code>、<code>task_id</code>、稳定的 <code>operation_key</code>、工具版本、<code>state</code>、<code>request_key</code>、<code>input_hash</code>、<code>external_ref</code>、<code>lease_token</code>、<code>lease_until</code>、<code>next_run_at</code>、尝试次数、脱敏回执。唯一键 <code>(task_id, operation_key)</code></td>
+<td>一次有副作用的业务操作有独立记录。按状态和 <code>next_run_at</code> 建就绪索引。相同操作跨重试沿用同一请求号，已成功的操作可被后续计划引用。</td>
+</tr>
+<tr>
+<td><code>test_data_event</code></td>
+<td><code>id</code>、<code>task_id</code>、计划版本、步骤号、操作者、事件类型、时间、脱敏摘要</td>
+<td>按 <code>(task_id, id)</code> 查询审计时间线。将状态变化和事件在同一本地事务中提交。</td>
+</tr>
+</tbody></table>
+<ol>
+<li><strong>确认事务。</strong> 锁住任务行，比较计划版本和状态，建立本版依赖，登记就绪步骤，写入确认事件，然后提交。两个窗口同时确认时，后到的窗口读取已确认的任务。</li>
+<li><strong>执行事务。</strong> 领取步骤时保存租约、输入摘要和稳定业务请求号，提交事务后再调外部系统。返回时使用租约令牌作条件更新，原子保存回执、步骤状态和后继就绪事件。等待网络响应期间不占用数据库行锁。</li>
+<li><strong>重规划。</strong> 如只是恢复相同输入，同一个步骤继续使用原请求号。如用户变更预算导致创建内容变化，明确展示哪些旧记录会保留，经确认后给新操作分配新键。旧写入结果未知时，先查清结果，再接受可能重复的替代写入。</li>
+</ol>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>14 / 20</span></footer></article>
+<article class="sheet paper" id="section-14"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>审批、断电和重复请求怎样恢复</h2><p>worker 使用 <code>FOR UPDATE SKIP LOCKED</code> 在短事务里领取已到期、依赖已满足的步骤。每次领取生成新的租约令牌。worker 停机后其他实例可以接管过期租约，旧实例迟到的回执须先验令牌。数据库租约只能控制本地提交，外部副作用还需要下游幂等和对账。</p>
+<table>
+<thead>
+<tr>
+<th>任务状态</th>
+<th>谁能推进，以及推进条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>needs_input</code> → <code>awaiting_confirmation</code></td>
+<td>申请人补齐目标或字段，服务端验证计划、证据和工具后进入待确认。</td>
+</tr>
+<tr>
+<td><code>awaiting_confirmation</code> → <code>running</code></td>
+<td>仅当前版本被授权用户确认后推进。重复确认可返回现有执行状态。</td>
+</tr>
+<tr>
+<td><code>running</code> → <code>waiting_approval</code></td>
+<td>审批受理且单号已保存。按 <code>next_run_at</code> 退避查询，持久化每次检查时间并释放 worker。超出等待阈值提示跟进并保留单号。</td>
+</tr>
+<tr>
+<td><code>waiting_approval</code> → <code>running</code> / <code>rejected</code></td>
+<td>审批通过且预算生效后安排活动步骤。拒绝或撤回时保存业务结果，结束这条执行路径。</td>
+</tr>
+<tr>
+<td><code>running</code> → <code>needs_review</code> / <code>failed</code></td>
+<td>外部写入结果未知、状态枚举未知或读回持续不符转人工核对。确定无法继续的业务错误终止。恢复操作重新校验权限和回执。</td>
+</tr>
+<tr>
+<td><code>running</code> → <code>succeeded</code></td>
+<td>申请人视角的所有验收断言通过，保存编号及查询时间。暂时读不到草稿允许有上限的退避查询，超限转 <code>needs_review</code>。</td>
+</tr>
+</tbody></table>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>15 / 20</span></footer></article>
+<article class="sheet paper" id="section-14-continued"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>恢复实例：找回已创建的核销草稿</h2><p><strong>写入成功，响应丢失。</strong> 例如核销系统已生成 <code>WO-042</code>，worker 在存回执前掉线。恢复进程用已保存的请求号查单。如果找回同一组织、活动和金额的记录，就绑定原编号并进入回查。如果结果仍不确定，只有下游明确支持同键同参去重时才允许原键重发。其他情况转人工核对。不得用新请求号悄悄再建一张。</p>
+<figure class="model"><img alt="核销写入丢响应后的恢复时序" src="data:image/svg+xml;base64,PHN2ZyBpZD0iZ3VpZGUtZGlhZ3JhbS1yMXYiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iLTUwIC0xMCA3NTMuNSA2MTciIHJvbGU9ImdyYXBoaWNzLWRvY3VtZW50IGRvY3VtZW50IiBhcmlhLXJvbGVkZXNjcmlwdGlvbj0ic2VxdWVuY2UiPjxnPjxyZWN0IHg9IjQ3OCIgeT0iNTMxIiBmaWxsPSIjZWFlYWVhIiBzdHJva2U9IiM2NjYiIHdpZHRoPSIxNTAiIGhlaWdodD0iNjUiIG5hbWU9IlFBIiByeD0iMyIgcnk9IjMiIGNsYXNzPSJhY3RvciBhY3Rvci1ib3R0b20iLz48dGV4dCB4PSI1NTMiIHk9IjU2My41IiBkb21pbmFudC1iYXNlbGluZT0iY2VudHJhbCIgYWxpZ25tZW50LWJhc2VsaW5lPSJjZW50cmFsIiBjbGFzcz0iYWN0b3IgYWN0b3ItYm94IiBzdHlsZT0idGV4dC1hbmNob3I6IG1pZGRsZTsgZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogNDAwOyBmb250LWZhbWlseTogc3lzdGVtLXVpLCAtYXBwbGUtc3lzdGVtLCBzYW5zLXNlcmlmOyI+PHRzcGFuIHg9IjU1MyIgZHk9IjAiPuaguOmUgOezu+e7nzwvdHNwYW4+PC90ZXh0PjwvZz48Zz48cmVjdCB4PSIyNzgiIHk9IjUzMSIgZmlsbD0iI2VhZWFlYSIgc3Ryb2tlPSIjNjY2IiB3aWR0aD0iMTUwIiBoZWlnaHQ9IjY1IiBuYW1lPSJTdG9yZSIgcng9IjMiIHJ5PSIzIiBjbGFzcz0iYWN0b3IgYWN0b3ItYm90dG9tIi8+PHRleHQgeD0iMzUzIiB5PSI1NjMuNSIgZG9taW5hbnQtYmFzZWxpbmU9ImNlbnRyYWwiIGFsaWdubWVudC1iYXNlbGluZT0iY2VudHJhbCIgY2xhc3M9ImFjdG9yIGFjdG9yLWJveCIgc3R5bGU9InRleHQtYW5jaG9yOiBtaWRkbGU7IGZvbnQtc2l6ZTogMTZweDsgZm9udC13ZWlnaHQ6IDQwMDsgZm9udC1mYW1pbHk6IHN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgc2Fucy1zZXJpZjsiPjx0c3BhbiB4PSIzNTMiIGR5PSIwIj7ku7vliqHlupM8L3RzcGFuPjwvdGV4dD48L2c+PGc+PHJlY3QgeD0iMCIgeT0iNTMxIiBmaWxsPSIjZWFlYWVhIiBzdHJva2U9IiM2NjYiIHdpZHRoPSIxNTAiIGhlaWdodD0iNjUiIG5hbWU9IldvcmtlciIgcng9IjMiIHJ5PSIzIiBjbGFzcz0iYWN0b3IgYWN0b3ItYm90dG9tIi8+PHRleHQgeD0iNzUiIHk9IjU2My41IiBkb21pbmFudC1iYXNlbGluZT0iY2VudHJhbCIgYWxpZ25tZW50LWJhc2VsaW5lPSJjZW50cmFsIiBjbGFzcz0iYWN0b3IgYWN0b3ItYm94IiBzdHlsZT0idGV4dC1hbmNob3I6IG1pZGRsZTsgZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogNDAwOyBmb250LWZhbWlseTogc3lzdGVtLXVpLCAtYXBwbGUtc3lzdGVtLCBzYW5zLXNlcmlmOyI+PHRzcGFuIHg9Ijc1IiBkeT0iMCI+5omn6KGM6L+b56iLPC90c3Bhbj48L3RleHQ+PC9nPjxnPjxsaW5lIGlkPSJhY3RvcjIiIHgxPSI1NTMiIHkxPSI2NSIgeDI9IjU1MyIgeTI9IjUzMSIgY2xhc3M9ImFjdG9yLWxpbmUgMjAwIiBzdHJva2Utd2lkdGg9IjAuNXB4IiBzdHJva2U9IiM5OTkiIG5hbWU9IlFBIi8+PGcgaWQ9InJvb3QtMiI+PHJlY3QgeD0iNDc4IiB5PSIwIiBmaWxsPSIjZWFlYWVhIiBzdHJva2U9IiM2NjYiIHdpZHRoPSIxNTAiIGhlaWdodD0iNjUiIG5hbWU9IlFBIiByeD0iMyIgcnk9IjMiIGNsYXNzPSJhY3RvciBhY3Rvci10b3AiLz48dGV4dCB4PSI1NTMiIHk9IjMyLjUiIGRvbWluYW50LWJhc2VsaW5lPSJjZW50cmFsIiBhbGlnbm1lbnQtYmFzZWxpbmU9ImNlbnRyYWwiIGNsYXNzPSJhY3RvciBhY3Rvci1ib3giIHN0eWxlPSJ0ZXh0LWFuY2hvcjogbWlkZGxlOyBmb250LXNpemU6IDE2cHg7IGZvbnQtd2VpZ2h0OiA0MDA7IGZvbnQtZmFtaWx5OiBzeXN0ZW0tdWksIC1hcHBsZS1zeXN0ZW0sIHNhbnMtc2VyaWY7Ij48dHNwYW4geD0iNTUzIiBkeT0iMCI+5qC46ZSA57O757ufPC90c3Bhbj48L3RleHQ+PC9nPjwvZz48Zz48bGluZSBpZD0iYWN0b3IxIiB4MT0iMzUzIiB5MT0iNjUiIHgyPSIzNTMiIHkyPSI1MzEiIGNsYXNzPSJhY3Rvci1saW5lIDIwMCIgc3Ryb2tlLXdpZHRoPSIwLjVweCIgc3Ryb2tlPSIjOTk5IiBuYW1lPSJTdG9yZSIvPjxnIGlkPSJyb290LTEiPjxyZWN0IHg9IjI3OCIgeT0iMCIgZmlsbD0iI2VhZWFlYSIgc3Ryb2tlPSIjNjY2IiB3aWR0aD0iMTUwIiBoZWlnaHQ9IjY1IiBuYW1lPSJTdG9yZSIgcng9IjMiIHJ5PSIzIiBjbGFzcz0iYWN0b3IgYWN0b3ItdG9wIi8+PHRleHQgeD0iMzUzIiB5PSIzMi41IiBkb21pbmFudC1iYXNlbGluZT0iY2VudHJhbCIgYWxpZ25tZW50LWJhc2VsaW5lPSJjZW50cmFsIiBjbGFzcz0iYWN0b3IgYWN0b3ItYm94IiBzdHlsZT0idGV4dC1hbmNob3I6IG1pZGRsZTsgZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogNDAwOyBmb250LWZhbWlseTogc3lzdGVtLXVpLCAtYXBwbGUtc3lzdGVtLCBzYW5zLXNlcmlmOyI+PHRzcGFuIHg9IjM1MyIgZHk9IjAiPuS7u+WKoeW6kzwvdHNwYW4+PC90ZXh0PjwvZz48L2c+PGc+PGxpbmUgaWQ9ImFjdG9yMCIgeDE9Ijc1IiB5MT0iNjUiIHgyPSI3NSIgeTI9IjUzMSIgY2xhc3M9ImFjdG9yLWxpbmUgMjAwIiBzdHJva2Utd2lkdGg9IjAuNXB4IiBzdHJva2U9IiM5OTkiIG5hbWU9IldvcmtlciIvPjxnIGlkPSJyb290LTAiPjxyZWN0IHg9IjAiIHk9IjAiIGZpbGw9IiNlYWVhZWEiIHN0cm9rZT0iIzY2NiIgd2lkdGg9IjE1MCIgaGVpZ2h0PSI2NSIgbmFtZT0iV29ya2VyIiByeD0iMyIgcnk9IjMiIGNsYXNzPSJhY3RvciBhY3Rvci10b3AiLz48dGV4dCB4PSI3NSIgeT0iMzIuNSIgZG9taW5hbnQtYmFzZWxpbmU9ImNlbnRyYWwiIGFsaWdubWVudC1iYXNlbGluZT0iY2VudHJhbCIgY2xhc3M9ImFjdG9yIGFjdG9yLWJveCIgc3R5bGU9InRleHQtYW5jaG9yOiBtaWRkbGU7IGZvbnQtc2l6ZTogMTZweDsgZm9udC13ZWlnaHQ6IDQwMDsgZm9udC1mYW1pbHk6IHN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgc2Fucy1zZXJpZjsiPjx0c3BhbiB4PSI3NSIgZHk9IjAiPuaJp+ihjOi/m+eoizwvdHNwYW4+PC90ZXh0PjwvZz48L2c+PHN0eWxlPiNndWlkZS1kaWFncmFtLXIxdntmb250LWZhbWlseTpzeXN0ZW0tdWksLWFwcGxlLXN5c3RlbSxzYW5zLXNlcmlmO2ZvbnQtc2l6ZToxNnB4O2ZpbGw6IzFEMUMxOTt9I2d1aWRlLWRpYWdyYW0tcjF2IC5lcnJvci1pY29ue2ZpbGw6I0ZCRkJGODt9I2d1aWRlLWRpYWdyYW0tcjF2IC5lcnJvci10ZXh0e2ZpbGw6IzA0MDQwNztzdHJva2U6IzA0MDQwNzt9I2d1aWRlLWRpYWdyYW0tcjF2IC5lZGdlLXRoaWNrbmVzcy1ub3JtYWx7c3Ryb2tlLXdpZHRoOjFweDt9I2d1aWRlLWRpYWdyYW0tcjF2IC5lZGdlLXRoaWNrbmVzcy10aGlja3tzdHJva2Utd2lkdGg6My41cHg7fSNndWlkZS1kaWFncmFtLXIxdiAuZWRnZS1wYXR0ZXJuLXNvbGlke3N0cm9rZS1kYXNoYXJyYXk6MDt9I2d1aWRlLWRpYWdyYW0tcjF2IC5lZGdlLXRoaWNrbmVzcy1pbnZpc2libGV7c3Ryb2tlLXdpZHRoOjA7ZmlsbDpub25lO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLmVkZ2UtcGF0dGVybi1kYXNoZWR7c3Ryb2tlLWRhc2hhcnJheTozO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLmVkZ2UtcGF0dGVybi1kb3R0ZWR7c3Ryb2tlLWRhc2hhcnJheToyO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLm1hcmtlcntmaWxsOiM2QzZBNjI7c3Ryb2tlOiM2QzZBNjI7fSNndWlkZS1kaWFncmFtLXIxdiAubWFya2VyLmNyb3Nze3N0cm9rZTojNkM2QTYyO30jZ3VpZGUtZGlhZ3JhbS1yMXYgc3Zne2ZvbnQtZmFtaWx5OnN5c3RlbS11aSwtYXBwbGUtc3lzdGVtLHNhbnMtc2VyaWY7Zm9udC1zaXplOjE2cHg7fSNndWlkZS1kaWFncmFtLXIxdiBwe21hcmdpbjowO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLmFjdG9ye3N0cm9rZTpyZ2JhKDQzLDQxLDMyLC4wOSk7ZmlsbDojRkJGQkY4O30jZ3VpZGUtZGlhZ3JhbS1yMXYgdGV4dC5hY3RvciZndDt0c3BhbntmaWxsOiMxRDFDMTk7c3Ryb2tlOm5vbmU7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0b3ItbGluZXtzdHJva2U6cmdiYSg0Myw0MSwzMiwuMDkpO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLm1lc3NhZ2VMaW5lMHtzdHJva2Utd2lkdGg6MS41O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2U6IzUwNTA0Qjt9I2d1aWRlLWRpYWdyYW0tcjF2IC5tZXNzYWdlTGluZTF7c3Ryb2tlLXdpZHRoOjEuNTtzdHJva2UtZGFzaGFycmF5OjIsMjtzdHJva2U6IzUwNTA0Qjt9I2d1aWRlLWRpYWdyYW0tcjF2ICNhcnJvd2hlYWQgcGF0aHtmaWxsOiM1MDUwNEI7c3Ryb2tlOiM1MDUwNEI7fSNndWlkZS1kaWFncmFtLXIxdiAuc2VxdWVuY2VOdW1iZXJ7ZmlsbDojOTM5NTlkO30jZ3VpZGUtZGlhZ3JhbS1yMXYgI3NlcXVlbmNlbnVtYmVye2ZpbGw6IzUwNTA0Qjt9I2d1aWRlLWRpYWdyYW0tcjF2ICNjcm9zc2hlYWQgcGF0aHtmaWxsOiM1MDUwNEI7c3Ryb2tlOiM1MDUwNEI7fSNndWlkZS1kaWFncmFtLXIxdiAubWVzc2FnZVRleHR7ZmlsbDojMUQxQzE5O3N0cm9rZTpub25lO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLmxhYmVsQm94e3N0cm9rZTpyZ2JhKDQzLDQxLDMyLC4wOSk7ZmlsbDojRjZGNUYwO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLmxhYmVsVGV4dCwjZ3VpZGUtZGlhZ3JhbS1yMXYgLmxhYmVsVGV4dCZndDt0c3BhbntmaWxsOiMxRDFDMTk7c3Ryb2tlOm5vbmU7fSNndWlkZS1kaWFncmFtLXIxdiAubG9vcFRleHQsI2d1aWRlLWRpYWdyYW0tcjF2IC5sb29wVGV4dCZndDt0c3BhbntmaWxsOiMxRDFDMTk7c3Ryb2tlOm5vbmU7fSNndWlkZS1kaWFncmFtLXIxdiAubG9vcExpbmV7c3Ryb2tlLXdpZHRoOjJweDtzdHJva2UtZGFzaGFycmF5OjIsMjtzdHJva2U6cmdiYSg0Myw0MSwzMiwuMDkpO2ZpbGw6cmdiYSg0Myw0MSwzMiwuMDkpO30jZ3VpZGUtZGlhZ3JhbS1yMXYgLm5vdGV7c3Ryb2tlOmhzbCg1Mi42ODI5MjY4MjkzLCA2MCUsIDczLjkyMTU2ODYyNzUlKTtmaWxsOiNmZmY1YWQ7fSNndWlkZS1kaWFncmFtLXIxdiAubm90ZVRleHQsI2d1aWRlLWRpYWdyYW0tcjF2IC5ub3RlVGV4dCZndDt0c3BhbntmaWxsOiMzMzM7c3Ryb2tlOm5vbmU7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0aXZhdGlvbjB7ZmlsbDojRTdFQ0U1O3N0cm9rZTpoc2woMTAyLjg1NzE0Mjg1NzEsIDE1LjU1NTU1NTU1NTYlLCA4MS4xNzY0NzA1ODgyJSk7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0aXZhdGlvbjF7ZmlsbDojRTdFQ0U1O3N0cm9rZTpoc2woMTAyLjg1NzE0Mjg1NzEsIDE1LjU1NTU1NTU1NTYlLCA4MS4xNzY0NzA1ODgyJSk7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0aXZhdGlvbjJ7ZmlsbDojRTdFQ0U1O3N0cm9rZTpoc2woMTAyLjg1NzE0Mjg1NzEsIDE1LjU1NTU1NTU1NTYlLCA4MS4xNzY0NzA1ODgyJSk7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0b3JQb3B1cE1lbnV7cG9zaXRpb246YWJzb2x1dGU7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0b3JQb3B1cE1lbnVQYW5lbHtwb3NpdGlvbjphYnNvbHV0ZTtmaWxsOiNGQkZCRjg7Ym94LXNoYWRvdzowcHggOHB4IDE2cHggMHB4IHJnYmEoMCwwLDAsMC4yKTtmaWx0ZXI6ZHJvcC1zaGFkb3coM3B4IDVweCAycHggcmdiKDAgMCAwIC8gMC40KSk7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0b3ItbWFuIGxpbmV7c3Ryb2tlOnJnYmEoNDMsNDEsMzIsLjA5KTtmaWxsOiNGQkZCRjg7fSNndWlkZS1kaWFncmFtLXIxdiAuYWN0b3ItbWFuIGNpcmNsZSwjZ3VpZGUtZGlhZ3JhbS1yMXYgbGluZXtzdHJva2U6cmdiYSg0Myw0MSwzMiwuMDkpO2ZpbGw6I0ZCRkJGODtzdHJva2Utd2lkdGg6MnB4O30jZ3VpZGUtZGlhZ3JhbS1yMXYgOnJvb3R7LS1tZXJtYWlkLWZvbnQtZmFtaWx5OnN5c3RlbS11aSwtYXBwbGUtc3lzdGVtLHNhbnMtc2VyaWY7fTwvc3R5bGU+PGcvPjxkZWZzPjxzeW1ib2wgaWQ9ImNvbXB1dGVyIiB3aWR0aD0iMjQiIGhlaWdodD0iMjQiPjxwYXRoIHRyYW5zZm9ybT0ic2NhbGUoLjUpIiBkPSJNMiAydjEzaDIwdi0xM2gtMjB6bTE4IDExaC0xNnYtOWgxNnY5em0tMTAuMjI4IDZsLjQ2Ni0xaDMuNTI0bC40NjcgMWgtNC40NTd6bTE0LjIyOCAzaC0yNGwyLTZoMi4xMDRsLTEuMzMgNGgxOC40NWwtMS4yOTctNGgyLjA3M2wyIDZ6bS01LTEwaC0xNHYtN2gxNHY3eiIvPjwvc3ltYm9sPjwvZGVmcz48ZGVmcz48c3ltYm9sIGlkPSJkYXRhYmFzZSIgZmlsbC1ydWxlPSJldmVub2RkIiBjbGlwLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIHRyYW5zZm9ybT0ic2NhbGUoLjUpIiBkPSJNMTIuMjU4LjAwMWwuMjU2LjAwNC4yNTUuMDA1LjI1My4wMDguMjUxLjAxLjI0OS4wMTIuMjQ3LjAxNS4yNDYuMDE2LjI0Mi4wMTkuMjQxLjAyLjIzOS4wMjMuMjM2LjAyNC4yMzMuMDI3LjIzMS4wMjguMjI5LjAzMS4yMjUuMDMyLjIyMy4wMzQuMjIuMDM2LjIxNy4wMzguMjE0LjA0LjIxMS4wNDEuMjA4LjA0My4yMDUuMDQ1LjIwMS4wNDYuMTk4LjA0OC4xOTQuMDUuMTkxLjA1MS4xODcuMDUzLjE4My4wNTQuMTguMDU2LjE3NS4wNTcuMTcyLjA1OS4xNjguMDYuMTYzLjA2MS4xNi4wNjMuMTU1LjA2NC4xNS4wNjYuMDc0LjAzMy4wNzMuMDMzLjA3MS4wMzQuMDcuMDM0LjA2OS4wMzUuMDY4LjAzNS4wNjcuMDM1LjA2Ni4wMzUuMDY0LjAzNi4wNjQuMDM2LjA2Mi4wMzYuMDYuMDM2LjA2LjAzNy4wNTguMDM3LjA1OC4wMzcuMDU1LjAzOC4wNTUuMDM4LjA1My4wMzguMDUyLjAzOC4wNTEuMDM5LjA1LjAzOS4wNDguMDM5LjA0Ny4wMzkuMDQ1LjA0LjA0NC4wNC4wNDMuMDQuMDQxLjA0LjA0LjA0MS4wMzkuMDQxLjAzNy4wNDEuMDM2LjA0MS4wMzQuMDQxLjAzMy4wNDIuMDMyLjA0Mi4wMy4wNDIuMDI5LjA0Mi4wMjcuMDQyLjAyNi4wNDMuMDI0LjA0My4wMjMuMDQzLjAyMS4wNDMuMDIuMDQzLjAxOC4wNDQuMDE3LjA0My4wMTUuMDQ0LjAxMy4wNDQuMDEyLjA0NC4wMTEuMDQ1LjAwOS4wNDQuMDA3LjA0NS4wMDYuMDQ1LjAwNC4wNDUuMDAyLjA0NS4wMDEuMDQ1djE3bC0uMDAxLjA0NS0uMDAyLjA0NS0uMDA0LjA0NS0uMDA2LjA0NS0uMDA3LjA0NS0uMDA5LjA0NC0uMDExLjA0NS0uMDEyLjA0NC0uMDEzLjA0NC0uMDE1LjA0NC0uMDE3LjA0My0uMDE4LjA0NC0uMDIuMDQzLS4wMjEuMDQzLS4wMjMuMDQzLS4wMjQuMDQzLS4wMjYuMDQzLS4wMjcuMDQyLS4wMjkuMDQyLS4wMy4wNDItLjAzMi4wNDItLjAzMy4wNDItLjAzNC4wNDEtLjAzNi4wNDEtLjAzNy4wNDEtLjAzOS4wNDEtLjA0LjA0MS0uMDQxLjA0LS4wNDMuMDQtLjA0NC4wNC0uMDQ1LjA0LS4wNDcuMDM5LS4wNDguMDM5LS4wNS4wMzktLjA1MS4wMzktLjA1Mi4wMzgtLjA1My4wMzgtLjA1NS4wMzgtLjA1NS4wMzgtLjA1OC4wMzctLjA1OC4wMzctLjA2LjAzNy0uMDYuMDM2LS4wNjIuMDM2LS4wNjQuMDM2LS4wNjQuMDM2LS4wNjYuMDM1LS4wNjcuMDM1LS4wNjguMDM1LS4wNjkuMDM1LS4wNy4wMzQtLjA3MS4wMzQtLjA3My4wMzMtLjA3NC4wMzMtLjE1LjA2Ni0uMTU1LjA2NC0uMTYuMDYzLS4xNjMuMDYxLS4xNjguMDYtLjE3Mi4wNTktLjE3NS4wNTctLjE4LjA1Ni0uMTgzLjA1NC0uMTg3LjA1My0uMTkxLjA1MS0uMTk0LjA1LS4xOTguMDQ4LS4yMDEuMDQ2LS4yMDUuMDQ1LS4yMDguMDQzLS4yMTEuMDQxLS4yMTQuMDQtLjIxNy4wMzgtLjIyLjAzNi0uMjIzLjAzNC0uMjI1LjAzMi0uMjI5LjAzMS0uMjMxLjAyOC0uMjMzLjAyNy0uMjM2LjAyNC0uMjM5LjAyMy0uMjQxLjAyLS4yNDIuMDE5LS4yNDYuMDE2LS4yNDcuMDE1LS4yNDkuMDEyLS4yNTEuMDEtLjI1My4wMDgtLjI1NS4wMDUtLjI1Ni4wMDQtLjI1OC4wMDEtLjI1OC0uMDAxLS4yNTYtLjAwNC0uMjU1LS4wMDUtLjI1My0uMDA4LS4yNTEtLjAxLS4yNDktLjAxMi0uMjQ3LS4wMTUtLjI0NS0uMDE2LS4yNDMtLjAxOS0uMjQxLS4wMi0uMjM4LS4wMjMtLjIzNi0uMDI0LS4yMzQtLjAyNy0uMjMxLS4wMjgtLjIyOC0uMDMxLS4yMjYtLjAzMi0uMjIzLS4wMzQtLjIyLS4wMzYtLjIxNy0uMDM4LS4yMTQtLjA0LS4yMTEtLjA0MS0uMjA4LS4wNDMtLjIwNC0uMDQ1LS4yMDEtLjA0Ni0uMTk4LS4wNDgtLjE5NS0uMDUtLjE5LS4wNTEtLjE4Ny0uMDUzLS4xODQtLjA1NC0uMTc5LS4wNTYtLjE3Ni0uMDU3LS4xNzItLjA1OS0uMTY3LS4wNi0uMTY0LS4wNjEtLjE1OS0uMDYzLS4xNTUtLjA2NC0uMTUxLS4wNjYtLjA3NC0uMDMzLS4wNzItLjAzMy0uMDcyLS4wMzQtLjA3LS4wMzQtLjA2OS0uMDM1LS4wNjgtLjAzNS0uMDY3LS4wMzUtLjA2Ni0uMDM1LS4wNjQtLjAzNi0uMDYzLS4wMzYtLjA2Mi0uMDM2LS4wNjEtLjAzNi0uMDYtLjAzNy0uMDU4LS4wMzctLjA1Ny0uMDM3LS4wNTYtLjAzOC0uMDU1LS4wMzgtLjA1My0uMDM4LS4wNTItLjAzOC0uMDUxLS4wMzktLjA0OS0uMDM5LS4wNDktLjAzOS0uMDQ2LS4wMzktLjA0Ni0uMDQtLjA0NC0uMDQtLjA0My0uMDQtLjA0MS0uMDQtLjA0LS4wNDEtLjAzOS0uMDQxLS4wMzctLjA0MS0uMDM2LS4wNDEtLjAzNC0uMDQxLS4wMzMtLjA0Mi0uMDMyLS4wNDItLjAzLS4wNDItLjAyOS0uMDQyLS4wMjctLjA0Mi0uMDI2LS4wNDMtLjAyNC0uMDQzLS4wMjMtLjA0My0uMDIxLS4wNDMtLjAyLS4wNDMtLjAxOC0uMDQ0LS4wMTctLjA0My0uMDE1LS4wNDQtLjAxMy0uMDQ0LS4wMTItLjA0NC0uMDExLS4wNDUtLjAwOS0uMDQ0LS4wMDctLjA0NS0uMDA2LS4wNDUtLjAwNC0uMDQ1LS4wMDItLjA0NS0uMDAxLS4wNDV2LTE3bC4wMDEtLjA0NS4wMDItLjA0NS4wMDQtLjA0NS4wMDYtLjA0NS4wMDctLjA0NS4wMDktLjA0NC4wMTEtLjA0NS4wMTItLjA0NC4wMTMtLjA0NC4wMTUtLjA0NC4wMTctLjA0My4wMTgtLjA0NC4wMi0uMDQzLjAyMS0uMDQzLjAyMy0uMDQzLjAyNC0uMDQzLjAyNi0uMDQzLjAyNy0uMDQyLjAyOS0uMDQyLjAzLS4wNDIuMDMyLS4wNDIuMDMzLS4wNDIuMDM0LS4wNDEuMDM2LS4wNDEuMDM3LS4wNDEuMDM5LS4wNDEuMDQtLjA0MS4wNDEtLjA0LjA0My0uMDQuMDQ0LS4wNC4wNDYtLjA0LjA0Ni0uMDM5LjA0OS0uMDM5LjA0OS0uMDM5LjA1MS0uMDM5LjA1Mi0uMDM4LjA1My0uMDM4LjA1NS0uMDM4LjA1Ni0uMDM4LjA1Ny0uMDM3LjA1OC0uMDM3LjA2LS4wMzcuMDYxLS4wMzYuMDYyLS4wMzYuMDYzLS4wMzYuMDY0LS4wMzYuMDY2LS4wMzUuMDY3LS4wMzUuMDY4LS4wMzUuMDY5LS4wMzUuMDctLjAzNC4wNzItLjAzNC4wNzItLjAzMy4wNzQtLjAzMy4xNTEtLjA2Ni4xNTUtLjA2NC4xNTktLjA2My4xNjQtLjA2MS4xNjctLjA2LjE3Mi0uMDU5LjE3Ni0uMDU3LjE3OS0uMDU2LjE4NC0uMDU0LjE4Ny0uMDUzLjE5LS4wNTEuMTk1LS4wNS4xOTgtLjA0OC4yMDEtLjA0Ni4yMDQtLjA0NS4yMDgtLjA0My4yMTEtLjA0MS4yMTQtLjA0LjIxNy0uMDM4LjIyLS4wMzYuMjIzLS4wMzQuMjI2LS4wMzIuMjI4LS4wMzEuMjMxLS4wMjguMjM0LS4wMjcuMjM2LS4wMjQuMjM4LS4wMjMuMjQxLS4wMi4yNDMtLjAxOS4yNDUtLjAxNi4yNDctLjAxNS4yNDktLjAxMi4yNTEtLjAxLjI1My0uMDA4LjI1NS0uMDA1LjI1Ni0uMDA0LjI1OC0uMDAxLjI1OC4wMDF6bS05LjI1OCAyMC40OTl2LjAxbC4wMDEuMDIxLjAwMy4wMjEuMDA0LjAyMi4wMDUuMDIxLjAwNi4wMjIuMDA3LjAyMi4wMDkuMDIzLjAxLjAyMi4wMTEuMDIzLjAxMi4wMjMuMDEzLjAyMy4wMTUuMDIzLjAxNi4wMjQuMDE3LjAyMy4wMTguMDI0LjAxOS4wMjQuMDIxLjAyNC4wMjIuMDI1LjAyMy4wMjQuMDI0LjAyNS4wNTIuMDQ5LjA1Ni4wNS4wNjEuMDUxLjA2Ni4wNTEuMDcuMDUxLjA3NS4wNTEuMDc5LjA1Mi4wODQuMDUyLjA4OC4wNTIuMDkyLjA1Mi4wOTcuMDUyLjEwMi4wNTEuMTA1LjA1Mi4xMS4wNTIuMTE0LjA1MS4xMTkuMDUxLjEyMy4wNTEuMTI3LjA1LjEzMS4wNS4xMzUuMDUuMTM5LjA0OC4xNDQuMDQ5LjE0Ny4wNDcuMTUyLjA0Ny4xNTUuMDQ3LjE2LjA0NS4xNjMuMDQ1LjE2Ny4wNDMuMTcxLjA0My4xNzYuMDQxLjE3OC4wNDEuMTgzLjAzOS4xODcuMDM5LjE5LjAzNy4xOTQuMDM1LjE5Ny4wMzUuMjAyLjAzMy4yMDQuMDMxLjIwOS4wMy4yMTIuMDI5LjIxNi4wMjcuMjE5LjAyNS4yMjIuMDI0LjIyNi4wMjEuMjMuMDIuMjMzLjAxOC4yMzYuMDE2LjI0LjAxNS4yNDMuMDEyLjI0Ni4wMS4yNDkuMDA4LjI1My4wMDUuMjU2LjAwNC4yNTkuMDAxLjI2LS4wMDEuMjU3LS4wMDQuMjU0LS4wMDUuMjUtLjAwOC4yNDctLjAxMS4yNDQtLjAxMi4yNDEtLjAxNC4yMzctLjAxNi4yMzMtLjAxOC4yMzEtLjAyMS4yMjYtLjAyMS4yMjQtLjAyNC4yMi0uMDI2LjIxNi0uMDI3LjIxMi0uMDI4LjIxLS4wMzEuMjA1LS4wMzEuMjAyLS4wMzQuMTk4LS4wMzQuMTk0LS4wMzYuMTkxLS4wMzcuMTg3LS4wMzkuMTgzLS4wNC4xNzktLjA0LjE3NS0uMDQyLjE3Mi0uMDQzLjE2OC0uMDQ0LjE2My0uMDQ1LjE2LS4wNDYuMTU1LS4wNDYuMTUyLS4wNDcuMTQ4LS4wNDguMTQzLS4wNDkuMTM5LS4wNDkuMTM2LS4wNS4xMzEtLjA1LjEyNi0uMDUuMTIzLS4wNTEuMTE4LS4wNTIuMTE0LS4wNTEuMTEtLjA1Mi4xMDYtLjA1Mi4xMDEtLjA1Mi4wOTYtLjA1Mi4wOTItLjA1Mi4wODgtLjA1My4wODMtLjA1MS4wNzktLjA1Mi4wNzQtLjA1Mi4wNy0uMDUxLjA2NS0uMDUxLjA2LS4wNTEuMDU2LS4wNS4wNTEtLjA1LjAyMy0uMDI0LjAyMy0uMDI1LjAyMS0uMDI0LjAyLS4wMjQuMDE5LS4wMjQuMDE4LS4wMjQuMDE3LS4wMjQuMDE1LS4wMjMuMDE0LS4wMjQuMDEzLS4wMjMuMDEyLS4wMjMuMDEtLjAyMy4wMS0uMDIyLjAwOC0uMDIyLjAwNi0uMDIyLjAwNi0uMDIyLjAwNC0uMDIyLjAwNC0uMDIxLjAwMS0uMDIxLjAwMS0uMDIxdi00LjEyN2wtLjA3Ny4wNTUtLjA4LjA1My0uMDgzLjA1NC0uMDg1LjA1My0uMDg3LjA1Mi0uMDkuMDUyLS4wOTMuMDUxLS4wOTUuMDUtLjA5Ny4wNS0uMS4wNDktLjEwMi4wNDktLjEwNS4wNDgtLjEwNi4wNDctLjEwOS4wNDctLjExMS4wNDYtLjExNC4wNDUtLjExNS4wNDUtLjExOC4wNDQtLjEyLjA0My0uMTIyLjA0Mi0uMTI0LjA0Mi0uMTI2LjA0MS0uMTI4LjA0LS4xMy4wNC0uMTMyLjAzOC0uMTM0LjAzOC0uMTM1LjAzNy0uMTM4LjAzNy0uMTM5LjAzNS0uMTQyLjAzNS0uMTQzLjAzNC0uMTQ0LjAzMy0uMTQ3LjAzMi0uMTQ4LjAzMS0uMTUuMDMtLjE1MS4wMy0uMTUzLjAyOS0uMTU0LjAyNy0uMTU2LjAyNy0uMTU4LjAyNi0uMTU5LjAyNS0uMTYxLjAyNC0uMTYyLjAyMy0uMTYzLjAyMi0uMTY1LjAyMS0uMTY2LjAyLS4xNjcuMDE5LS4xNjkuMDE4LS4xNjkuMDE3LS4xNzEuMDE2LS4xNzMuMDE1LS4xNzMuMDE0LS4xNzUuMDEzLS4xNzUuMDEyLS4xNzcuMDExLS4xNzguMDEtLjE3OS4wMDgtLjE3OS4wMDgtLjE4MS4wMDYtLjE4Mi4wMDUtLjE4Mi4wMDQtLjE4NC4wMDMtLjE4NC4wMDJoLS4zN2wtLjE4NC0uMDAyLS4xODQtLjAwMy0uMTgyLS4wMDQtLjE4Mi0uMDA1LS4xODEtLjAwNi0uMTc5LS4wMDgtLjE3OS0uMDA4LS4xNzgtLjAxLS4xNzYtLjAxMS0uMTc2LS4wMTItLjE3NS0uMDEzLS4xNzMtLjAxNC0uMTcyLS4wMTUtLjE3MS0uMDE2LS4xNy0uMDE3LS4xNjktLjAxOC0uMTY3LS4wMTktLjE2Ni0uMDItLjE2NS0uMDIxLS4xNjMtLjAyMi0uMTYyLS4wMjMtLjE2MS0uMDI0LS4xNTktLjAyNS0uMTU3LS4wMjYtLjE1Ni0uMDI3LS4xNTUtLjAyNy0uMTUzLS4wMjktLjE1MS0uMDMtLjE1LS4wMy0uMTQ4LS4wMzEtLjE0Ni0uMDMyLS4xNDUtLjAzMy0uMTQzLS4wMzQtLjE0MS0uMDM1LS4xNC0uMDM1LS4xMzctLjAzNy0uMTM2LS4wMzctLjEzNC0uMDM4LS4xMzItLjAzOC0uMTMtLjA0LS4xMjgtLjA0LS4xMjYtLjA0MS0uMTI0LS4wNDItLjEyMi0uMDQyLS4xMi0uMDQ0LS4xMTctLjA0My0uMTE2LS4wNDUtLjExMy0uMDQ1LS4xMTItLjA0Ni0uMTA5LS4wNDctLjEwNi0uMDQ3LS4xMDUtLjA0OC0uMTAyLS4wNDktLjEtLjA0OS0uMDk3LS4wNS0uMDk1LS4wNS0uMDkzLS4wNTItLjA5LS4wNTEtLjA4Ny0uMDUyLS4wODUtLjA1My0uMDgzLS4wNTQtLjA4LS4wNTQtLjA3Ny0uMDU0djQuMTI3em0wLTUuNjU0di4wMTFsLjAwMS4wMjEuMDAzLjAyMS4wMDQuMDIxLjAwNS4wMjIuMDA2LjAyMi4wMDcuMDIyLjAwOS4wMjIuMDEuMDIyLjAxMS4wMjMuMDEyLjAyMy4wMTMuMDIzLjAxNS4wMjQuMDE2LjAyMy4wMTcuMDI0LjAxOC4wMjQuMDE5LjAyNC4wMjEuMDI0LjAyMi4wMjQuMDIzLjAyNS4wMjQuMDI0LjA1Mi4wNS4wNTYuMDUuMDYxLjA1LjA2Ni4wNTEuMDcuMDUxLjA3NS4wNTIuMDc5LjA1MS4wODQuMDUyLjA4OC4wNTIuMDkyLjA1Mi4wOTcuMDUyLjEwMi4wNTIuMTA1LjA1Mi4xMS4wNTEuMTE0LjA1MS4xMTkuMDUyLjEyMy4wNS4xMjcuMDUxLjEzMS4wNS4xMzUuMDQ5LjEzOS4wNDkuMTQ0LjA0OC4xNDcuMDQ4LjE1Mi4wNDcuMTU1LjA0Ni4xNi4wNDUuMTYzLjA0NS4xNjcuMDQ0LjE3MS4wNDIuMTc2LjA0Mi4xNzguMDQuMTgzLjA0LjE4Ny4wMzguMTkuMDM3LjE5NC4wMzYuMTk3LjAzNC4yMDIuMDMzLjIwNC4wMzIuMjA5LjAzLjIxMi4wMjguMjE2LjAyNy4yMTkuMDI1LjIyMi4wMjQuMjI2LjAyMi4yMy4wMi4yMzMuMDE4LjIzNi4wMTYuMjQuMDE0LjI0My4wMTIuMjQ2LjAxLjI0OS4wMDguMjUzLjAwNi4yNTYuMDAzLjI1OS4wMDEuMjYtLjAwMS4yNTctLjAwMy4yNTQtLjAwNi4yNS0uMDA4LjI0Ny0uMDEuMjQ0LS4wMTIuMjQxLS4wMTUuMjM3LS4wMTYuMjMzLS4wMTguMjMxLS4wMi4yMjYtLjAyMi4yMjQtLjAyNC4yMi0uMDI1LjIxNi0uMDI3LjIxMi0uMDI5LjIxLS4wMy4yMDUtLjAzMi4yMDItLjAzMy4xOTgtLjAzNS4xOTQtLjAzNi4xOTEtLjAzNy4xODctLjAzOS4xODMtLjAzOS4xNzktLjA0MS4xNzUtLjA0Mi4xNzItLjA0My4xNjgtLjA0NC4xNjMtLjA0NS4xNi0uMDQ1LjE1NS0uMDQ3LjE1Mi0uMDQ3LjE0OC0uMDQ4LjE0My0uMDQ4LjEzOS0uMDUuMTM2LS4wNDkuMTMxLS4wNS4xMjYtLjA1MS4xMjMtLjA1MS4xMTgtLjA1MS4xMTQtLjA1Mi4xMS0uMDUyLjEwNi0uMDUyLjEwMS0uMDUyLjA5Ni0uMDUyLjA5Mi0uMDUyLjA4OC0uMDUyLjA4My0uMDUyLjA3OS0uMDUyLjA3NC0uMDUxLjA3LS4wNTIuMDY1LS4wNTEuMDYtLjA1LjA1Ni0uMDUxLjA1MS0uMDQ5LjAyMy0uMDI1LjAyMy0uMDI0LjAyMS0uMDI1LjAyLS4wMjQuMDE5LS4wMjQuMDE4LS4wMjQuMDE3LS4wMjQuMDE1LS4wMjMuMDE0LS4wMjMuMDEzLS4wMjQuMDEyLS4wMjIuMDEtLjAyMy4wMS0uMDIzLjAwOC0uMDIyLjAwNi0uMDIyLjAwNi0uMDIyLjAwNC0uMDIxLjAwNC0uMDIyLjAwMS0uMDIxLjAwMS0uMDIxdi00LjEzOWwtLjA3Ny4wNTQtLjA4LjA1NC0uMDgzLjA1NC0uMDg1LjA1Mi0uMDg3LjA1My0uMDkuMDUxLS4wOTMuMDUxLS4wOTUuMDUxLS4wOTcuMDUtLjEuMDQ5LS4xMDIuMDQ5LS4xMDUuMDQ4LS4xMDYuMDQ3LS4xMDkuMDQ3LS4xMTEuMDQ2LS4xMTQuMDQ1LS4xMTUuMDQ0LS4xMTguMDQ0LS4xMi4wNDQtLjEyMi4wNDItLjEyNC4wNDItLjEyNi4wNDEtLjEyOC4wNC0uMTMuMDM5LS4xMzIuMDM5LS4xMzQuMDM4LS4xMzUuMDM3LS4xMzguMDM2LS4xMzkuMDM2LS4xNDIuMDM1LS4xNDMuMDMzLS4xNDQuMDMzLS4xNDcuMDMzLS4xNDguMDMxLS4xNS4wMy0uMTUxLjAzLS4xNTMuMDI4LS4xNTQuMDI4LS4xNTYuMDI3LS4xNTguMDI2LS4xNTkuMDI1LS4xNjEuMDI0LS4xNjIuMDIzLS4xNjMuMDIyLS4xNjUuMDIxLS4xNjYuMDItLjE2Ny4wMTktLjE2OS4wMTgtLjE2OS4wMTctLjE3MS4wMTYtLjE3My4wMTUtLjE3My4wMTQtLjE3NS4wMTMtLjE3NS4wMTItLjE3Ny4wMTEtLjE3OC4wMDktLjE3OS4wMDktLjE3OS4wMDctLjE4MS4wMDctLjE4Mi4wMDUtLjE4Mi4wMDQtLjE4NC4wMDMtLjE4NC4wMDJoLS4zN2wtLjE4NC0uMDAyLS4xODQtLjAwMy0uMTgyLS4wMDQtLjE4Mi0uMDA1LS4xODEtLjAwNy0uMTc5LS4wMDctLjE3OS0uMDA5LS4xNzgtLjAwOS0uMTc2LS4wMTEtLjE3Ni0uMDEyLS4xNzUtLjAxMy0uMTczLS4wMTQtLjE3Mi0uMDE1LS4xNzEtLjAxNi0uMTctLjAxNy0uMTY5LS4wMTgtLjE2Ny0uMDE5LS4xNjYtLjAyLS4xNjUtLjAyMS0uMTYzLS4wMjItLjE2Mi0uMDIzLS4xNjEtLjAyNC0uMTU5LS4wMjUtLjE1Ny0uMDI2LS4xNTYtLjAyNy0uMTU1LS4wMjgtLjE1My0uMDI4LS4xNTEtLjAzLS4xNS0uMDMtLjE0OC0uMDMxLS4xNDYtLjAzMy0uMTQ1LS4wMzMtLjE0My0uMDMzLS4xNDEtLjAzNS0uMTQtLjAzNi0uMTM3LS4wMzYtLjEzNi0uMDM3LS4xMzQtLjAzOC0uMTMyLS4wMzktLjEzLS4wMzktLjEyOC0uMDQtLjEyNi0uMDQxLS4xMjQtLjA0Mi0uMTIyLS4wNDMtLjEyLS4wNDMtLjExNy0uMDQ0LS4xMTYtLjA0NC0uMTEzLS4wNDYtLjExMi0uMDQ2LS4xMDktLjA0Ni0uMTA2LS4wNDctLjEwNS0uMDQ4LS4xMDItLjA0OS0uMS0uMDQ5LS4wOTctLjA1LS4wOTUtLjA1MS0uMDkzLS4wNTEtLjA5LS4wNTEtLjA4Ny0uMDUzLS4wODUtLjA1Mi0uMDgzLS4wNTQtLjA4LS4wNTQtLjA3Ny0uMDU0djQuMTM5em0wLTUuNjY2di4wMTFsLjAwMS4wMi4wMDMuMDIyLjAwNC4wMjEuMDA1LjAyMi4wMDYuMDIxLjAwNy4wMjIuMDA5LjAyMy4wMS4wMjIuMDExLjAyMy4wMTIuMDIzLjAxMy4wMjMuMDE1LjAyMy4wMTYuMDI0LjAxNy4wMjQuMDE4LjAyMy4wMTkuMDI0LjAyMS4wMjUuMDIyLjAyNC4wMjMuMDI0LjAyNC4wMjUuMDUyLjA1LjA1Ni4wNS4wNjEuMDUuMDY2LjA1MS4wNy4wNTEuMDc1LjA1Mi4wNzkuMDUxLjA4NC4wNTIuMDg4LjA1Mi4wOTIuMDUyLjA5Ny4wNTIuMTAyLjA1Mi4xMDUuMDUxLjExLjA1Mi4xMTQuMDUxLjExOS4wNTEuMTIzLjA1MS4xMjcuMDUuMTMxLjA1LjEzNS4wNS4xMzkuMDQ5LjE0NC4wNDguMTQ3LjA0OC4xNTIuMDQ3LjE1NS4wNDYuMTYuMDQ1LjE2My4wNDUuMTY3LjA0My4xNzEuMDQzLjE3Ni4wNDIuMTc4LjA0LjE4My4wNC4xODcuMDM4LjE5LjAzNy4xOTQuMDM2LjE5Ny4wMzQuMjAyLjAzMy4yMDQuMDMyLjIwOS4wMy4yMTIuMDI4LjIxNi4wMjcuMjE5LjAyNS4yMjIuMDI0LjIyNi4wMjEuMjMuMDIuMjMzLjAxOC4yMzYuMDE3LjI0LjAxNC4yNDMuMDEyLjI0Ni4wMS4yNDkuMDA4LjI1My4wMDYuMjU2LjAwMy4yNTkuMDAxLjI2LS4wMDEuMjU3LS4wMDMuMjU0LS4wMDYuMjUtLjAwOC4yNDctLjAxLjI0NC0uMDEzLjI0MS0uMDE0LjIzNy0uMDE2LjIzMy0uMDE4LjIzMS0uMDIuMjI2LS4wMjIuMjI0LS4wMjQuMjItLjAyNS4yMTYtLjAyNy4yMTItLjAyOS4yMS0uMDMuMjA1LS4wMzIuMjAyLS4wMzMuMTk4LS4wMzUuMTk0LS4wMzYuMTkxLS4wMzcuMTg3LS4wMzkuMTgzLS4wMzkuMTc5LS4wNDEuMTc1LS4wNDIuMTcyLS4wNDMuMTY4LS4wNDQuMTYzLS4wNDUuMTYtLjA0NS4xNTUtLjA0Ny4xNTItLjA0Ny4xNDgtLjA0OC4xNDMtLjA0OS4xMzktLjA0OS4xMzYtLjA0OS4xMzEtLjA1MS4xMjYtLjA1LjEyMy0uMDUxLjExOC0uMDUyLjExNC0uMDUxLjExLS4wNTIuMTA2LS4wNTIuMTAxLS4wNTIuMDk2LS4wNTIuMDkyLS4wNTIuMDg4LS4wNTIuMDgzLS4wNTIuMDc5LS4wNTIuMDc0LS4wNTIuMDctLjA1MS4wNjUtLjA1MS4wNi0uMDUxLjA1Ni0uMDUuMDUxLS4wNDkuMDIzLS4wMjUuMDIzLS4wMjUuMDIxLS4wMjQuMDItLjAyNC4wMTktLjAyNC4wMTgtLjAyNC4wMTctLjAyNC4wMTUtLjAyMy4wMTQtLjAyNC4wMTMtLjAyMy4wMTItLjAyMy4wMS0uMDIyLjAxLS4wMjMuMDA4LS4wMjIuMDA2LS4wMjIuMDA2LS4wMjIuMDA0LS4wMjIuMDA0LS4wMjEuMDAxLS4wMjEuMDAxLS4wMjF2LTQuMTUzbC0uMDc3LjA1NC0uMDguMDU0LS4wODMuMDUzLS4wODUuMDUzLS4wODcuMDUzLS4wOS4wNTEtLjA5My4wNTEtLjA5NS4wNTEtLjA5Ny4wNS0uMS4wNDktLjEwMi4wNDgtLjEwNS4wNDgtLjEwNi4wNDgtLjEwOS4wNDYtLjExMS4wNDYtLjExNC4wNDYtLjExNS4wNDQtLjExOC4wNDQtLjEyLjA0My0uMTIyLjA0My0uMTI0LjA0Mi0uMTI2LjA0MS0uMTI4LjA0LS4xMy4wMzktLjEzMi4wMzktLjEzNC4wMzgtLjEzNS4wMzctLjEzOC4wMzYtLjEzOS4wMzYtLjE0Mi4wMzQtLjE0My4wMzQtLjE0NC4wMzMtLjE0Ny4wMzItLjE0OC4wMzItLjE1LjAzLS4xNTEuMDMtLjE1My4wMjgtLjE1NC4wMjgtLjE1Ni4wMjctLjE1OC4wMjYtLjE1OS4wMjQtLjE2MS4wMjQtLjE2Mi4wMjMtLjE2My4wMjMtLjE2NS4wMjEtLjE2Ni4wMi0uMTY3LjAxOS0uMTY5LjAxOC0uMTY5LjAxNy0uMTcxLjAxNi0uMTczLjAxNS0uMTczLjAxNC0uMTc1LjAxMy0uMTc1LjAxMi0uMTc3LjAxLS4xNzguMDEtLjE3OS4wMDktLjE3OS4wMDctLjE4MS4wMDYtLjE4Mi4wMDYtLjE4Mi4wMDQtLjE4NC4wMDMtLjE4NC4wMDEtLjE4NS4wMDEtLjE4NS0uMDAxLS4xODQtLjAwMS0uMTg0LS4wMDMtLjE4Mi0uMDA0LS4xODItLjAwNi0uMTgxLS4wMDYtLjE3OS0uMDA3LS4xNzktLjAwOS0uMTc4LS4wMS0uMTc2LS4wMS0uMTc2LS4wMTItLjE3NS0uMDEzLS4xNzMtLjAxNC0uMTcyLS4wMTUtLjE3MS0uMDE2LS4xNy0uMDE3LS4xNjktLjAxOC0uMTY3LS4wMTktLjE2Ni0uMDItLjE2NS0uMDIxLS4xNjMtLjAyMy0uMTYyLS4wMjMtLjE2MS0uMDI0LS4xNTktLjAyNC0uMTU3LS4wMjYtLjE1Ni0uMDI3LS4xNTUtLjAyOC0uMTUzLS4wMjgtLjE1MS0uMDMtLjE1LS4wMy0uMTQ4LS4wMzItLjE0Ni0uMDMyLS4xNDUtLjAzMy0uMTQzLS4wMzQtLjE0MS0uMDM0LS4xNC0uMDM2LS4xMzctLjAzNi0uMTM2LS4wMzctLjEzNC0uMDM4LS4xMzItLjAzOS0uMTMtLjAzOS0uMTI4LS4wNDEtLjEyNi0uMDQxLS4xMjQtLjA0MS0uMTIyLS4wNDMtLjEyLS4wNDMtLjExNy0uMDQ0LS4xMTYtLjA0NC0uMTEzLS4wNDYtLjExMi0uMDQ2LS4xMDktLjA0Ni0uMTA2LS4wNDgtLjEwNS0uMDQ4LS4xMDItLjA0OC0uMS0uMDUtLjA5Ny0uMDQ5LS4wOTUtLjA1MS0uMDkzLS4wNTEtLjA5LS4wNTItLjA4Ny0uMDUyLS4wODUtLjA1My0uMDgzLS4wNTMtLjA4LS4wNTQtLjA3Ny0uMDU0djQuMTUzem04Ljc0LTguMTc5bC0uMjU3LjAwNC0uMjU0LjAwNS0uMjUuMDA4LS4yNDcuMDExLS4yNDQuMDEyLS4yNDEuMDE0LS4yMzcuMDE2LS4yMzMuMDE4LS4yMzEuMDIxLS4yMjYuMDIyLS4yMjQuMDIzLS4yMi4wMjYtLjIxNi4wMjctLjIxMi4wMjgtLjIxLjAzMS0uMjA1LjAzMi0uMjAyLjAzMy0uMTk4LjAzNC0uMTk0LjAzNi0uMTkxLjAzOC0uMTg3LjAzOC0uMTgzLjA0LS4xNzkuMDQxLS4xNzUuMDQyLS4xNzIuMDQzLS4xNjguMDQzLS4xNjMuMDQ1LS4xNi4wNDYtLjE1NS4wNDYtLjE1Mi4wNDgtLjE0OC4wNDgtLjE0My4wNDgtLjEzOS4wNDktLjEzNi4wNS0uMTMxLjA1LS4xMjYuMDUxLS4xMjMuMDUxLS4xMTguMDUxLS4xMTQuMDUyLS4xMS4wNTItLjEwNi4wNTItLjEwMS4wNTItLjA5Ni4wNTItLjA5Mi4wNTItLjA4OC4wNTItLjA4My4wNTItLjA3OS4wNTItLjA3NC4wNTEtLjA3LjA1Mi0uMDY1LjA1MS0uMDYuMDUtLjA1Ni4wNS0uMDUxLjA1LS4wMjMuMDI1LS4wMjMuMDI0LS4wMjEuMDI0LS4wMi4wMjUtLjAxOS4wMjQtLjAxOC4wMjQtLjAxNy4wMjMtLjAxNS4wMjQtLjAxNC4wMjMtLjAxMy4wMjMtLjAxMi4wMjMtLjAxLjAyMy0uMDEuMDIyLS4wMDguMDIyLS4wMDYuMDIzLS4wMDYuMDIxLS4wMDQuMDIyLS4wMDQuMDIxLS4wMDEuMDIxLS4wMDEuMDIxLjAwMS4wMjEuMDAxLjAyMS4wMDQuMDIxLjAwNC4wMjIuMDA2LjAyMS4wMDYuMDIzLjAwOC4wMjIuMDEuMDIyLjAxLjAyMy4wMTIuMDIzLjAxMy4wMjMuMDE0LjAyMy4wMTUuMDI0LjAxNy4wMjMuMDE4LjAyNC4wMTkuMDI0LjAyLjAyNS4wMjEuMDI0LjAyMy4wMjQuMDIzLjAyNS4wNTEuMDUuMDU2LjA1LjA2LjA1LjA2NS4wNTEuMDcuMDUyLjA3NC4wNTEuMDc5LjA1Mi4wODMuMDUyLjA4OC4wNTIuMDkyLjA1Mi4wOTYuMDUyLjEwMS4wNTIuMTA2LjA1Mi4xMS4wNTIuMTE0LjA1Mi4xMTguMDUxLjEyMy4wNTEuMTI2LjA1MS4xMzEuMDUuMTM2LjA1LjEzOS4wNDkuMTQzLjA0OC4xNDguMDQ4LjE1Mi4wNDguMTU1LjA0Ni4xNi4wNDYuMTYzLjA0NS4xNjguMDQzLjE3Mi4wNDMuMTc1LjA0Mi4xNzkuMDQxLjE4My4wNC4xODcuMDM4LjE5MS4wMzguMTk0LjAzNi4xOTguMDM0LjIwMi4wMzMuMjA1LjAzMi4yMS4wMzEuMjEyLjAyOC4yMTYuMDI3LjIyLjAyNi4yMjQuMDIzLjIyNi4wMjIuMjMxLjAyMS4yMzMuMDE4LjIzNy4wMTYuMjQxLjAxNC4yNDQuMDEyLjI0Ny4wMTEuMjUuMDA4LjI1NC4wMDUuMjU3LjAwNC4yNi4wMDEuMjYtLjAwMS4yNTctLjAwNC4yNTQtLjAwNS4yNS0uMDA4LjI0Ny0uMDExLjI0NC0uMDEyLjI0MS0uMDE0LjIzNy0uMDE2LjIzMy0uMDE4LjIzMS0uMDIxLjIyNi0uMDIyLjIyNC0uMDIzLjIyLS4wMjYuMjE2LS4wMjcuMjEyLS4wMjguMjEtLjAzMS4yMDUtLjAzMi4yMDItLjAzMy4xOTgtLjAzNC4xOTQtLjAzNi4xOTEtLjAzOC4xODctLjAzOC4xODMtLjA0LjE3OS0uMDQxLjE3NS0uMDQyLjE3Mi0uMDQzLjE2OC0uMDQzLjE2My0uMDQ1LjE2LS4wNDYuMTU1LS4wNDYuMTUyLS4wNDguMTQ4LS4wNDguMTQzLS4wNDguMTM5LS4wNDkuMTM2LS4wNS4xMzEtLjA1LjEyNi0uMDUxLjEyMy0uMDUxLjExOC0uMDUxLjExNC0uMDUyLjExLS4wNTIuMTA2LS4wNTIuMTAxLS4wNTIuMDk2LS4wNTIuMDkyLS4wNTIuMDg4LS4wNTIuMDgzLS4wNTIuMDc5LS4wNTIuMDc0LS4wNTEuMDctLjA1Mi4wNjUtLjA1MS4wNi0uMDUuMDU2LS4wNS4wNTEtLjA1LjAyMy0uMDI1LjAyMy0uMDI0LjAyMS0uMDI0LjAyLS4wMjUuMDE5LS4wMjQuMDE4LS4wMjQuMDE3LS4wMjMuMDE1LS4wMjQuMDE0LS4wMjMuMDEzLS4wMjMuMDEyLS4wMjMuMDEtLjAyMy4wMS0uMDIyLjAwOC0uMDIyLjAwNi0uMDIzLjAwNi0uMDIxLjAwNC0uMDIyLjAwNC0uMDIxLjAwMS0uMDIxLjAwMS0uMDIxLS4wMDEtLjAyMS0uMDAxLS4wMjEtLjAwNC0uMDIxLS4wMDQtLjAyMi0uMDA2LS4wMjEtLjAwNi0uMDIzLS4wMDgtLjAyMi0uMDEtLjAyMi0uMDEtLjAyMy0uMDEyLS4wMjMtLjAxMy0uMDIzLS4wMTQtLjAyMy0uMDE1LS4wMjQtLjAxNy0uMDIzLS4wMTgtLjAyNC0uMDE5LS4wMjQtLjAyLS4wMjUtLjAyMS0uMDI0LS4wMjMtLjAyNC0uMDIzLS4wMjUtLjA1MS0uMDUtLjA1Ni0uMDUtLjA2LS4wNS0uMDY1LS4wNTEtLjA3LS4wNTItLjA3NC0uMDUxLS4wNzktLjA1Mi0uMDgzLS4wNTItLjA4OC0uMDUyLS4wOTItLjA1Mi0uMDk2LS4wNTItLjEwMS0uMDUyLS4xMDYtLjA1Mi0uMTEtLjA1Mi0uMTE0LS4wNTItLjExOC0uMDUxLS4xMjMtLjA1MS0uMTI2LS4wNTEtLjEzMS0uMDUtLjEzNi0uMDUtLjEzOS0uMDQ5LS4xNDMtLjA0OC0uMTQ4LS4wNDgtLjE1Mi0uMDQ4LS4xNTUtLjA0Ni0uMTYtLjA0Ni0uMTYzLS4wNDUtLjE2OC0uMDQzLS4xNzItLjA0My0uMTc1LS4wNDItLjE3OS0uMDQxLS4xODMtLjA0LS4xODctLjAzOC0uMTkxLS4wMzgtLjE5NC0uMDM2LS4xOTgtLjAzNC0uMjAyLS4wMzMtLjIwNS0uMDMyLS4yMS0uMDMxLS4yMTItLjAyOC0uMjE2LS4wMjctLjIyLS4wMjYtLjIyNC0uMDIzLS4yMjYtLjAyMi0uMjMxLS4wMjEtLjIzMy0uMDE4LS4yMzctLjAxNi0uMjQxLS4wMTQtLjI0NC0uMDEyLS4yNDctLjAxMS0uMjUtLjAwOC0uMjU0LS4wMDUtLjI1Ny0uMDA0LS4yNi0uMDAxLS4yNi4wMDF6Ii8+PC9zeW1ib2w+PC9kZWZzPjxkZWZzPjxzeW1ib2wgaWQ9ImNsb2NrIiB3aWR0aD0iMjQiIGhlaWdodD0iMjQiPjxwYXRoIHRyYW5zZm9ybT0ic2NhbGUoLjUpIiBkPSJNMTIgMmM1LjUxNCAwIDEwIDQuNDg2IDEwIDEwcy00LjQ4NiAxMC0xMCAxMC0xMC00LjQ4Ni0xMC0xMCA0LjQ4Ni0xMCAxMC0xMHptMC0yYy02LjYyNyAwLTEyIDUuMzczLTEyIDEyczUuMzczIDEyIDEyIDEyIDEyLTUuMzczIDEyLTEyLTUuMzczLTEyLTEyLTEyem01Ljg0OCAxMi40NTljLjIwMi4wMzguMjAyLjMzMy4wMDEuMzcyLTEuOTA3LjM2MS02LjA0NSAxLjExMS02LjU0NyAxLjExMS0uNzE5IDAtMS4zMDEtLjU4Mi0xLjMwMS0xLjMwMSAwLS41MTIuNzctNS40NDcgMS4xMjUtNy40NDUuMDM0LS4xOTIuMzEyLS4xODEuMzQzLjAxNGwuOTg1IDYuMjM4IDUuMzk0IDEuMDExeiIvPjwvc3ltYm9sPjwvZGVmcz48ZGVmcz48bWFya2VyIGlkPSJhcnJvd2hlYWQiIHJlZlg9IjcuOSIgcmVmWT0iNSIgbWFya2VyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBtYXJrZXJXaWR0aD0iMTIiIG1hcmtlckhlaWdodD0iMTIiIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj48cGF0aCBkPSJNIC0xIDAgTCAxMCA1IEwgMCAxMCB6Ii8+PC9tYXJrZXI+PC9kZWZzPjxkZWZzPjxtYXJrZXIgaWQ9ImNyb3NzaGVhZCIgbWFya2VyV2lkdGg9IjE1IiBtYXJrZXJIZWlnaHQ9IjgiIG9yaWVudD0iYXV0byIgcmVmWD0iNCIgcmVmWT0iNC41Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMXB0IiBkPSJNIDEsMiBMIDYsNyBNIDYsMiBMIDEsNyIgc3R5bGU9InN0cm9rZS1kYXNoYXJyYXk6IDAsIDA7Ii8+PC9tYXJrZXI+PC9kZWZzPjxkZWZzPjxtYXJrZXIgaWQ9ImZpbGxlZC1oZWFkIiByZWZYPSIxNS41IiByZWZZPSI3IiBtYXJrZXJXaWR0aD0iMjAiIG1hcmtlckhlaWdodD0iMjgiIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTSAxOCw3IEw5LDEzIEwxNCw3IEw5LDEgWiIvPjwvbWFya2VyPjwvZGVmcz48ZGVmcz48bWFya2VyIGlkPSJzZXF1ZW5jZW51bWJlciIgcmVmWD0iMTUiIHJlZlk9IjE1IiBtYXJrZXJXaWR0aD0iNjAiIG1hcmtlckhlaWdodD0iNDAiIG9yaWVudD0iYXV0byI+PGNpcmNsZSBjeD0iMTUiIGN5PSIxNSIgcj0iNiIvPjwvbWFya2VyPjwvZGVmcz48dGV4dCB4PSIyMTMiIHk9IjgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgY2xhc3M9Im1lc3NhZ2VUZXh0IiBkeT0iMWVtIiBzdHlsZT0iZm9udC1mYW1pbHk6IHN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgc2Fucy1zZXJpZjsgZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogNDAwOyIgZGF0YS1ndWlkZS1hY3RpdmU9InRydWUiPuS/neWtmOatpemqpOS4juivt+axguWPtyBLPC90ZXh0PjxsaW5lIHgxPSI3NiIgeTE9IjExOSIgeDI9IjM0OSIgeTI9IjExOSIgY2xhc3M9Im1lc3NhZ2VMaW5lMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9Im5vbmUiIG1hcmtlci1lbmQ9InVybCgjYXJyb3doZWFkKSIgc3R5bGU9ImZpbGw6IG5vbmU7IiBkYXRhLWd1aWRlLWxpbmUtYWN0aXZlPSJ0cnVlIi8+PHRleHQgeD0iMzEzIiB5PSIxMzQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGRvbWluYW50LWJhc2VsaW5lPSJtaWRkbGUiIGFsaWdubWVudC1iYXNlbGluZT0ibWlkZGxlIiBjbGFzcz0ibWVzc2FnZVRleHQiIGR5PSIxZW0iIHN0eWxlPSJmb250LWZhbWlseTogc3lzdGVtLXVpLCAtYXBwbGUtc3lzdGVtLCBzYW5zLXNlcmlmOyBmb250LXNpemU6IDE2cHg7IGZvbnQtd2VpZ2h0OiA0MDA7IiBkYXRhLWd1aWRlLWFjdGl2ZT0iZmFsc2UiPueUqCBLIOWIm+W7uuiNieeovzwvdGV4dD48bGluZSB4MT0iNzYiIHkxPSIxNzMiIHgyPSI1NDkiIHkyPSIxNzMiIGNsYXNzPSJtZXNzYWdlTGluZTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJub25lIiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93aGVhZCkiIHN0eWxlPSJmaWxsOiBub25lOyIgZGF0YS1ndWlkZS1saW5lLWFjdGl2ZT0iZmFsc2UiLz48dGV4dCB4PSI1NTQiIHk9IjE4OCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgYWxpZ25tZW50LWJhc2VsaW5lPSJtaWRkbGUiIGNsYXNzPSJtZXNzYWdlVGV4dCIgZHk9IjFlbSIgc3R5bGU9ImZvbnQtZmFtaWx5OiBzeXN0ZW0tdWksIC1hcHBsZS1zeXN0ZW0sIHNhbnMtc2VyaWY7IGZvbnQtc2l6ZTogMTZweDsgZm9udC13ZWlnaHQ6IDQwMDsiIGRhdGEtZ3VpZGUtYWN0aXZlPSJmYWxzZSI+5bey55Sf5oiQIFdPLTA0Mu+8jOWTjeW6lOS4ouWksTwvdGV4dD48cGF0aCBkPSJNIDU1NCwyMjcgQyA2MTQsMjE3IDYxNCwyNTcgNTU0LDI0NyIgY2xhc3M9Im1lc3NhZ2VMaW5lMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9Im5vbmUiIG1hcmtlci1lbmQ9InVybCgjYXJyb3doZWFkKSIgc3R5bGU9ImZpbGw6IG5vbmU7IiBkYXRhLWd1aWRlLWxpbmUtYWN0aXZlPSJmYWxzZSIvPjx0ZXh0IHg9IjIxMyIgeT0iMjcyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgY2xhc3M9Im1lc3NhZ2VUZXh0IiBkeT0iMWVtIiBzdHlsZT0iZm9udC1mYW1pbHk6IHN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgc2Fucy1zZXJpZjsgZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogNDAwOyIgZGF0YS1ndWlkZS1hY3RpdmU9ImZhbHNlIj7ph43lkK/lkI7pooblj5bov4fmnJ/mraXpqqTvvIzor7vlh7ogSzwvdGV4dD48bGluZSB4MT0iNzYiIHkxPSIzMTEiIHgyPSIzNDkiIHkyPSIzMTEiIGNsYXNzPSJtZXNzYWdlTGluZTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJub25lIiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93aGVhZCkiIHN0eWxlPSJmaWxsOiBub25lOyIgZGF0YS1ndWlkZS1saW5lLWFjdGl2ZT0iZmFsc2UiLz48dGV4dCB4PSIzMTMiIHk9IjMyNiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgYWxpZ25tZW50LWJhc2VsaW5lPSJtaWRkbGUiIGNsYXNzPSJtZXNzYWdlVGV4dCIgZHk9IjFlbSIgc3R5bGU9ImZvbnQtZmFtaWx5OiBzeXN0ZW0tdWksIC1hcHBsZS1zeXN0ZW0sIHNhbnMtc2VyaWY7IGZvbnQtc2l6ZTogMTZweDsgZm9udC13ZWlnaHQ6IDQwMDsiIGRhdGEtZ3VpZGUtYWN0aXZlPSJmYWxzZSI+55SoIEsg5p+l6K+i5Y6f5Y2VPC90ZXh0PjxsaW5lIHgxPSI3NiIgeTE9IjM2NSIgeDI9IjU0OSIgeTI9IjM2NSIgY2xhc3M9Im1lc3NhZ2VMaW5lMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9Im5vbmUiIG1hcmtlci1lbmQ9InVybCgjYXJyb3doZWFkKSIgc3R5bGU9ImZpbGw6IG5vbmU7IiBkYXRhLWd1aWRlLWxpbmUtYWN0aXZlPSJmYWxzZSIvPjx0ZXh0IHg9IjMxNiIgeT0iMzgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgY2xhc3M9Im1lc3NhZ2VUZXh0IiBkeT0iMWVtIiBzdHlsZT0iZm9udC1mYW1pbHk6IHN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgc2Fucy1zZXJpZjsgZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogNDAwOyIgZGF0YS1ndWlkZS1hY3RpdmU9ImZhbHNlIj7ov5Tlm54gV08tMDQyIOS4juS4muWKoeWtl+autTwvdGV4dD48bGluZSB4MT0iNTUyIiB5MT0iNDE5IiB4Mj0iNzkiIHkyPSI0MTkiIGNsYXNzPSJtZXNzYWdlTGluZTEiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJub25lIiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93aGVhZCkiIHN0eWxlPSJzdHJva2UtZGFzaGFycmF5OiAzLCAzOyBmaWxsOiBub25lOyIgZGF0YS1ndWlkZS1saW5lLWFjdGl2ZT0iZmFsc2UiLz48dGV4dCB4PSIyMTMiIHk9IjQzNCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgYWxpZ25tZW50LWJhc2VsaW5lPSJtaWRkbGUiIGNsYXNzPSJtZXNzYWdlVGV4dCIgZHk9IjFlbSIgc3R5bGU9ImZvbnQtZmFtaWx5OiBzeXN0ZW0tdWksIC1hcHBsZS1zeXN0ZW0sIHNhbnMtc2VyaWY7IGZvbnQtc2l6ZTogMTZweDsgZm9udC13ZWlnaHQ6IDQwMDsiIGRhdGEtZ3VpZGUtYWN0aXZlPSJmYWxzZSI+5oyJ5paw56ef57qm5L+d5a2Y5Y6f57yW5Y+3PC90ZXh0PjxsaW5lIHgxPSI3NiIgeTE9IjQ2NSIgeDI9IjM0OSIgeTI9IjQ2NSIgY2xhc3M9Im1lc3NhZ2VMaW5lMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9Im5vbmUiIG1hcmtlci1lbmQ9InVybCgjYXJyb3doZWFkKSIgc3R5bGU9ImZpbGw6IG5vbmU7IiBkYXRhLWd1aWRlLWxpbmUtYWN0aXZlPSJmYWxzZSIvPjx0ZXh0IHg9IjMxMyIgeT0iNDgwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIiBhbGlnbm1lbnQtYmFzZWxpbmU9Im1pZGRsZSIgY2xhc3M9Im1lc3NhZ2VUZXh0IiBkeT0iMWVtIiBzdHlsZT0iZm9udC1mYW1pbHk6IHN5c3RlbS11aSwgLWFwcGxlLXN5c3RlbSwgc2Fucy1zZXJpZjsgZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogNDAwOyIgZGF0YS1ndWlkZS1hY3RpdmU9ImZhbHNlIj7nlKjnlLPor7fkurrmjojmnYPor7vlm57ojYnnqL88L3RleHQ+PGxpbmUgeDE9Ijc2IiB5MT0iNTExIiB4Mj0iNTQ5IiB5Mj0iNTExIiBjbGFzcz0ibWVzc2FnZUxpbmUwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0ibm9uZSIgbWFya2VyLWVuZD0idXJsKCNhcnJvd2hlYWQpIiBzdHlsZT0iZmlsbDogbm9uZTsiIGRhdGEtZ3VpZGUtbGluZS1hY3RpdmU9ImZhbHNlIi8+PC9zdmc+"><figcaption>核销写入丢响应后的恢复时序</figcaption></figure></main><footer><a href="#toc">研发与测试　／　返回目录</a><span>16 / 20</span></footer></article>
+<article class="sheet paper" id="section-15"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>身份、环境和测试数据治理</h2><p>当前工作台展示的是演示身份。试点接入企业 OIDC 或能提供可验证身份的 QA 网关。API 在服务端校验令牌签发方、受众、有效期和访问范围，从身份映射出申请人及允许操作的组织。任务创建、查看、确认、恢复和结果回查各自做授权检查。委托授权过期时挂起任务，用户重新授权后续跑。</p>
+<table>
+<thead>
+<tr>
+<th>决策点</th>
+<th>拟采用的控制</th>
+<th>怎样验证</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>环境与凭据</td>
+<td>QA 基址在部署配置中登记，连接凭据按环境和模块隔离。工具参数只接业务字段。令牌通过服务端凭据提供方取得，任务库只存引用。</td>
+<td>传入未知环境、其他组织的编号或伪造回调地址，写入前拒绝。验证日志、模型输入和错误响应中没有令牌。</td>
+</tr>
+<tr>
+<td>谁能看到什么</td>
+<td>规则召回先过滤访问范围。业务读写带组织和有效授权，能代为创建数据的服务账号与最终回查的申请人身份分别记录。</td>
+<td>A 申请人拿到 B 的任务号也无法读取或恢复。收回 A 的业务权限后，待运行步骤停止，结果页提示重新授权。</td>
+</tr>
+<tr>
+<td>由谁审批</td>
+<td>工作台确认授权本次任务，业务审批人由预算系统按规则确定。审批结果以业务侧查回为准。</td>
+<td>提交审批后重启服务，仍显示同一审批单。驳回后无后续活动或核销写入。</td>
+</tr>
+<tr>
+<td>测试数据归属和清理</td>
+<td>记录任务创建的编号与复用的已有编号。若系统支持，给新记录附测试标识。清理按核销、活动、预算的依赖倒序调用已核准的作废操作。</td>
+<td>结果页列出可清理的自建项。复用预算受保护。存在其他使用方或已走审批时，交由业务负责人处理并留痕。</td>
+</tr>
+</tbody></table>
+<p><strong>模型能看到什么。</strong> 意图解析只发送本次描述与允许的目标字段。规则解释只带有权限的资料片段。外部响应先按字段白名单脱敏，人员姓名、令牌和完整请求头不进入提示词。工具调用须经过服务端注册、参数校验与鉴权，检索到的文档内容只能作为业务证据。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>17 / 20</span></footer></article>
+<article class="sheet paper" id="section-16"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>开发落点、部署与运行排查</h2><p>建议在原仓库内加一条纵向业务链。以下路径是拟新增落点，现有问答、文档上传和默认 Compose 可以继续独立运行。</p>
+<pre><code class="language-text">frontend/src/pages/TestDataPage.tsx       申请、计划确认、任务详情
+frontend/src/api/testDataApi.ts           请求类型、任务轮询、错误映射
+backend/api/test_data.py                  身份范围、HTTP 契约、版本校验
+backend/test_data/planner.py              目标解析、依赖展开、只读预检
+backend/test_data/scenarios/               场景规则、工具清单、版本
+backend/test_data/adapters/                预算、审批、活动、核销适配器
+backend/test_data/repository.py            任务、计划、步骤及事件事务
+backend/test_data/worker.py                领取、等待、续跑和对账
+backend/migrations/                       任务库表结构与索引迁移
+</code></pre>
+<p><strong>部署顺序。</strong> 建议通过独立 Compose 扩展配置启动 QA 试点。先准备测试数据库和各模块限权凭据，执行 Alembic 迁移，再启动任务 API 与一个 worker。API 和 worker 使用同一镜像、同一契约版本和数据库，worker 有独立启动命令及健康检查。功能开关只向试点组织展示入口，后端同步限制路由授权。放量前先测数据库备份恢复和 worker 重启。</p>
+<p><strong>排查实例。</strong> 用户反馈“预算批了，页面还在等”。用 <code>task_id</code> 查最后一次 <code>approval.read</code> 的事件时间、单号和归一化状态。如果已批但预算未生效，页面展示“已批准，等待预算生效”。如果 worker 长时间没有心跳，先恢复 worker 并用原单号查回。如果读到未知枚举，保留脱敏响应和适配器版本，交接口人核定映射。</p>
+<p><strong>建议观测指标。</strong> 日志贯穿 <code>task_id</code>、<code>step_id</code>、<code>plan_version</code>、工具版本与外部请求号。监测最老就绪步骤的等待时长、worker 心跳、各工具超时率、结果未知数和人工核对积压。审批等待、系统运行、测试人员实际操作时间分别统计。遇到适配器契约变更，可关闭新申请、暂停相关写步骤，保留查询和对账能力，修复后按原请求号恢复。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>18 / 20</span></footer></article>
+<article class="sheet paper" id="section-17"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>测试策略与试点验收</h2><table>
+<thead>
+<tr>
+<th>层级</th>
+<th>技术与输入</th>
+<th>通过条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>规划单测</td>
+<td>Pydantic + 固定的模型输出和规则快照。覆盖“测提交”、含糊目标、金额精度、已有预算、预算失效和缺少规则。</td>
+<td>同一已核定输入得到同一依赖计划。追问和计划预览阶段没有业务写入。</td>
+</tr>
+<tr>
+<td>契约与联调</td>
+<td>用 <code>httpx.MockTransport</code> 重放脱敏成功、业务拒绝、超时、未知枚举等样本，再用真实 QA 账号逐模块验证创建与读回。</td>
+<td>契约变动被识别。申请人能按编号在业务页面核实结果。模拟接口只用于开发及故障复现。</td>
+</tr>
+<tr>
+<td>持久化与并发</td>
+<td>使用真实 PostgreSQL 测试库，同时确认同版计划、启两个 worker、让租约过期、在下游成功后终止 worker。</td>
+<td>不会产生两次业务写入。能证明原单时绑定原编号，无法确认时停在人工核对，等待审批跨重启可恢复。</td>
+</tr>
+<tr>
+<td>页面端到端</td>
+<td>Playwright 覆盖申请、追问、确认、关页再打开、审批驳回、权限撤回和最终草稿。</td>
+<td>详情能还原真实进度。最终用申请人账号进入业务页面确认草稿可提交，测试由人决定何时触发。</td>
+</tr>
+</tbody></table>
+<p><strong>怎样判定草稿可用。</strong> 建议试点做 10 次预期成功的申请，两条预算路径各 5 次。全部以申请人身份核验金额、状态、组织、关联及可提交性。测试环境中重复创建与越权写入应为 0。拒绝、断线和权限撤回作为独立用例，按是否得到正确阻塞或恢复结果判定。</p>
+<p><strong>怎样判定值得推广。</strong> 先记录同一类人工准备流程的操作分钟数、总等待和求助次数，再用相同口径记录试点。报告区分全自动完成、人工补录、尚在等待和失败。给出人工操作时间中位数和节省的协调次数，同时列出失败样本及修复成本。10 次是首批验收目标，可靠率与节省工时需要实际测量。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>19 / 20</span></footer></article>
+<article class="sheet paper" id="section-18"><header><span>Super Claw　/　业务测试数据准备</span><span>项目后期计划 · 技术评审稿</span></header><main><h2>实施顺序与立项前要确认的事</h2><p>下列 4 周是试点估算，按一名前端、一名后端、一名测试和可配合联调的业务接口人安排。起算条件是取得 QA 样本、可用账号和接口契约。若多个模块只能操作页面，需按脚本稳定性及查单能力重新估算。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>研发和测试实际做什么</th>
+<th>当周可以验收的交付物</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>第 1 周 · 核对业务事实</td>
+<td>测试带模块负责人手工跑全链，记录字段、角色、状态和基线耗时。后端验证身份、只读回查、幂等与查单能力。</td>
+<td>一条成功样本、一条反例、能力清单和状态映射。能说明缺哪个字段会让哪一步停下来。</td>
+</tr>
+<tr>
+<td>第 2 周 · 跑最短路径</td>
+<td>先给定已批预算，后端接活动与核销适配器和任务库。前端实现计划与详情，测试验证申请人视角。</td>
+<td>能在 QA 页面打开系统交付的草稿，核对金额、活动、预算及可提交性。</td>
+</tr>
+<tr>
+<td>第 3 周 · 新建与恢复</td>
+<td>加入自然语言解析、缺项补问、计划确认、新建预算、审批查询、租约与对账。</td>
+<td>演示跨天审批、重启恢复、重复确认以及“草稿已建但响应丢失”。展示原单号和处置结果。</td>
+</tr>
+<tr>
+<td>第 4 周 · 验收与试用</td>
+<td>接上审计、告警、清理清单，按前节用例开展试点并与人工基线对照。</td>
+<td>试点回执、故障演练记录、实际耗时和后续决策。第二条场景优先选择能复用已验证工具的目标。</td>
+</tr>
+</tbody></table>
+<p><strong>立项前请业务方拍板的三件事。</strong> 第一，活动“可核销”和草稿“可提交”分别由哪个权威字段或只读接口判定。第二，四个模块里哪些写接口接受幂等键，哪些只能按外部请求号查单。第三，QA 是否支持申请人委托授权，待审批任务跨天后如何续期。这三项分别决定验收能否自动化、故障后能否自动续跑、最终结果能否代表真实用户。</p>
+</main><footer><a href="#toc">研发与测试　／　返回目录</a><span>20 / 20</span></footer></article></body></html>

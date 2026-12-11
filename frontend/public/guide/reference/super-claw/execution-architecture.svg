@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 286" style="background:#f6f9f8;font-family:system-ui,sans-serif" role="img" aria-label="前端请求任务接口，接口取规则与知识并持久化计划。后台执行进程从任务库领取步骤，经适配器访问企业 QA 系统。">
+<title>前端请求任务接口，接口取规则与知识并持久化计划。后台执行进程从任务库领取步骤，经适配器访问企业 QA 系统。</title>
+<defs>
+<marker id="aarch" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M 0 0 L 10 5 L 0 10 z" fill="#5d7776"/>
+</marker>
+</defs>
+<path d="M 177 50 H 245" fill="none" stroke="#5d7776" stroke-width="1.65" marker-end="url(#aarch)"/>
+<path d="M 428 50 H 504" fill="none" stroke="#5d7776" stroke-width="1.65" marker-end="url(#aarch)"/>
+<path d="M 285 80 V 104 H 98 V 134" fill="none" stroke="#5d7776" stroke-width="1.65" marker-end="url(#aarch)"/>
+<path d="M 365 80 V 134" fill="none" stroke="#5d7776" stroke-width="1.65" marker-end="url(#aarch)"/>
+<path d="M 505 161 H 429" fill="none" stroke="#5d7776" stroke-width="1.65" marker-end="url(#aarch)"/>
+<path d="M 589 189 V 215" fill="none" stroke="#5d7776" stroke-width="1.65" marker-end="url(#aarch)"/>
+<path d="M 505 242 H 429" fill="none" stroke="#5d7776" stroke-width="1.65" marker-end="url(#aarch)"/>
+<rect x="12" y="22" width="165" height="57" rx="7" fill="#e9f1f8" stroke="#8ca7c1" stroke-width="1.4"/>
+<text x="94.5" y="48.5" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">React 测试数据页</text>
+<text x="94.5" y="67.5" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">沿用工作台与导航</text>
+<rect x="246" y="22" width="182" height="57" rx="7" fill="#e5f3eb" stroke="#75a491" stroke-width="1.4"/>
+<text x="337.0" y="48.5" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">FastAPI 任务接口</text>
+<text x="337.0" y="67.5" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">鉴权、规划、确认</text>
+<rect x="505" y="22" width="171" height="57" rx="7" fill="#e9f1f8" stroke="#8ca7c1" stroke-width="1.4"/>
+<text x="590.5" y="48.5" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">现有 RAG / Qdrant</text>
+<text x="590.5" y="67.5" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">复用检索，补充溯源</text>
+<rect x="12" y="134" width="165" height="55" rx="7" fill="#e5f3eb" stroke="#75a491" stroke-width="1.4"/>
+<text x="94.5" y="159.5" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">场景规则与工具目录</text>
+<text x="94.5" y="178.5" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">版本化、评审后发布</text>
+<rect x="246" y="134" width="182" height="55" rx="7" fill="#e5f3eb" stroke="#75a491" stroke-width="1.4"/>
+<text x="337.0" y="159.5" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">PostgreSQL 任务库</text>
+<text x="337.0" y="178.5" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">计划、步骤、回执</text>
+<rect x="505" y="134" width="171" height="55" rx="7" fill="#e5f3eb" stroke="#75a491" stroke-width="1.4"/>
+<text x="590.5" y="159.5" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">后台执行进程</text>
+<text x="590.5" y="178.5" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">按计划版本领取步骤</text>
+<rect x="505" y="215" width="171" height="54" rx="7" fill="#e5f3eb" stroke="#75a491" stroke-width="1.4"/>
+<text x="590.5" y="240.0" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">业务系统适配器</text>
+<text x="590.5" y="259.0" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">参数、状态、错误映射</text>
+<rect x="246" y="215" width="182" height="54" rx="7" fill="#fff2d8" stroke="#c5a666" stroke-width="1.4"/>
+<text x="337.0" y="240.0" font-size="15" fill="#234442" font-weight="650" text-anchor="middle">企业 QA 系统</text>
+<text x="337.0" y="259.0" font-size="12" fill="#3e5b5e" font-weight="500" text-anchor="middle">预算、审批、活动、核销</text>
+<text x="464" y="150" font-size="12" fill="#234442" font-weight="500" text-anchor="middle">读写</text>
+<text x="464" y="232" font-size="12" fill="#234442" font-weight="500" text-anchor="middle">调用</text>
+</svg>

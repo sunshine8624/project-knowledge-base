@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 278" role="img" aria-labelledby="title description" font-family="system-ui,sans-serif">
+<title id="title">从意图提取到草稿回查</title><desc id="description">LangChain 提取意图，LangGraph 检查缺项。目标明确后检索规则和业务事实，校验计划。用户确认后执行，最后核对草稿。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#456a63"/></marker></defs>
+<rect width="748" height="278" rx="8" fill="#f6f9f7"/>
+<path d="M216 46H273" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M473 46H528" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M374 73V93H629V116" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M530 144H475" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M275 144H218" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M117 171V206" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M216 235H273" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M473 235H528" fill="none" stroke="#456a63" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="502" y="34" text-anchor="middle" fill="#254a47" font-size="12" font-weight="500">缺字段</text>
+<text x="510" y="88" text-anchor="middle" fill="#254a47" font-size="12" font-weight="500">信息齐全</text>
+<rect x="18" y="20" width="198" height="52" rx="7" fill="#e3f0fa" stroke="#729ab7" stroke-width="1.4"/>
+<text x="117" y="41" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">LangChain 提取意图</text>
+<text x="117" y="61" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">动作、金额、指定预算</text>
+<rect x="275" y="20" width="198" height="52" rx="7" fill="#e3f0fa" stroke="#729ab7" stroke-width="1.4"/>
+<text x="374" y="41" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">LangGraph 路由</text>
+<text x="374" y="61" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">检查目标和必填字段</text>
+<rect x="530" y="20" width="198" height="52" rx="7" fill="#fff0d7" stroke="#c6a063" stroke-width="1.4"/>
+<text x="629" y="41" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">向申请人追问</text>
+<text x="629" y="61" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">补充后重新规划</text>
+<rect x="530" y="118" width="198" height="52" rx="7" fill="#e3f0fa" stroke="#729ab7" stroke-width="1.4"/>
+<text x="629" y="139" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">RAG 检索规则</text>
+<text x="629" y="159" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">取已发布版本与证据</text>
+<rect x="275" y="118" width="198" height="52" rx="7" fill="#e2f2e8" stroke="#74a28b" stroke-width="1.4"/>
+<text x="374" y="139" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">只读查询业务事实</text>
+<text x="374" y="159" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">预算、余额、可用状态</text>
+<rect x="18" y="118" width="198" height="52" rx="7" fill="#e2f2e8" stroke="#74a28b" stroke-width="1.4"/>
+<text x="117" y="139" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">生成并校验计划</text>
+<text x="117" y="159" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">步骤、依赖与输入来源</text>
+<rect x="18" y="209" width="198" height="52" rx="7" fill="#fff0d7" stroke="#c6a063" stroke-width="1.4"/>
+<text x="117" y="230" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">申请人确认</text>
+<text x="117" y="250" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">绑定具体计划版本</text>
+<rect x="275" y="209" width="198" height="52" rx="7" fill="#e2f2e8" stroke="#74a28b" stroke-width="1.4"/>
+<text x="374" y="230" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">worker 执行工具</text>
+<text x="374" y="250" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">按步骤创建业务记录</text>
+<rect x="530" y="209" width="198" height="52" rx="7" fill="#e2f2e8" stroke="#74a28b" stroke-width="1.4"/>
+<text x="629" y="230" text-anchor="middle" fill="#254a47" font-size="16" font-weight="650">申请人身份回查</text>
+<text x="629" y="250" text-anchor="middle" fill="#254a47" font-size="13" font-weight="500">交付可提交的核销草稿</text>
+</svg>
