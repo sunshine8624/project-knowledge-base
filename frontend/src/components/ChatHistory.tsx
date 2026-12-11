@@ -18,11 +18,12 @@ function groupSessions(sessions: ChatSession[]) {
 }
 
 function sessionPreview(session: ChatSession) {
-  if (session.draft.trim()) return `草稿：${session.draft.trim()}`
   const last = session.messages[session.messages.length - 1]
+  if (last?.status === 'retrieving') return '正在检索资料…'
+  if (last?.status === 'generating') return '正在生成回答…'
+  if (session.draft.trim()) return `草稿：${session.draft.trim()}`
   if (!last) return '从一个新问题开始'
   if (last.status === 'error') return '请求未完成，可以重新提问'
-  if (last.status === 'retrieving' || last.status === 'generating') return '正在生成回答…'
   if (last.content.trim()) return last.content.replace(/\s+/g, ' ').slice(0, 120)
   return last.status === 'stopped' ? '回答已停止' : '查看对话记录'
 }
@@ -30,6 +31,7 @@ function sessionPreview(session: ChatSession) {
 export default function ChatHistory() {
   const sessions = useAppStore(state => state.chatSessions)
   const activeChatId = useAppStore(state => state.activeChatId)
+  const requests = useAppStore(state => state.chatRequests)
   const createChat = useAppStore(state => state.createChat)
   const selectChat = useAppStore(state => state.selectChat)
   const deleteChat = useAppStore(state => state.deleteChat)
@@ -46,12 +48,12 @@ export default function ChatHistory() {
       <label className="knowledge-chat-history-search"><MagnifyingGlassIcon /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="搜索历史对话" aria-label="搜索历史对话" /></label>
       <div className="knowledge-chat-history-scroll">
         {groups.map(([label, items]) => <section className="knowledge-chat-history-group" key={label} aria-label={label}><h3>{label}</h3><ul>{items.map(session => <li key={session.id} className={session.id === activeChatId ? 'is-active' : ''}>
-          <button type="button" className="knowledge-chat-history-select" aria-pressed={session.id === activeChatId} aria-label={`切换到对话：${session.title}`} title={session.title} onClick={() => { selectChat(session.id); setMobileOpen(false) }}><strong>{session.title}</strong><span>{sessionPreview(session)}</span><small>{session.messages.filter(message => message.role === 'user').length} 次提问<span aria-hidden="true">·</span><time dateTime={new Date(session.updatedAt).toISOString()}>{new Date(session.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}</time></small></button>
+          <button type="button" className="knowledge-chat-history-select" aria-pressed={session.id === activeChatId} aria-label={`切换到对话：${session.title}`} title={session.title} onClick={() => { selectChat(session.id); setMobileOpen(false) }}><strong>{session.title}</strong><span>{sessionPreview(session)}</span><small>{requests[session.id] && <span className="knowledge-chat-history-running">{session.messages[session.messages.length - 1]?.status === 'retrieving' ? '检索中' : '生成中'}</span>}{session.messages.filter(message => message.role === 'user').length} 次提问<span aria-hidden="true">·</span><time dateTime={new Date(session.updatedAt).toISOString()}>{new Date(session.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}</time></small></button>
           <button type="button" className="knowledge-chat-history-delete knowledge-icon-button is-danger" aria-label={`删除对话：${session.title}`} title="删除这条对话" onClick={() => { if (window.confirm(`确定删除对话「${session.title}」及其中的所有消息？删除后无法恢复。`)) deleteChat(session.id) }}><TrashIcon /></button>
         </li>)}</ul></section>)}
         {matches.length === 0 && <p className="knowledge-chat-history-empty">没有找到相关对话，试试其他关键词。</p>}
       </div>
-      <p className="knowledge-chat-history-note">记录保存在当前浏览器<br />切换对话会停止当前回答并保留内容</p>
+      <p className="knowledge-chat-history-note">记录保存在当前浏览器<br />切换页面或对话后，回答会继续生成<br />支持多个对话同时进行</p>
     </div>
   </aside>
 }

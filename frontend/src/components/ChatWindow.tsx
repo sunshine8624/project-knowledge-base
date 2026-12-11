@@ -3,7 +3,7 @@ import { ArrowDownIcon, ArrowPathIcon, ArrowRightIcon, ArrowUpIcon, BookOpenIcon
 import { Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { queryKnowledgeStream, type RetrievalHit } from '../api/ragApi'
+import type { RetrievalHit } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
 import ModelSelector from './ModelSelector'
 import { useReducedMotion } from '../hooks/useMotionPlayback'
@@ -41,10 +41,8 @@ function RetrievalScores({ hits, messageIndex }: { hits: RetrievalHit[]; message
 }
 
 export default function ChatWindow({ sessionId: requestedSessionId }: { sessionId?: string }) {
-  const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState<number | null>(null)
   const [copyError, setCopyError] = useState('')
-  const [responsePhase, setResponsePhase] = useState<'retrieving' | 'generating'>('retrieving')
   const [elapsed, setElapsed] = useState(0)
   const [followTail, setFollowTail] = useState(true)
   const [selectedSuggestion, setSelectedSuggestion] = useState('')
@@ -52,33 +50,20 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
   const sessions = Array.isArray(store.chatSessions) ? store.chatSessions : []
   const session = sessions.find(item => item.id === (requestedSessionId || store.activeChatId)) || sessions[0]
   const sessionId = session?.id || requestedSessionId || store.activeChatId
+  const request = store.chatRequests[sessionId]
+  const loading = Boolean(request)
   const messages = Array.isArray(session?.messages) ? session.messages : []
   const input = typeof session?.draft === 'string' ? session.draft : ''
+  const responsePhase = messages[messages.length - 1]?.status === 'retrieving' ? 'retrieving' : 'generating'
   const setInput = (value: string) => store.setChatDraft(sessionId, value)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const conversationRef = useRef<HTMLDivElement>(null)
   const followTailRef = useRef(true)
-  const abortRef = useRef<AbortController | null>(null)
-  const busyRef = useRef(false)
-  const mountedRef = useRef(true)
   const reducedMotion = useReducedMotion()
 
-  const stopResponse = () => {
-    const controller = abortRef.current
-    if (!controller || controller.signal.aborted) return
-    controller.abort()
-    const state = useAppStore.getState()
-    const currentSession = state.chatSessions.find(item => item.id === sessionId)
-    const currentMessages = Array.isArray(currentSession?.messages) ? currentSession.messages : []
-    const last = currentMessages[currentMessages.length - 1]
-    if (last && ['retrieving', 'generating'].includes(last.status ?? '')) state.updateLastMessage(sessionId, { status: 'stopped' })
-  }
+  const stopResponse = () => store.stopChatResponse(sessionId)
 
-  useEffect(() => {
-    mountedRef.current = true
-    return () => { mountedRef.current = false; stopResponse() }
-  }, [sessionId])
   useEffect(() => {
     if (!messages.length || !followTailRef.current) return
     const frame = requestAnimationFrame(() => {
@@ -94,69 +79,24 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
     input.style.height = `${Math.min(190, Math.max(64, input.scrollHeight))}px`
   }, [input])
   useEffect(() => {
-    if (!loading) return
-    const started = Date.now()
-    setElapsed(0)
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000)
+    if (!request) return
+    const updateElapsed = () => setElapsed(Math.floor((Date.now() - request.startedAt) / 1000))
+    updateElapsed()
+    const timer = window.setInterval(updateElapsed, 1000)
     return () => window.clearInterval(timer)
-  }, [loading])
+  }, [request])
   useEffect(() => {
     if (copied === null && !copyError) return
     const timer = window.setTimeout(() => { setCopied(null); setCopyError('') }, 2200)
     return () => window.clearTimeout(timer)
   }, [copied, copyError])
 
-  const handleSend = async (questionOverride?: string, retryIndex?: number) => {
-    const question = (questionOverride ?? input).trim()
-    if (!question || busyRef.current) return
-    const current = useAppStore.getState()
-    const currentSession = current.chatSessions.find(item => item.id === sessionId)
-    if (!currentSession) return
-    const currentMessages = Array.isArray(currentSession.messages) ? currentSession.messages : []
-    busyRef.current = true
-    const controller = new AbortController()
-    abortRef.current = controller
-    if (retryIndex === currentMessages.length - 1 && currentMessages[retryIndex]?.role === 'assistant') {
-      current.updateLastMessage(sessionId, { content: '', status: 'retrieving', error: undefined, retrieval: undefined, contexts: undefined, prompt: undefined, useRerank: undefined })
-    } else current.setChatMessages(sessionId, [...currentMessages, { role: 'user', content: question }, { role: 'assistant', content: '', status: 'retrieving' }])
-    if (questionOverride === undefined) { setInput(''); setSelectedSuggestion('') }
+  const handleSend = (questionOverride?: string, retryIndex?: number) => {
+    if (!(questionOverride ?? input).trim() || loading) return
+    if (questionOverride === undefined) setSelectedSuggestion('')
     followTailRef.current = true
     setFollowTail(true)
-    setResponsePhase('retrieving')
-    setLoading(true)
-    try {
-      await queryKnowledgeStream(question, {
-        chat_model_provider: currentSession.chatModel?.provider,
-        chat_model: currentSession.chatModel?.model,
-        top_k: current.topK,
-        use_rerank: current.useRerank,
-      }, {
-        onMetadata: data => {
-          if (!controller.signal.aborted) {
-            if (data.status !== 'empty_knowledge_base') setResponsePhase('generating')
-            useAppStore.getState().updateLastMessage(sessionId, { status: data.status === 'empty_knowledge_base' ? 'empty' : 'generating', retrieval: data.retrieval, contexts: data.contexts, useRerank: data.use_rerank, prompt: data.prompt })
-          }
-        },
-        onDelta: content => { if (!controller.signal.aborted) { setResponsePhase('generating'); useAppStore.getState().appendToLastMessage(sessionId, content) } },
-        onDone: () => {
-          if (controller.signal.aborted) return
-          const state = useAppStore.getState()
-          const chat = state.chatSessions.find(item => item.id === sessionId)
-          const chatMessages = Array.isArray(chat?.messages) ? chat.messages : []
-          const last = chatMessages[chatMessages.length - 1]
-          if (last?.status === 'empty') return
-          const answer = last?.content.trim()
-          state.updateLastMessage(sessionId, answer ? { status: 'completed' } : { status: 'error', error: '模型接口结束了响应，但没有返回回答内容。请重新提问或检查模型配置。' })
-        },
-        onError: error => { if (!controller.signal.aborted) useAppStore.getState().updateLastMessage(sessionId, { status: 'error', error: error.message }) },
-      }, controller.signal)
-    } catch (error) {
-      if (!controller.signal.aborted) useAppStore.getState().updateLastMessage(sessionId, { status: 'error', error: error instanceof Error ? error.message : '请求发生错误，请重试。' })
-    } finally {
-      busyRef.current = false
-      abortRef.current = null
-      if (mountedRef.current) setLoading(false)
-    }
+    void store.sendChatMessage(sessionId, questionOverride, retryIndex)
   }
 
   const fillSuggestion = (question: string) => { setSelectedSuggestion(question); setInput(question); inputRef.current?.focus() }

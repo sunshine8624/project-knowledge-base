@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { RetrievalHit } from '../api/ragApi'
+import { queryKnowledgeStream, type RetrievalHit } from '../api/ragApi'
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
@@ -42,6 +42,11 @@ function chatTitle(messages: ChatMessage[]) {
 
 type ChatHistory = { chatSessions: ChatSession[]; activeChatId: string }
 
+interface ChatRequest {
+  controller: AbortController
+  startedAt: number
+}
+
 function restoreChatHistory(persisted: unknown): ChatHistory {
   const saved = (persisted ?? {}) as Partial<ChatHistory> & { chatMessages?: ChatMessage[] }
   const restoreMessages = (messages: ChatMessage[]) => messages
@@ -79,6 +84,7 @@ interface AppState {
   useRerank: boolean
   chatSessions: ChatSession[]
   activeChatId: string
+  chatRequests: Partial<Record<string, ChatRequest>>
   setChatModel: (id: string, selection: ChatSession['chatModel']) => void
   setChunkMode: (v: string) => void
   setChunkSize: (v: number) => void
@@ -93,13 +99,15 @@ interface AppState {
   updateLastMessage: (id: string, partial: Partial<ChatMessage>) => void
   appendToLastMessage: (id: string, content: string) => void
   clearChatMessages: (id: string) => void
+  sendChatMessage: (id: string, questionOverride?: string, retryIndex?: number) => Promise<void>
+  stopChatResponse: (id: string) => void
 }
 
 const initialChat = createChatSession()
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       chunkMode: 'sliding',
       chunkSize: 500,
       overlap: 100,
@@ -107,6 +115,8 @@ export const useAppStore = create<AppState>()(
       useRerank: true,
       chatSessions: [initialChat],
       activeChatId: initialChat.id,
+      // Requests belong to conversations, not mounted pages, and are never persisted.
+      chatRequests: {},
       setChatModel: (id, chatModel) => set(state => ({ chatSessions: state.chatSessions.map(session => session.id === id ? { ...session, chatModel } : session) })),
       setChunkMode: (v) => set({ chunkMode: v }),
       setChunkSize: (v) => set({ chunkSize: v }),
@@ -119,13 +129,16 @@ export const useAppStore = create<AppState>()(
         return session.id
       },
       selectChat: (id) => set(state => state.chatSessions.some(session => session.id === id) ? { activeChatId: id } : state),
-      deleteChat: (id) => set(state => {
-        if (!state.chatSessions.some(session => session.id === id)) return state
-        const sessions = state.chatSessions.filter(session => session.id !== id)
-        if (!sessions.length) sessions.push(createChatSession())
-        const latest = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0]
-        return { chatSessions: sessions, activeChatId: state.activeChatId === id ? latest.id : state.activeChatId }
-      }),
+      deleteChat: (id) => {
+        get().stopChatResponse(id)
+        set(state => {
+          if (!state.chatSessions.some(session => session.id === id)) return state
+          const sessions = state.chatSessions.filter(session => session.id !== id)
+          if (!sessions.length) sessions.push(createChatSession())
+          const latest = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0]
+          return { chatSessions: sessions, activeChatId: state.activeChatId === id ? latest.id : state.activeChatId }
+        })
+      },
       setChatDraft: (id, draft) => set(state => ({ chatSessions: state.chatSessions.map(session => session.id === id ? { ...session, draft } : session) })),
       setChatMessages: (id, messages) => set(state => ({ chatSessions: state.chatSessions.map(session => session.id === id ? { ...session, messages, title: chatTitle(messages), updatedAt: Date.now() } : session) })),
       updateLastMessage: (id, partial) => set(state => ({
@@ -145,7 +158,91 @@ export const useAppStore = create<AppState>()(
           return { ...session, messages }
         }),
       })),
-      clearChatMessages: (id) => set(state => ({ chatSessions: state.chatSessions.map(session => session.id === id ? { ...session, messages: [], title: '新对话', updatedAt: Date.now() } : session) })),
+      clearChatMessages: (id) => {
+        get().stopChatResponse(id)
+        set(state => ({ chatSessions: state.chatSessions.map(session => session.id === id ? { ...session, messages: [], title: '新对话', updatedAt: Date.now() } : session) }))
+      },
+      sendChatMessage: async (id, questionOverride, retryIndex) => {
+        const current = get()
+        const session = current.chatSessions.find(item => item.id === id)
+        const question = (questionOverride ?? session?.draft ?? '').trim()
+        if (!session || !question || current.chatRequests[id]) return
+
+        const request: ChatRequest = { controller: new AbortController(), startedAt: Date.now() }
+        const messages: ChatMessage[] = retryIndex === session.messages.length - 1 && session.messages[retryIndex]?.role === 'assistant'
+          ? session.messages.map((message, index) => index === retryIndex ? { role: 'assistant', content: '', status: 'retrieving' } : message)
+          : [...session.messages, { role: 'user', content: question }, { role: 'assistant', content: '', status: 'retrieving' }]
+        const isCurrentRequest = () => get().chatRequests[id] === request
+        const lastMessage = () => {
+          const messages = get().chatSessions.find(item => item.id === id)?.messages
+          return messages?.[messages.length - 1]
+        }
+        const updateResponse = (partial: Partial<ChatMessage>) => {
+          if (isCurrentRequest()) get().updateLastMessage(id, partial)
+        }
+
+        set(state => ({
+          chatRequests: { ...state.chatRequests, [id]: request },
+          chatSessions: state.chatSessions.map(chat => chat.id === id ? {
+            ...chat, messages, title: chatTitle(messages), updatedAt: request.startedAt,
+            draft: questionOverride === undefined ? '' : chat.draft,
+          } : chat),
+        }))
+
+        try {
+          await queryKnowledgeStream(question, {
+            chat_model_provider: session.chatModel?.provider,
+            chat_model: session.chatModel?.model,
+            top_k: current.topK,
+            use_rerank: current.useRerank,
+          }, {
+            onMetadata: data => updateResponse({
+              status: data.status === 'empty_knowledge_base' ? 'empty' : 'generating',
+              retrieval: data.retrieval, contexts: data.contexts, useRerank: data.use_rerank, prompt: data.prompt,
+            }),
+            onDelta: content => {
+              const last = lastMessage()
+              if (last) updateResponse({ content: last.content + content, status: last.status === 'empty' ? 'empty' : 'generating' })
+            },
+            onDone: () => {
+              const last = lastMessage()
+              if (last?.status === 'empty') return
+              updateResponse(last?.content.trim() ? { status: 'completed' } : { status: 'error', error: '模型接口结束了响应，但没有返回回答内容。请重新提问或检查模型配置。' })
+            },
+            onError: error => updateResponse({ status: 'error', error: error.message }),
+          }, request.controller.signal)
+        } catch (error) {
+          updateResponse({ status: 'error', error: error instanceof Error ? error.message : '请求发生错误，请重试。' })
+        } finally {
+          // A stopped request may finish after a new request starts in the same chat.
+          if (isCurrentRequest()) {
+            if (['retrieving', 'generating'].includes(lastMessage()?.status ?? '')) {
+              updateResponse({ status: 'error', error: '回答连接提前结束，请重新提问。' })
+            }
+            set(state => {
+              const chatRequests = { ...state.chatRequests }
+              delete chatRequests[id]
+              return { chatRequests }
+            })
+          }
+        }
+      },
+      stopChatResponse: (id) => {
+        const request = get().chatRequests[id]
+        if (!request) return
+        set(state => {
+          const chatRequests = { ...state.chatRequests }
+          delete chatRequests[id]
+          return {
+            chatRequests,
+            chatSessions: state.chatSessions.map(session => {
+              if (session.id !== id) return session
+              return { ...session, messages: session.messages.map((message, index) => index === session.messages.length - 1 && ['retrieving', 'generating'].includes(message.status ?? '') ? { ...message, status: 'stopped' as const } : message) }
+            }),
+          }
+        })
+        request.controller.abort()
+      },
     }),
     {
       name: 'rag-knowledgebase-store',

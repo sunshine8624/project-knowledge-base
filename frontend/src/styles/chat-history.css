@@ -27,6 +27,8 @@
 .knowledge-chat-history-select > strong { font-size: 13px; font-weight: 500; color: var(--app-text); }
 .knowledge-chat-history-select > span { font-size: 11px; color: var(--app-muted); line-height: 1.6; }
 .knowledge-chat-history-select > small { display: flex; align-items: center; gap: 6px; color: var(--app-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.knowledge-chat-history-running { display: inline-flex; align-items: center; gap: 4px; color: var(--app-text); white-space: nowrap; }
+.knowledge-chat-history-running::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .knowledge-chat-history .knowledge-chat-history-delete { position: absolute; right: 5px; top: 7px; width: 27px; height: 28px; background: transparent; }
 .knowledge-chat-history-delete > svg { width: 14px; height: 14px; }
 .knowledge-chat-history-note { flex-shrink: 0; margin: 10px 5px 0; padding-top: 12px; border-top: 1px solid var(--app-border); color: var(--app-muted); font-size: 10px; line-height: 1.9; }
