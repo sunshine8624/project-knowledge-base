@@ -112,7 +112,7 @@ export const useAppStore = create<AppState>()(
       chunkSize: 500,
       overlap: 100,
       topK: 5,
-      useRerank: true,
+      useRerank: false,
       chatSessions: [initialChat],
       activeChatId: initialChat.id,
       // Requests belong to conversations, not mounted pages, and are never persisted.

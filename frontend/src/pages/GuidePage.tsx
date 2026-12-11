@@ -143,9 +143,19 @@ export default function GuidePage() {
         {slug === 'roadmap' && <GuideProgressSummary />}
         {slug === 'visual-atlas' && <Suspense fallback={<div className="guide-diagram-loading" role="status">正在加载可视化图谱…</div>}><GuideVisualAtlas /></Suspense>}
         {slug === 'progress' && <GuideProgressMap />}
-        <article ref={articleRef} className="guide-article" key={`article-${chapter.slug}`}><GuideMarkdown content={chapter.content} /></article>
-        <div className="guide-page-pagination">{previous ? <Link to={previous.slug === 'overview' ? '/guide' : `/guide/${previous.slug}`}><ArrowLeftIcon /><div><small>上一章</small><strong>{previous.title}</strong></div></Link> : <div />}{next && <Link to={`/guide/${next.slug}`}><div><small>下一章</small><strong>{next.title}</strong></div><ArrowRightIcon /></Link>}</div>
-        <footer className="guide-page-footer"><span>KBase 知识库 · 从可运行到可理解</span><span>文档随仓库维护</span></footer>
+        <div className="guide-reading-sheet">
+          <article ref={articleRef} className="guide-article" key={`article-${chapter.slug}`}><GuideMarkdown content={chapter.content} /></article>
+          <nav className="guide-chapter-nav" aria-label="章节导航">
+            {previous && <Link rel="prev" to={previous.slug === 'overview' ? '/guide' : `/guide/${previous.slug}`}>
+              <span className="guide-chapter-arrow"><ArrowLeftIcon /></span>
+              <span><small>上一章</small><strong>{previous.title}</strong></span>
+            </Link>}
+            {next ? <Link rel="next" to={`/guide/${next.slug}`}>
+              <span><small>下一章</small><strong>{next.title}</strong></span>
+              <span className="guide-chapter-arrow"><ArrowRightIcon /></span>
+            </Link> : <Link className="guide-chapter-home" to="/guide"><BookOpenIcon />文档首页</Link>}
+          </nav>
+        </div>
       </main>
       <aside className="guide-toc" aria-label="本页目录"><h2>本页导航</h2><nav>{headings.map(heading => <Link className={`${activeHeading === heading.id ? 'is-active' : ''} ${heading.level === 3 ? 'is-subheading' : ''}`} key={heading.id} to={`${location.pathname}#${heading.id}`}>{heading.title}</Link>)}</nav><div className="guide-toc-card"><CommandLineIcon /><strong>边读边实践</strong><p>回到应用，上传一份文档，观察完整检索过程。</p><Link to="/">打开应用 <ArrowUpRightIcon /></Link></div></aside>
     </div>

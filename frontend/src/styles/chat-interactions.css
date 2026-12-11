@@ -8,9 +8,19 @@
 .knowledge-chat-window .knowledge-message-identity { font-size: 12px; gap: 9px; margin-bottom: 10px; }
 .knowledge-chat-window .knowledge-message-identity small { font-size: 11px; }
 .knowledge-chat-window .knowledge-message-body { font-size: 15px; line-height: 1.85; }
-.knowledge-chat-window .knowledge-message.is-user { padding-left: 16%; margin-bottom: 28px; }
+.knowledge-chat-window .knowledge-message.is-user { width: fit-content; max-width: 84%; margin-left: auto; margin-bottom: 4px; }
 .knowledge-chat-window .knowledge-message.is-user .knowledge-message-body { width: fit-content; min-width: 0; max-width: min(100%, 760px); margin-left: 0; padding: 8px 14px; border-radius: 14px 14px 4px 14px; background: var(--app-accent-soft); border: 0; color: var(--app-text); box-shadow: none; line-height: 1.8; }
 .knowledge-chat-window .knowledge-message.is-user .knowledge-message-body p { margin: 0; }
+.knowledge-chat-window .knowledge-message-copy { display: grid; width: 28px; height: 28px; margin: 2px 0 0 auto; padding: 0; border-color: transparent; background: transparent; }
+.knowledge-chat-window .knowledge-message-copy:hover { background: var(--app-accent-soft); color: var(--app-text); }
+.knowledge-chat-window .knowledge-message-copy.is-copied { color: var(--app-green); }
+@media (hover: hover) and (pointer: fine) {
+  .knowledge-message-copy { opacity: 0; pointer-events: none; }
+  .knowledge-message:hover .knowledge-message-copy, .knowledge-message-copy:focus-visible, .knowledge-message-copy.is-copied { opacity: 1; pointer-events: auto; }
+}
+@media (pointer: coarse) {
+  .knowledge-chat-window .knowledge-message-copy { width: 44px; height: 44px; }
+}
 .knowledge-chat-window .knowledge-answer-markdown > :first-child { margin-top: 0; }
 .knowledge-chat-window .knowledge-answer-markdown > :last-child { margin-bottom: 0; }
 .knowledge-chat-window .knowledge-chat-compose-area { position: relative; padding: 0 28px 18px; }
@@ -23,15 +33,12 @@
 .knowledge-composer-actions { display: flex; align-items: center; justify-content: flex-end; min-width: 0; gap: 8px; margin-left: auto; }
 .knowledge-chat-window .knowledge-composer-context { min-width: 0; font-size: 11px; }
 .knowledge-composer-context > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.knowledge-chat-window .knowledge-composer-actions .knowledge-send-button, .knowledge-chat-window .knowledge-composer-actions .knowledge-stop-button { display: grid; place-items: center; flex-shrink: 0; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 50%; }
-.knowledge-chat-window .knowledge-composer-actions .knowledge-send-button > svg { width: 17px; height: 17px; }
-.knowledge-chat-window .knowledge-composer-actions .knowledge-stop-button > svg { width: 13px; height: 13px; }
+.knowledge-chat-window .knowledge-send-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--app-text); color: var(--app-on-accent); }
+.knowledge-chat-window .knowledge-send-button > svg { width: 16px; height: 16px; }
 .knowledge-chat-window .knowledge-chat-footnote { gap: 12px; font-size: 11px; margin-top: 9px; }
 .knowledge-chat-window .knowledge-chat-shortcut { font-size: 11px; }
-.knowledge-chat-window .knowledge-send-button { background: var(--app-accent); border-radius: 9px; min-height: 35px; min-width: 70px; justify-content: center; padding: 7px 11px; box-shadow: none; }
-.knowledge-chat-window .knowledge-send-button:hover:not(:disabled) { background: var(--app-accent); filter: brightness(1.1); }
-.knowledge-chat-window .knowledge-send-button:disabled { background: var(--app-surface-3); color: var(--app-muted); }
-.knowledge-chat-window .knowledge-stop-button { min-height: 35px; border-radius: 9px; }
+.knowledge-chat-window .knowledge-send-button:hover:not(:disabled) { background: var(--app-accent); }
+.knowledge-chat-window .knowledge-send-button:disabled { background: #979799; color: #fff; }
 .knowledge-chat-window .knowledge-chat-suggestions button { transition: transform .2s ease, border-color .2s, background .2s, box-shadow .2s; }
 .knowledge-chat-window .knowledge-chat-suggestions button:hover { transform: translateY(-3px); box-shadow: var(--app-shadow-lg); }
 .knowledge-chat-window .knowledge-chat-suggestions button:active { transform: translateY(0) scale(.985); }
@@ -107,7 +114,7 @@
   .knowledge-chat-window .knowledge-chat-conversation { min-height: 220px; max-height: none; }
   .knowledge-chat-window .knowledge-message-list { padding: 23px 17px 10px; }
   .knowledge-chat-window .knowledge-message-body { margin-left: 0; }
-  .knowledge-chat-window .knowledge-message.is-user { padding-left: 10%; }
+  .knowledge-chat-window .knowledge-message.is-user { max-width: 90%; }
   .knowledge-chat-window .knowledge-message.is-user .knowledge-message-body { padding: 9px 14px; }
   .knowledge-chat-window .knowledge-chat-compose-area { padding: 0 13px 13px; }
   .workspace-shell .knowledge-chat-composer textarea { font-size: 16px; padding: 12px 13px 5px; }

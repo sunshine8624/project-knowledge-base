@@ -7,6 +7,7 @@ import type { RetrievalHit } from '../api/ragApi'
 import { useAppStore } from '../store/appStore'
 import ModelSelector from './ModelSelector'
 import ConfirmDialog from './ConfirmDialog'
+import ChatRetrievalSettings from './ChatRetrievalSettings'
 import { useReducedMotion } from '../hooks/useMotionPlayback'
 import '../styles/chat-interactions.css'
 
@@ -42,8 +43,7 @@ function RetrievalScores({ hits, messageIndex }: { hits: RetrievalHit[]; message
 }
 
 export default function ChatWindow({ sessionId: requestedSessionId }: { sessionId?: string }) {
-  const [copied, setCopied] = useState<number | null>(null)
-  const [copyError, setCopyError] = useState('')
+  const [copyFeedback, setCopyFeedback] = useState<{ index: number; success: boolean } | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [followTail, setFollowTail] = useState(true)
@@ -54,6 +54,7 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
   const sessionId = session?.id || requestedSessionId || store.activeChatId
   const request = store.chatRequests[sessionId]
   const loading = Boolean(request)
+  const actionLabel = loading ? '停止回答' : '发送消息'
   const messages = Array.isArray(session?.messages) ? session.messages : []
   const input = typeof session?.draft === 'string' ? session.draft : ''
   const responsePhase = messages[messages.length - 1]?.status === 'retrieving' ? 'retrieving' : 'generating'
@@ -88,10 +89,10 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
     return () => window.clearInterval(timer)
   }, [request])
   useEffect(() => {
-    if (copied === null && !copyError) return
-    const timer = window.setTimeout(() => { setCopied(null); setCopyError('') }, 2200)
+    if (!copyFeedback) return
+    const timer = window.setTimeout(() => setCopyFeedback(null), 2200)
     return () => window.clearTimeout(timer)
-  }, [copied, copyError])
+  }, [copyFeedback])
 
   const handleSend = (questionOverride?: string, retryIndex?: number) => {
     if (!(questionOverride ?? input).trim() || loading) return
@@ -103,12 +104,23 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
 
   const fillSuggestion = (question: string) => { setSelectedSuggestion(question); setInput(question); inputRef.current?.focus() }
   const copyMessage = async (content: string, index: number) => {
-    try { await navigator.clipboard.writeText(content); setCopied(index); setCopyError('') }
-    catch { setCopyError('复制未成功，请选择回答文本手动复制。') }
+    try {
+      await navigator.clipboard.writeText(content)
+      setCopyFeedback({ index, success: true })
+    } catch {
+      setCopyFeedback({ index, success: false })
+    }
   }
 
   return <section className={`workspace-card knowledge-chat-window ${messages.length ? 'has-messages' : ''}`} aria-label="知识库问答">
-    <div className="knowledge-chat-session-bar"><span className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><AssistantIcon /></span><span className="knowledge-chat-current-title" title={session?.title}>{session?.title || '新对话'}</span><small>RAG</small></span><div><span className="knowledge-chat-topk">Top K · {store.topK}</span>{messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空当前对话消息" title="清空当前对话消息" onClick={() => setConfirmClear(true)}><TrashIcon /></button>}</div></div>
+    <header className="knowledge-chat-session-bar">
+      <h1 className="knowledge-chat-session-title"><span className="knowledge-assistant-mark"><AssistantIcon /></span><span className="knowledge-chat-current-title" title={session?.title}>{session?.title || '新对话'}</span></h1>
+      <div className="knowledge-chat-tools">
+        <Link to="/guide/retrieval" className="knowledge-chat-tool" title="工作原理" aria-label="工作原理"><BookOpenIcon /><span>工作原理</span></Link>
+        <ChatRetrievalSettings />
+        {messages.length > 0 && <button type="button" className="knowledge-icon-button" disabled={loading} aria-label="清空当前对话消息" title="清空当前对话消息" onClick={() => setConfirmClear(true)}><TrashIcon /></button>}
+      </div>
+    </header>
     <div ref={conversationRef} className="knowledge-chat-conversation" aria-label="问答记录" onScroll={() => {
       const element = conversationRef.current
       if (!element) return
@@ -124,6 +136,8 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
           const failed = message.status === 'error' || Boolean(error)
           const active = loading && index === messages.length - 1 && !failed && message.status !== 'empty'
           const answer = legacyFailure ? '' : message.content
+          const copied = copyFeedback?.index === index && copyFeedback.success
+          const copyLabel = message.role === 'user' ? '复制提问' : '复制回答'
           const failure = failed ? failureInfo(error) : null
           const question = messages.slice(0, index).reverse().find(item => item.role === 'user')?.content
           return <article className={`knowledge-message is-${message.role} ${active ? 'is-streaming' : ''} ${failed ? 'has-error' : ''}`} key={index} aria-label={message.role === 'user' ? '用户提问' : '知识助手回答'}>
@@ -136,16 +150,22 @@ export default function ChatWindow({ sessionId: requestedSessionId }: { sessionI
               {message.status === 'stopped' && answer && <p className="knowledge-stopped-note"><StopIcon />已停止，以上为已生成内容。</p>}
               {message.status === 'empty' && <Link to="/" className="knowledge-empty-answer-action"><BookOpenIcon />上传知识文档<ArrowRightIcon /></Link>}
             </>}</div>
-            {message.retrieval && message.retrieval.length > 0 && <details className="knowledge-retrieval-details"><summary><DocumentMagnifyingGlassIcon /><span>检索依据</span><small>{message.retrieval.length} 个片段{message.useRerank ? ' · 已请求重排' : ''}</small><ChevronDownIcon /></summary><div className="knowledge-retrieval-body"><RetrievalScores hits={message.retrieval} messageIndex={index} /><p className="knowledge-retrieval-description">以下为本次召回的原文片段。相似度用于排序，不代表答案正确率。{message.useRerank ? '重排是否成功，请结合片段中返回的分数判断。' : ''}</p>{message.retrieval.map((hit, hitIndex) => <details className="knowledge-retrieval-hit" id={`chat-evidence-${index}-${hitIndex}`} key={hitIndex}><summary><span>片段 {String(hitIndex + 1).padStart(2, '0')}</span><div><small>余弦相似度 {hit.score.toFixed(4)}</small>{hit.rerank_score != null && <small>重排 {hit.rerank_score.toFixed(1)}</small>}<ChevronDownIcon /></div></summary><p>{hit.content}</p></details>)}{message.prompt && <details className="knowledge-prompt"><summary><CommandLineIcon />查看本次生成提示词<ChevronDownIcon /></summary><pre>{message.prompt}</pre></details>}</div></details>}
-            {message.role === 'assistant' && answer && !active && message.status !== 'empty' && <div className="knowledge-message-actions"><button type="button" onClick={() => copyMessage(answer, index)}>{copied === index ? <CheckIcon /> : <ClipboardDocumentIcon />}{copied === index ? '已复制' : '复制回答'}</button></div>}
+            {message.retrieval && message.retrieval.length > 0 && <details className="knowledge-retrieval-details"><summary><DocumentMagnifyingGlassIcon /><span>检索依据</span><small>{message.retrieval.length} 个片段{message.useRerank ? ' · 已启用相关内容优先' : ''}</small><ChevronDownIcon /></summary><div className="knowledge-retrieval-body"><RetrievalScores hits={message.retrieval} messageIndex={index} /><p className="knowledge-retrieval-description">以下为本次召回的原文片段。相似度用于排序，不代表答案正确率。{message.useRerank ? '有模型评分的片段已按与问题的相关程度重新排序。' : ''}</p>{message.retrieval.map((hit, hitIndex) => <details className="knowledge-retrieval-hit" id={`chat-evidence-${index}-${hitIndex}`} key={hitIndex}><summary><span>片段 {String(hitIndex + 1).padStart(2, '0')}</span><div><small>余弦相似度 {hit.score.toFixed(4)}</small>{hit.rerank_score != null && <small>相关性评分 {hit.rerank_score.toFixed(1)}</small>}<ChevronDownIcon /></div></summary><p>{hit.content}</p></details>)}{message.prompt && <details className="knowledge-prompt"><summary><CommandLineIcon />查看本次生成提示词<ChevronDownIcon /></summary><pre>{message.prompt}</pre></details>}</div></details>}
+            {answer && <button type="button" className={`knowledge-icon-button knowledge-message-copy${copied ? ' is-copied' : ''}`} aria-label={copyLabel} title={copied ? '已复制' : copyLabel} onClick={() => copyMessage(answer, index)}>
+              {copied ? <CheckIcon /> : <ClipboardDocumentIcon />}
+            </button>}
           </article>
         })}<div ref={messagesEndRef} /></div>}
     </div>
     <div className="knowledge-chat-compose-area">
       {!followTail && messages.length > 0 && <button type="button" className="knowledge-jump-latest" onClick={() => { followTailRef.current = true; setFollowTail(true); const element = conversationRef.current; if (element) element.scrollTo({ top: element.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' }) }}><ArrowDownIcon />回到最新消息</button>}
-      <div className={`knowledge-chat-composer ${loading ? 'is-busy' : ''} ${input.trim() ? 'has-input' : ''}`}><textarea ref={inputRef} rows={2} value={input} onChange={event => { setInput(event.target.value); setSelectedSuggestion('') }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend() } }} placeholder="关于你的资料，你想了解什么？" aria-label="输入问题" aria-describedby="knowledge-chat-input-help" /><div className="knowledge-composer-bottom"><span className="knowledge-composer-context" title="基于已上传资料回答"><BookOpenIcon /><span>基于已上传资料回答</span></span><div className="knowledge-composer-actions"><ModelSelector sessionId={sessionId} disabled={loading} />{loading ? <button type="button" className="knowledge-stop-button" onClick={stopResponse} aria-label="停止回答" title="停止回答"><StopIcon /></button> : <button type="button" className="knowledge-send-button" onClick={() => void handleSend()} disabled={!input.trim()} aria-label="发送消息" title="发送消息"><ArrowUpIcon /></button>}</div></div></div>
+      <div className={`knowledge-chat-composer ${loading ? 'is-busy' : ''} ${input.trim() ? 'has-input' : ''}`}><textarea ref={inputRef} rows={2} value={input} onChange={event => { setInput(event.target.value); setSelectedSuggestion('') }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleSend() } }} placeholder="关于你的资料，你想了解什么？" aria-label="输入问题" aria-describedby="knowledge-chat-input-help" /><div className="knowledge-composer-bottom"><span className="knowledge-composer-context" title="基于已上传资料回答"><BookOpenIcon /><span>基于已上传资料回答</span></span><div className="knowledge-composer-actions"><ModelSelector sessionId={sessionId} disabled={loading} />
+        <button type="button" className="knowledge-send-button" aria-label={actionLabel} title={actionLabel} disabled={!loading && !input.trim()} onClick={loading ? stopResponse : () => handleSend()}>
+          {loading ? <StopIcon fill="currentColor" stroke="none" /> : <ArrowUpIcon />}
+        </button>
+      </div></div></div>
       <div className="knowledge-chat-footnote"><span>记录仅保存在当前浏览器，每次提问独立检索；历史消息暂不作为模型上下文。</span><span id="knowledge-chat-input-help" className="knowledge-chat-shortcut">Enter 发送 · Shift + Enter 换行</span></div>
-      {copyError && <p className="knowledge-copy-error" role="status">{copyError}</p>}
+      <p className={copyFeedback && !copyFeedback.success ? 'knowledge-copy-error' : 'sr-only'} role="status">{copyFeedback && (copyFeedback.success ? '已复制到剪贴板' : '复制未成功，请选中消息文本后手动复制。')}</p>
     </div>
     {confirmClear && <ConfirmDialog destructive title="清空对话消息？"
       description={<>将永久清空「<strong>{session?.title || '新对话'}</strong>」中的所有消息。其他对话会保留。</>}

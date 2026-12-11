@@ -1,6 +1,6 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AdjustmentsHorizontalIcon, CheckIcon, InformationCircleIcon, Squares2X2Icon, SparklesIcon, ViewColumnsIcon } from './icons'
+import { CheckIcon, InformationCircleIcon, Squares2X2Icon, SparklesIcon, ViewColumnsIcon } from './icons'
 import { useAppStore } from '../store/appStore'
 import ChunkingPreview from './ChunkingPreview'
 import '../styles/configuration.css'
@@ -14,6 +14,7 @@ const chunkModes = [
 export default function SettingPanel({ usage = 'all' }: { usage?: 'upload' | 'chat' | 'all' }) {
   const store = useAppStore()
   const prefix = useId()
+  const [editingCount, setEditingCount] = useState<string | null>(null)
   const showUpload = usage !== 'chat'
   const showQuery = usage !== 'upload'
   const parametersValid = Number.isInteger(store.chunkSize) && store.chunkSize >= 50 && store.chunkSize <= 5000 && Number.isInteger(store.overlap) && store.overlap >= 0 && store.overlap < store.chunkSize
@@ -35,10 +36,18 @@ export default function SettingPanel({ usage = 'all' }: { usage?: 'upload' | 'ch
       <ChunkingPreview mode={store.chunkMode} size={store.chunkSize} overlap={store.overlap} />
     </div>}
     {showQuery && <div className="configuration-group configuration-query-group">
-      <div className="configuration-group-heading"><span><AdjustmentsHorizontalIcon />检索设置</span><span>RETRIEVAL</span></div>
-      <div className="configuration-query-fields">
-        <div className="configuration-field"><label htmlFor={`${prefix}-topk`}>引用片段上限 <span>Top K</span></label><input id={`${prefix}-topk`} type="number" min={1} max={100} value={store.topK} onChange={event => store.setTopK(Number(event.target.value))} /><p>提供给回答模型的检索片段数，最多 100 个</p></div>
-        <div className="configuration-rerank"><div><strong id={`${prefix}-rerank-label`}>结果重排</strong><span>使用聊天模型尝试精排候选片段</span></div><button type="button" role="switch" aria-checked={store.useRerank} aria-labelledby={`${prefix}-rerank-label`} onClick={() => store.setUseRerank(!store.useRerank)} className={`configuration-switch ${store.useRerank ? 'is-on' : ''}`}><span /></button><small>{store.useRerank ? '已开启' : '已关闭'}</small></div>
+      <h2>检索设置</h2>
+      <div className="configuration-query-row">
+        <div><label htmlFor={`${prefix}-topk`}>最多参考几段资料</label><p id={`${prefix}-topk-hint`}>每次回答可参考 1–100 段原文。</p></div>
+        <input id={`${prefix}-topk`} type="number" min={1} max={100} step={1} aria-describedby={`${prefix}-topk-hint`} value={editingCount ?? store.topK} onBlur={() => setEditingCount(null)} onChange={event => {
+          const { value, valueAsNumber } = event.currentTarget
+          setEditingCount(value)
+          if (Number.isInteger(valueAsNumber) && valueAsNumber >= 1 && valueAsNumber <= 100) store.setTopK(valueAsNumber)
+        }} />
+      </div>
+      <div className="configuration-query-row">
+        <div><strong id={`${prefix}-rerank-label`}>优先参考最相关的内容</strong><p id={`${prefix}-rerank-hint`}>让模型再挑一次与问题最相关的段落，回答可能稍慢。</p></div>
+        <button type="button" role="switch" aria-checked={store.useRerank} aria-labelledby={`${prefix}-rerank-label`} aria-describedby={`${prefix}-rerank-hint`} onClick={() => store.setUseRerank(!store.useRerank)} className={`configuration-switch ${store.useRerank ? 'is-on' : ''}`}><span /></button>
       </div>
     </div>}
   </div>
